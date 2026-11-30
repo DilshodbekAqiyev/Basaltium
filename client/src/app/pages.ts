@@ -1,0 +1,15 @@
+// Route pages, lazy-loaded so each page (and heavy deps like recharts) ships in its own chunk.
+import { lazy } from 'react';
+
+export const LoginPage = lazy(() => import('@/features/auth/LoginPage'));
+export const DashboardPage = lazy(() => import('@/features/dashboard/DashboardPage'));
+export const ShiftEntryPage = lazy(() => import('@/features/shift-entry/ShiftEntryPage'));
+export const ShiftHistoryPage = lazy(() => import('@/features/shift-history/ShiftHistoryPage'));
+export const MonthlyReportPage = lazy(() => import('@/features/monthly-report/MonthlyReportPage'));
+export const WarehousePage = lazy(() => import('@/features/warehouse/WarehousePage'));
+export const SchedulePage = lazy(() => import('@/features/schedule/SchedulePage'));
+export const CatalogPage = lazy(() => import('@/features/catalog/CatalogPage'));
+export const UsersPage = lazy(() => import('@/features/users/UsersPage'));
+export const SettingsPage = lazy(() => import('@/features/settings/SettingsPage'));
+export const ProfilePage = lazy(() => import('@/features/profile/ProfilePage'));
+export const AuditPage = lazy(() => import('@/features/audit/AuditPage'));

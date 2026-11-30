@@ -1,0 +1,48 @@
+import { Lock } from 'lucide-react';
+import { useState } from 'react';
+import { MonthPicker } from '@/components/common/MonthPicker';
+import { PageHeader } from '@/components/common/PageHeader';
+import { ErrorState, PageSkeleton } from '@/components/common/States';
+import { Badge } from '@/components/ui/badge';
+import { currentYearMonth, monthLabel } from '@/lib/dates';
+import { useDashboard } from './api';
+import { BrigadeComparison } from './BrigadeComparison';
+import { DailyProduction } from './DailyProduction';
+import { KpiCards } from './KpiCards';
+import { NormsTable } from './NormsTable';
+
+export default function DashboardPage() {
+  const [ym, setYm] = useState(currentYearMonth);
+  const { data, isLoading, error, refetch, isPlaceholderData } = useDashboard(ym);
+
+  return (
+    <div>
+      <PageHeader
+        title="Bosh sahifa"
+        description={
+          <span className="inline-flex items-center gap-2">
+            {monthLabel(ym)} bo'yicha ishlab chiqarish ko'rsatkichlari
+            {data?.locked && (
+              <Badge variant="secondary">
+                <Lock /> Oy yopilgan
+              </Badge>
+            )}
+          </span>
+        }
+        actions={<MonthPicker value={ym} onChange={setYm} />}
+      />
+      {isLoading && <PageSkeleton />}
+      {error && !data && <ErrorState error={error} onRetry={() => void refetch()} />}
+      {data && (
+        <div className={isPlaceholderData ? 'space-y-4 opacity-60 transition-opacity' : 'space-y-4 transition-opacity'}>
+          <KpiCards data={data} />
+          <div className="grid gap-4 xl:grid-cols-[1fr_1.4fr]">
+            <BrigadeComparison brigades={data.brigades} />
+            <DailyProduction daily={data.daily} />
+          </div>
+          <NormsTable norms={data.norms} />
+        </div>
+      )}
+    </div>
+  );
+}

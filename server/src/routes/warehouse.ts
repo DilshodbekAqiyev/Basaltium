@@ -12,7 +12,7 @@ import { canWriteWarehouse } from '../services/permissions.js';
 import { getSettings } from '../services/settings.js';
 import { audit } from '../services/audit.js';
 import { buildMonthWorkbook, exportFileName } from '../export/exporter.js';
-import { dateSchema, qtyRecordSchema, yearMonthSchema } from './schemas.js';
+import { dateSchema, openingRecordSchema, qtyRecordSchema, yearMonthSchema } from './schemas.js';
 import { assertItemsExist, entryOps, writeEntries } from './shifts.js';
 
 export const warehouseRouter = Router();
@@ -75,7 +75,7 @@ periodsRouter.get('/:year/:month', async (req, res) => {
   ok(res, await periodView(year, month));
 });
 
-const openingsBody = z.object({ rawOpening: qtyRecordSchema, productOpening: qtyRecordSchema });
+const openingsBody = z.object({ rawOpening: openingRecordSchema, productOpening: openingRecordSchema });
 
 periodsRouter.put('/:year/:month/openings', requireSuperadmin, async (req, res) => {
   const { year, month } = parse(yearMonthSchema, req.params);

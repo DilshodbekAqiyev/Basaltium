@@ -26,6 +26,10 @@ export const objectIdSchema = z
 const MAX_QTY = 1e9;
 export const qtyValueSchema = z.number().finite().min(0, "Miqdor manfiy bo'lishi mumkin emas").max(MAX_QTY).nullable();
 export const qtyRecordSchema = z.record(objectIdSchema, qtyValueSchema).default({});
+/** Opening balances may be negative (a shortage carried from a previous month); 0 is a real override. */
+export const openingRecordSchema = z
+  .record(objectIdSchema, z.number().finite().min(-MAX_QTY).max(MAX_QTY).nullable())
+  .default({});
 
 export const yearMonthSchema = z.object({
   year: z.coerce.number().int().min(MIN_YEAR).max(MAX_YEAR),

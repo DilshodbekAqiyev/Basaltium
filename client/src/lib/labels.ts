@@ -1,0 +1,68 @@
+import type { BrigadeNumber, NormDisplay, ProductSection, RawSection, Role, Shift } from './types';
+
+export const ROLE_LABELS: Record<Role, string> = {
+  superadmin: 'Superadmin',
+  brigadier: 'Brigadir',
+};
+
+export const SHIFT_LABELS: Record<Shift, string> = {
+  day: 'Kunduzgi smena (08:00–20:00)',
+  night: 'Tungi smena (20:00–08:00)',
+};
+
+export const SHIFT_SHORT: Record<Shift, string> = {
+  day: 'Kunduzgi',
+  night: 'Tungi',
+};
+
+export const RAW_SECTION_LABELS: Record<RawSection, string> = {
+  stone: 'Tosh xom ashyo (щебень)',
+  chemical: 'Kimyoviy materiallar',
+  utility: 'Energiya va kommunal',
+};
+
+export const PRODUCT_SECTION_LABELS: Record<ProductSection, string> = {
+  main: 'Asosiy mahsulotlar',
+  nk: 'НК mahsulotlar',
+};
+
+export const NORM_DISPLAY_LABELS: Record<NormDisplay, string> = {
+  number: 'Raqam',
+  dash: 'Chiziqcha (—)',
+  blank: "Bo'sh",
+};
+
+/** Static class map so Tailwind can see every brigade colour. */
+export const BRIGADE_STYLES: Record<BrigadeNumber, { chip: string; dot: string; ring: string; text: string }> = {
+  1: {
+    chip: 'bg-brigade-1/15 text-brigade-1 border-brigade-1/30',
+    dot: 'bg-brigade-1',
+    ring: 'ring-brigade-1',
+    text: 'text-brigade-1',
+  },
+  2: {
+    chip: 'bg-brigade-2/15 text-brigade-2 border-brigade-2/30',
+    dot: 'bg-brigade-2',
+    ring: 'ring-brigade-2',
+    text: 'text-brigade-2',
+  },
+  3: {
+    chip: 'bg-brigade-3/15 text-brigade-3 border-brigade-3/30',
+    dot: 'bg-brigade-3',
+    ring: 'ring-brigade-3',
+    text: 'text-brigade-3',
+  },
+  4: {
+    chip: 'bg-brigade-4/15 text-brigade-4 border-brigade-4/30',
+    dot: 'bg-brigade-4',
+    ring: 'ring-brigade-4',
+    text: 'text-brigade-4',
+  },
+};
+
+export const BRIGADE_CHART_COLORS: Record<BrigadeNumber, string> = {
+  1: 'var(--brigade-1)',
+  2: 'var(--brigade-2)',
+  3: 'var(--brigade-3)',
+  4: 'var(--brigade-4)',
+};

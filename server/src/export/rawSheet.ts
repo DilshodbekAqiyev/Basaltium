@@ -91,7 +91,7 @@ function writeItemRow(
   const produced = ctx.report.producedTons;
   b.out.getRow(r).hidden = item.hiddenInExport;
   const tplName = b.tpl.getCell(`B${tplRow}`).value;
-  if (tplName !== item.name) {
+  if (String(tplName ?? '').trim() !== item.name.trim()) {
     b.out.getRow(r).height = estimateNameHeight(item.name, b.tpl.getRow(tplRow).height);
   }
 

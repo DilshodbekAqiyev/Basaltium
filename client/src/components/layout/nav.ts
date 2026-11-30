@@ -1,0 +1,60 @@
+import type { LucideIcon } from 'lucide-react';
+import {
+  BookOpen,
+  CalendarRange,
+  ClipboardPen,
+  FileSpreadsheet,
+  History,
+  LayoutDashboard,
+  ScrollText,
+  Settings,
+  UserRound,
+  Users,
+  Warehouse,
+} from 'lucide-react';
+import type { Role } from '@/lib/types';
+
+export interface NavItem {
+  to: string;
+  label: string;
+  icon: LucideIcon;
+  roles: readonly Role[];
+}
+
+export interface NavGroup {
+  label: string;
+  items: NavItem[];
+}
+
+const ALL: readonly Role[] = ['superadmin', 'brigadier'];
+const ADMIN: readonly Role[] = ['superadmin'];
+
+export const NAV_GROUPS: NavGroup[] = [
+  {
+    label: 'Ish',
+    items: [
+      { to: '/', label: 'Bosh sahifa', icon: LayoutDashboard, roles: ALL },
+      { to: '/shift', label: 'Smena hisoboti', icon: ClipboardPen, roles: ALL },
+      { to: '/shifts', label: 'Smenalar tarixi', icon: History, roles: ALL },
+      { to: '/report', label: 'Oylik hisobot', icon: FileSpreadsheet, roles: ALL },
+      { to: '/schedule', label: 'Smena jadvali', icon: CalendarRange, roles: ALL },
+      { to: '/warehouse', label: 'Ombor', icon: Warehouse, roles: ADMIN },
+    ],
+  },
+  {
+    label: 'Boshqaruv',
+    items: [
+      { to: '/catalog', label: "Ma'lumotnomalar", icon: BookOpen, roles: ADMIN },
+      { to: '/users', label: 'Foydalanuvchilar', icon: Users, roles: ADMIN },
+      { to: '/settings', label: 'Sozlamalar', icon: Settings, roles: ADMIN },
+      { to: '/audit', label: 'Audit', icon: ScrollText, roles: ADMIN },
+      { to: '/profile', label: 'Profil', icon: UserRound, roles: ALL },
+    ],
+  },
+];
+
+export function navForRole(role: Role): NavGroup[] {
+  return NAV_GROUPS.map((group) => ({ ...group, items: group.items.filter((item) => item.roles.includes(role)) })).filter(
+    (group) => group.items.length > 0,
+  );
+}

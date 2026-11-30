@@ -1,0 +1,74 @@
+import { useState } from 'react';
+import { toast } from 'sonner';
+import { PageHeader } from '@/components/common/PageHeader';
+import { ErrorState, PageSkeleton } from '@/components/common/States';
+import { UnsavedChangesDialog } from '@/components/common/UnsavedChangesDialog';
+import { SaveBar } from '@/features/shift-entry/SaveBar';
+import { useSettings } from '@/hooks/useReference';
+import { useUnsavedChanges } from '@/hooks/useUnsavedChanges';
+import { errorMessage } from '@/lib/api';
+import type { SettingsDto } from '@/lib/types';
+import { useSaveSettings } from './api';
+import { BrigadesCard } from './BrigadesCard';
+import { TextsCard } from './TextsCard';
+import { WarehouseCard } from './WarehouseCard';
+
+function normalize(s: SettingsDto): SettingsDto {
+  return {
+    ...s,
+    brigades: s.brigades.map((b) => ({ ...b, name: b.name.trim(), brigadierName: b.brigadierName.trim(), code: b.code.trim() })),
+    texts: {
+      ...s.texts,
+      rawSignatures: s.texts.rawSignatures.filter((l) => l.trim() !== ''),
+      productSignatures: s.texts.productSignatures.filter((l) => l.trim() !== ''),
+      productSignaturesRight: s.texts.productSignaturesRight.filter((l) => l.trim() !== ''),
+    },
+  };
+}
+
+function SettingsForm({ initial }: { initial: SettingsDto }) {
+  const [form, setForm] = useState<SettingsDto>(initial);
+  const save = useSaveSettings();
+  const isDirty = JSON.stringify(form) !== JSON.stringify(initial);
+  const blocker = useUnsavedChanges(isDirty && !save.isPending);
+  const missingCode = form.brigades.some((b) => b.code.trim() === '');
+
+  const handleSave = () => {
+    if (missingCode) {
+      toast.error('Har bir brigada uchun harf kiriting');
+      return;
+    }
+    save.mutate(normalize(form), {
+      onSuccess: () => toast.success('Sozlamalar saqlandi'),
+      onError: (error) => toast.error(errorMessage(error)),
+    });
+  };
+
+  return (
+    <div className="grid gap-4">
+      <BrigadesCard brigades={form.brigades} onChange={(brigades) => setForm((prev) => ({ ...prev, brigades }))} />
+      <WarehouseCard value={form.warehouse} onChange={(warehouse) => setForm((prev) => ({ ...prev, warehouse }))} />
+      <TextsCard value={form.texts} onChange={(texts) => setForm((prev) => ({ ...prev, texts }))} />
+      <SaveBar
+        isDirty={isDirty}
+        isSaving={save.isPending}
+        onSave={handleSave}
+        onReset={() => setForm(initial)}
+        summary={`Ustun harflari: ${form.warehouse.rawCode || '—'} · ${form.brigades.map((b) => b.code || '?').join(' · ')}`}
+      />
+      <UnsavedChangesDialog blocker={blocker} />
+    </div>
+  );
+}
+
+export default function SettingsPage() {
+  const { data, isLoading, error, refetch } = useSettings();
+  return (
+    <div>
+      <PageHeader title="Sozlamalar" description="Brigadalar, omborchilar va Excel hisobot matnlari" />
+      {isLoading && <PageSkeleton />}
+      {error && <ErrorState error={error} onRetry={() => void refetch()} />}
+      {data && <SettingsForm key={JSON.stringify(data)} initial={data} />}
+    </div>
+  );
+}

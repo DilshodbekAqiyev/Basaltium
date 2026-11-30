@@ -1,0 +1,83 @@
+import { Download, FileSpreadsheet, Lock } from 'lucide-react';
+import { useState } from 'react';
+import { MonthPicker } from '@/components/common/MonthPicker';
+import { PageHeader } from '@/components/common/PageHeader';
+import { EmptyState, ErrorState, TableSkeleton } from '@/components/common/States';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { useAuth } from '@/features/auth/useAuth';
+import { useBrigades, useSettings } from '@/hooks/useReference';
+import { currentYearMonth, monthLabel } from '@/lib/dates';
+import { formatTons } from '@/lib/format';
+import { exportUrl, useMonthReport, usePeriod } from './api';
+import { LockControl } from './LockControl';
+import { ProductReport } from './ProductReport';
+import { RawReport } from './RawReport';
+
+const DEFAULT_WAREHOUSE_CODE = 'С';
+
+export default function MonthlyReportPage() {
+  const { isSuperadmin } = useAuth();
+  const [ym, setYm] = useState(currentYearMonth);
+  const report = useMonthReport(ym);
+  const period = usePeriod(ym);
+  const settings = useSettings();
+  const { brigades } = useBrigades();
+  const brigadeCodes = brigades.map((b) => b.code);
+  const rawCode = settings.data?.warehouse.rawCode || DEFAULT_WAREHOUSE_CODE;
+  const productCode = settings.data?.warehouse.productCode || DEFAULT_WAREHOUSE_CODE;
+  const locked = period.data?.locked ?? false;
+  const data = report.data;
+  const isEmpty = data !== undefined && data.rawSections.every((s) => s.rows.length === 0) && data.productSections.every((s) => s.rows.length === 0);
+
+  return (
+    <div>
+      <PageHeader
+        title="Oylik hisobot"
+        description={
+          <span className="inline-flex flex-wrap items-center gap-2">
+            {monthLabel(ym)}
+            {data && <span className="num">· jami {formatTons(data.producedTons)} tn</span>}
+            {locked && (
+              <Badge variant="secondary">
+                <Lock /> Yopilgan
+              </Badge>
+            )}
+          </span>
+        }
+        actions={
+          <>
+            <MonthPicker value={ym} onChange={setYm} />
+            {isSuperadmin && period.data && <LockControl ym={ym} locked={locked} />}
+            <Button asChild size="lg">
+              <a href={exportUrl(ym)} download>
+                <Download /> Excelga yuklab olish
+              </a>
+            </Button>
+          </>
+        }
+      />
+      {report.isLoading && <TableSkeleton rows={12} cols={8} />}
+      {report.error && !data && <ErrorState error={report.error} onRetry={() => void report.refetch()} />}
+      {isEmpty && <EmptyState icon={FileSpreadsheet} title="Ma'lumotnoma bo'sh" description="Avval xom ashyo va mahsulotlarni qo'shing." />}
+      {data && !isEmpty && (
+        <Tabs defaultValue="raw" className={report.isPlaceholderData ? 'opacity-60' : undefined}>
+          <TabsList className="mb-3">
+            <TabsTrigger value="raw">Xom ashyo</TabsTrigger>
+            <TabsTrigger value="product">Tayyor mahsulot</TabsTrigger>
+          </TabsList>
+          <TabsContent value="raw">
+            <RawReport report={data} warehouseCode={rawCode} brigadeCodes={brigadeCodes} />
+          </TabsContent>
+          <TabsContent value="product">
+            <ProductReport report={data} warehouseCode={productCode} brigadeCodes={brigadeCodes} />
+          </TabsContent>
+          <p className="mt-2 text-xs text-muted-foreground">
+            Har kun ustunlari: <b>{rawCode}</b> — ombor (kirim/sotuv), {brigadeCodes.join(', ')} — brigadalar. Jadvalni gorizontal aylantiring.
+          </p>
+        </Tabs>
+      )}
+    </div>
+  );
+}

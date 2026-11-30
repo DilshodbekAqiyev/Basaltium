@@ -1,0 +1,289 @@
+// Mirrors docs/API.md and server/src/domain/{types,report}.ts. Keep in sync with the backend.
+
+export const BRIGADE_NUMBERS = [1, 2, 3, 4] as const;
+export type BrigadeNumber = (typeof BRIGADE_NUMBERS)[number];
+
+export type Role = 'superadmin' | 'brigadier';
+export type Shift = 'day' | 'night';
+export type NormDisplay = 'number' | 'dash' | 'blank';
+export type RawSection = 'stone' | 'chemical' | 'utility';
+export type ProductSection = 'main' | 'nk';
+export type SchedulePattern = '2-2-4' | '1-1-2';
+
+export const MAX_ALLOCATION_COLUMNS = 9;
+
+export type QtyMap = Record<string, number>;
+export type QtyPatch = Record<string, number | null>;
+
+export interface UserDto {
+  id: string;
+  username: string;
+  fullName: string;
+  role: Role;
+  brigade: BrigadeNumber | null;
+  active: boolean;
+  lastLoginAt: string | null;
+  createdAt: string;
+}
+
+export interface RawMaterialDto {
+  id: string;
+  name: string;
+  unit: string;
+  section: RawSection;
+  order: number;
+  norm: number | null;
+  normDisplay: NormDisplay;
+  perTonDisplay: NormDisplay;
+  trackStock: boolean;
+  excludeFromSubtotal: boolean;
+  allocate: boolean;
+  hiddenInExport: boolean;
+  active: boolean;
+}
+
+export interface ProductDto {
+  id: string;
+  name: string;
+  length: number;
+  width: number;
+  thickness: number;
+  density: number;
+  perPack: number;
+  section: ProductSection;
+  order: number;
+  active: boolean;
+}
+
+export type RawMaterialInput = Omit<RawMaterialDto, 'id'>;
+export type ProductInput = Omit<ProductDto, 'id'>;
+
+export interface CatalogDto {
+  raws: RawMaterialDto[];
+  products: ProductDto[];
+}
+
+export interface BrigadeSettings {
+  number: BrigadeNumber;
+  name: string;
+  brigadierName: string;
+  code: string;
+}
+
+export interface WarehouseSettings {
+  rawManagerName: string;
+  rawHeader: string;
+  rawCode: string;
+  productManagerName: string;
+  productHeader: string;
+  productCode: string;
+}
+
+export interface ReportTexts {
+  lineName: string;
+  rawApprovalDateLine: string;
+  rawApproveWord: string;
+  rawApproverLine: string;
+  rawSignatures: string[];
+  productApproveWord: string;
+  productApproverLine: string;
+  productApproverLineRight: string;
+  productSignatures: string[];
+  productSignaturesRight: string[];
+}
+
+export interface SettingsDto {
+  brigades: BrigadeSettings[];
+  warehouse: WarehouseSettings;
+  texts: ReportTexts;
+}
+
+export interface CurrentShiftDto {
+  date: string;
+  shift: Shift;
+  brigade: BrigadeNumber | null;
+  serverTime: string;
+}
+
+export interface ScheduleAssignment {
+  date: string;
+  shift: Shift;
+  brigade: BrigadeNumber | null;
+}
+
+export interface ScheduleDto {
+  assignments: ScheduleAssignment[];
+}
+
+export interface GenerateScheduleInput {
+  year: number;
+  month: number;
+  pattern: SchedulePattern;
+  anchorDate: string;
+  order: BrigadeNumber[];
+}
+
+export interface ShiftReportDto {
+  date: string;
+  shift: Shift;
+  brigade: BrigadeNumber;
+  scheduledBrigade: BrigadeNumber | null;
+  locked: boolean;
+  canEdit: boolean;
+  reason: string | null;
+  raw_use: QtyMap;
+  product_out: QtyMap;
+  updatedAt: string | null;
+  updatedBy: string | null;
+}
+
+export interface ShiftReportInput {
+  date: string;
+  shift: Shift;
+  brigade: BrigadeNumber;
+  raw_use: QtyPatch;
+  product_out: QtyPatch;
+}
+
+export interface ShiftSummaryDto {
+  date: string;
+  shift: Shift;
+  brigade: BrigadeNumber;
+  packs: number;
+  tons: number;
+  rawItems: number;
+  productItems: number;
+  updatedAt: string;
+  updatedBy: string;
+}
+
+export interface WarehouseDayDto {
+  date: string;
+  locked: boolean;
+  raw_in: QtyMap;
+  product_sale: QtyMap;
+}
+
+export interface WarehouseDayInput {
+  date: string;
+  raw_in: QtyPatch;
+  product_sale: QtyPatch;
+}
+
+export interface PeriodDto {
+  year: number;
+  month: number;
+  locked: boolean;
+  rawOpening: QtyMap;
+  productOpening: QtyMap;
+  rawOpeningAuto: QtyMap;
+  productOpeningAuto: QtyMap;
+}
+
+export interface OpeningsInput {
+  rawOpening: QtyPatch;
+  productOpening: QtyPatch;
+}
+
+/** day index 0..days-1 → [С, b1, b2, b3, b4]; null where nothing was entered. */
+export type DayCells = (number | null)[][];
+
+export interface RawRow {
+  item: RawMaterialDto;
+  days: DayCells;
+  opening: number;
+  incoming: number;
+  byBrigade: number[];
+  total: number;
+  closing: number;
+  perTon: number | null;
+}
+
+export interface RawSubtotal {
+  section: RawSection;
+  norm: number;
+  total: number;
+  opening: number;
+  incoming: number;
+  closing: number;
+  byBrigade: number[];
+  perTon: number | null;
+}
+
+export interface ProductRow {
+  item: ProductDto;
+  days: DayCells;
+  opening: number;
+  sales: number;
+  byBrigade: number[];
+  produced: number;
+  closing: number;
+  packs: number;
+  tons: number;
+  m2: number;
+  m3: number;
+  allocations: number[];
+}
+
+export interface ProductTotals {
+  packs: number;
+  tons: number;
+  m2: number;
+  m3: number;
+  opening: number;
+  sales: number;
+  closing: number;
+  produced: number;
+  byBrigade: number[];
+  allocations: number[];
+}
+
+export interface MonthReportDto {
+  year: number;
+  month: number;
+  days: number;
+  producedTons: number;
+  rawSections: { section: RawSection; rows: RawRow[]; subtotal: RawSubtotal | null }[];
+  productSections: { section: ProductSection; rows: ProductRow[]; subtotal: ProductTotals }[];
+  productGrandTotal: ProductTotals;
+  allocationItems: RawMaterialDto[];
+  brigadeProductionTons: number[];
+}
+
+export interface DashboardDto {
+  year: number;
+  month: number;
+  producedTons: number;
+  producedPacks: number;
+  producedM3: number;
+  brigades: { number: BrigadeNumber; name: string; code: string; packs: number; tons: number; shifts: number }[];
+  daily: { date: string; tons: number; byBrigade: number[] }[];
+  norms: { id: string; name: string; unit: string; norm: number | null; actual: number | null }[];
+  current: { date: string; shift: Shift; brigade: BrigadeNumber | null };
+  locked: boolean;
+}
+
+export interface AuditEntryDto {
+  id: string;
+  createdAt: string;
+  username: string;
+  action: string;
+  entity: string;
+  details: unknown;
+}
+
+export interface UserCreateInput {
+  username: string;
+  fullName: string;
+  password: string;
+  role: Role;
+  brigade: BrigadeNumber | null;
+}
+
+export type UserPatchInput = Partial<{
+  fullName: string;
+  role: Role;
+  brigade: BrigadeNumber | null;
+  active: boolean;
+  password: string;
+}>;

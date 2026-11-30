@@ -1,0 +1,41 @@
+import type { ReactNode } from 'react';
+import { Navigate, Outlet, useLocation } from 'react-router-dom';
+import { ErrorState } from '@/components/common/States';
+import { Skeleton } from '@/components/ui/skeleton';
+import { useMe } from '@/features/auth/api';
+import type { Role } from '@/lib/types';
+
+function FullScreenLoader() {
+  return (
+    <div className="flex min-h-svh items-center justify-center" aria-busy="true">
+      <div className="flex flex-col items-center gap-3">
+        <Skeleton className="size-10 rounded-xl" />
+        <Skeleton className="h-3 w-24" />
+      </div>
+    </div>
+  );
+}
+
+/** Renders children only for a signed-in user; otherwise redirects to /login. */
+export function RequireAuth({ children }: { children: ReactNode }) {
+  const { data: user, isLoading, error, refetch } = useMe();
+  const location = useLocation();
+
+  if (isLoading) return <FullScreenLoader />;
+  if (error) {
+    return (
+      <div className="mx-auto max-w-md p-6">
+        <ErrorState error={error} onRetry={() => void refetch()} />
+      </div>
+    );
+  }
+  if (!user) return <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />;
+  return <>{children}</>;
+}
+
+/** Route-level role gate; brigadiers hitting an admin page go back to the dashboard. */
+export function RequireRole({ roles }: { roles: readonly Role[] }) {
+  const { data: user } = useMe();
+  if (!user || !roles.includes(user.role)) return <Navigate to="/" replace />;
+  return <Outlet />;
+}
