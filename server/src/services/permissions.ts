@@ -1,0 +1,38 @@
+// Who may write which entries. Pure function: the route gathers facts, this decides.
+import type { SessionUser } from '../lib/auth.js';
+import type { BrigadeNumber } from '../domain/types.js';
+import { isShiftAfter, type ShiftRef } from '../domain/time.js';
+
+export interface ShiftWriteFacts {
+  user: Pick<SessionUser, 'role' | 'brigade'>;
+  target: ShiftRef & { brigade: BrigadeNumber };
+  scheduledBrigade: BrigadeNumber | null;
+  monthLocked: boolean;
+  now: ShiftRef;
+}
+
+export interface Decision {
+  allowed: boolean;
+  reason: string | null;
+}
+
+const allow: Decision = { allowed: true, reason: null };
+const deny = (reason: string): Decision => ({ allowed: false, reason });
+
+export function canWriteShift(f: ShiftWriteFacts): Decision {
+  if (f.monthLocked) return deny("Bu oy yopilgan. O'zgartirish uchun superadmin oyni ochishi kerak");
+  if (f.user.role === 'superadmin') return allow;
+  if (f.user.brigade === null) return deny('Sizga brigada biriktirilmagan');
+  if (f.user.brigade !== f.target.brigade) return deny("Boshqa brigadaning ma'lumotlarini o'zgartira olmaysiz");
+  if (isShiftAfter(f.target, f.now)) return deny("Hali boshlanmagan smena uchun ma'lumot kiritib bo'lmaydi");
+  if (f.scheduledBrigade !== null && f.scheduledBrigade !== f.target.brigade) {
+    return deny(`Jadval bo'yicha bu smenada ${f.scheduledBrigade}-brigada ishlaydi`);
+  }
+  return allow;
+}
+
+export function canWriteWarehouse(user: Pick<SessionUser, 'role'>, monthLocked: boolean): Decision {
+  if (monthLocked) return deny("Bu oy yopilgan. O'zgartirish uchun superadmin oyni ochishi kerak");
+  if (user.role !== 'superadmin') return deny("Ombor ma'lumotlarini faqat superadmin kiritadi");
+  return allow;
+}

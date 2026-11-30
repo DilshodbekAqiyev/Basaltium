@@ -1,0 +1,17 @@
+node_modules/
+dist/
+coverage/
+*.log
+.DS_Store
+
+# local secrets and data
+.env
+.env.*
+!.env.example
+server/.data/
+.vercel/
+
+# generated / scratch
+*.tsbuildinfo
+sample-export.xlsx
+graphify-out/

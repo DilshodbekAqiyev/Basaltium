@@ -1,0 +1,189 @@
+// Warehouse daily inputs (КИРИМ / СОТУВ), month periods (opening balances, lock), reports and export.
+import { Router } from 'express';
+import { z } from 'zod';
+import { Entry } from '../models/Entry.js';
+import { Period, ShiftAssignment } from '../models/Period.js';
+import { AppError, ok, parse } from '../lib/http.js';
+import { currentUser, requireSuperadmin } from '../lib/auth.js';
+import { config } from '../config.js';
+import { currentShift, parseIsoDate } from '../domain/time.js';
+import { ReportLoader, isMonthLocked } from '../services/reports.js';
+import { canWriteWarehouse } from '../services/permissions.js';
+import { getSettings } from '../services/settings.js';
+import { audit } from '../services/audit.js';
+import { buildMonthWorkbook, exportFileName } from '../export/exporter.js';
+import { dateSchema, qtyRecordSchema, yearMonthSchema } from './schemas.js';
+import { assertItemsExist, entryOps } from './shifts.js';
+
+export const warehouseRouter = Router();
+
+async function warehouseDay(date: string) {
+  const { year, month } = parseIsoDate(date);
+  const [entries, locked] = await Promise.all([
+    Entry.find({ date, kind: { $in: ['raw_in', 'product_sale'] } }).lean(),
+    isMonthLocked(year, month),
+  ]);
+  const raw_in: Record<string, number> = {};
+  const product_sale: Record<string, number> = {};
+  for (const e of entries) (e.kind === 'raw_in' ? raw_in : product_sale)[String(e.item)] = e.qty;
+  return { date, locked, raw_in, product_sale };
+}
+
+warehouseRouter.get('/', async (req, res) => {
+  const { date } = parse(z.object({ date: dateSchema }), req.query);
+  ok(res, await warehouseDay(date));
+});
+
+const warehouseBody = z.object({ date: dateSchema, raw_in: qtyRecordSchema, product_sale: qtyRecordSchema });
+
+warehouseRouter.put('/', async (req, res) => {
+  const body = parse(warehouseBody, req.body);
+  const user = currentUser(req);
+  const { year, month } = parseIsoDate(body.date);
+  const locked = await isMonthLocked(year, month);
+  const decision = canWriteWarehouse(user, locked);
+  if (!decision.allowed) throw new AppError(locked ? 'LOCKED' : 'FORBIDDEN', decision.reason ?? 'Ruxsat yo‘q');
+  await assertItemsExist(Object.keys(body.raw_in), Object.keys(body.product_sale));
+  const slot = { date: body.date, shift: null, brigade: null };
+  const ops = [
+    ...entryOps(slot, 'raw_in', body.raw_in, user, year, month),
+    ...entryOps(slot, 'product_sale', body.product_sale, user, year, month),
+  ];
+  if (ops.length) await Entry.bulkWrite(ops);
+  await audit(user, 'save', 'warehouse', { date: body.date, raw_in: body.raw_in, product_sale: body.product_sale });
+  ok(res, await warehouseDay(body.date));
+});
+
+// ---------------- periods ----------------
+export const periodsRouter = Router();
+
+async function periodView(year: number, month: number) {
+  const data = await new ReportLoader().month(year, month);
+  return {
+    year,
+    month,
+    locked: data.locked,
+    rawOpening: data.explicit.raw,
+    productOpening: data.explicit.product,
+    rawOpeningAuto: data.auto.raw,
+    productOpeningAuto: data.auto.product,
+  };
+}
+
+periodsRouter.get('/:year/:month', async (req, res) => {
+  const { year, month } = parse(yearMonthSchema, req.params);
+  ok(res, await periodView(year, month));
+});
+
+const openingsBody = z.object({ rawOpening: qtyRecordSchema, productOpening: qtyRecordSchema });
+
+periodsRouter.put('/:year/:month/openings', requireSuperadmin, async (req, res) => {
+  const { year, month } = parse(yearMonthSchema, req.params);
+  const body = parse(openingsBody, req.body);
+  if (await isMonthLocked(year, month)) throw new AppError('LOCKED', "Bu oy yopilgan. Avval oyni oching");
+  const set: Record<string, number> = {};
+  const unset: Record<string, ''> = {};
+  for (const [id, qty] of Object.entries(body.rawOpening)) {
+    if (qty === null) unset[`rawOpening.${id}`] = '';
+    else set[`rawOpening.${id}`] = qty;
+  }
+  for (const [id, qty] of Object.entries(body.productOpening)) {
+    if (qty === null) unset[`productOpening.${id}`] = '';
+    else set[`productOpening.${id}`] = qty;
+  }
+  await Period.updateOne({ year, month }, { $set: set, $unset: unset, $setOnInsert: { year, month } }, { upsert: true });
+  await audit(currentUser(req), 'update', 'openings', { year, month, ...body });
+  ok(res, await periodView(year, month));
+});
+
+periodsRouter.post('/:year/:month/lock', requireSuperadmin, async (req, res) => {
+  const { year, month } = parse(yearMonthSchema, req.params);
+  const { locked } = parse(z.object({ locked: z.boolean() }), req.body);
+  const user = currentUser(req);
+  await Period.updateOne(
+    { year, month },
+    { $set: { locked, lockedAt: locked ? new Date() : null, lockedBy: locked ? user.id : null }, $setOnInsert: { year, month } },
+    { upsert: true },
+  );
+  await audit(user, locked ? 'lock' : 'unlock', 'period', { year, month });
+  ok(res, await periodView(year, month));
+});
+
+// ---------------- reports ----------------
+export const reportsRouter = Router();
+
+reportsRouter.get('/reports/:year/:month', async (req, res) => {
+  const { year, month } = parse(yearMonthSchema, req.params);
+  const data = await new ReportLoader().month(year, month);
+  ok(res, { ...data.report, locked: data.locked });
+});
+
+reportsRouter.get('/reports/:year/:month/export', async (req, res) => {
+  const { year, month } = parse(yearMonthSchema, req.params);
+  const [data, settings] = await Promise.all([new ReportLoader().month(year, month), getSettings()]);
+  const buffer = await buildMonthWorkbook(data.report, settings);
+  const fileName = exportFileName(data.report, settings.texts.lineName);
+  await audit(currentUser(req), 'export', 'report', { year, month });
+  res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  res.setHeader(
+    'Content-Disposition',
+    `attachment; filename="hisobot_${year}_${String(month).padStart(2, '0')}.xlsx"; filename*=UTF-8''${encodeURIComponent(fileName)}`,
+  );
+  res.setHeader('Cache-Control', 'no-store');
+  res.send(buffer);
+});
+
+reportsRouter.get('/dashboard', async (req, res) => {
+  const { year, month } = parse(yearMonthSchema, req.query);
+  const [data, settings, shiftCounts] = await Promise.all([
+    new ReportLoader().month(year, month),
+    getSettings(),
+    Entry.aggregate<{ _id: number; shifts: number }>([
+      { $match: { year, month, kind: { $in: ['raw_use', 'product_out'] } } },
+      { $group: { _id: { brigade: '$brigade', date: '$date', shift: '$shift' } } },
+      { $group: { _id: '$_id.brigade', shifts: { $sum: 1 } } },
+    ]),
+  ]);
+  const { report } = data;
+  const productRows = report.productSections.flatMap((s) => s.rows);
+  const tonsPerPack = (row: (typeof productRows)[number]): number =>
+    ((row.item.length * row.item.width * row.item.thickness * row.item.perPack) / 1e9) * (row.item.density / 1000);
+  const daily = Array.from({ length: report.days }, (_, dayIndex) => {
+    const byBrigade = [1, 2, 3, 4].map((b) => productRows.reduce((acc, row) => acc + (row.days[dayIndex][b] ?? 0) * tonsPerPack(row), 0));
+    return {
+      date: `${year}-${String(month).padStart(2, '0')}-${String(dayIndex + 1).padStart(2, '0')}`,
+      tons: byBrigade.reduce((a, b) => a + b, 0),
+      byBrigade,
+    };
+  });
+  const producedTons = report.brigadeProductionTons.reduce((a, b) => a + b, 0);
+  const now = currentShift(new Date(), config.timeZone);
+  const onDuty = await ShiftAssignment.findOne({ date: now.date, shift: now.shift }).lean();
+  ok(res, {
+    year,
+    month,
+    producedTons,
+    producedPacks: productRows.reduce((acc, r) => acc + r.produced, 0),
+    producedM3: productRows.reduce((acc, r) => acc + (r.item.length * r.item.width * r.item.thickness * r.item.perPack * r.produced) / 1e9, 0),
+    brigades: settings.brigades.map((b, i) => ({
+      number: b.number,
+      name: b.name,
+      code: b.code,
+      packs: productRows.reduce((acc, r) => acc + r.byBrigade[i], 0),
+      tons: report.brigadeProductionTons[i],
+      shifts: shiftCounts.find((s) => s._id === b.number)?.shifts ?? 0,
+    })),
+    daily,
+    norms: report.rawSections.flatMap((s) =>
+      s.rows.map((r) => ({
+        id: r.item.id,
+        name: r.item.name,
+        unit: r.item.unit,
+        norm: r.item.normDisplay === 'number' ? r.item.norm : null,
+        actual: producedTons > 0 ? r.total / producedTons : null,
+      })),
+    ),
+    current: { ...now, brigade: onDuty?.brigade ?? null },
+    locked: data.locked,
+  });
+});

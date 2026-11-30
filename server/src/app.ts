@@ -1,0 +1,70 @@
+import express, { type NextFunction, type Request, type Response } from 'express';
+import cookieParser from 'cookie-parser';
+import { connectDb } from './db.js';
+import { AppError, errorHandler, ok } from './lib/http.js';
+import { requireAuth, requireSuperadmin } from './lib/auth.js';
+import { ensureBootstrap } from './services/bootstrap.js';
+import { authRouter } from './routes/auth.js';
+import { usersRouter } from './routes/users.js';
+import { catalogRouter } from './routes/catalog.js';
+import { settingsRouter, auditRouter } from './routes/admin.js';
+import { shiftsRouter } from './routes/shifts.js';
+import { periodsRouter, reportsRouter, warehouseRouter } from './routes/warehouse.js';
+
+const MUTATING = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
+
+function securityHeaders(_req: Request, res: Response, next: NextFunction): void {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Referrer-Policy', 'same-origin');
+  res.setHeader('Cache-Control', 'no-store');
+  next();
+}
+
+/** CSRF hardening on top of SameSite=Lax cookies: state-changing calls must be JSON (not form posts). */
+function requireJson(req: Request, _res: Response, next: NextFunction): void {
+  if (MUTATING.has(req.method) && req.headers['content-length'] !== '0' && req.headers['content-length'] !== undefined) {
+    if (!req.is('application/json')) throw new AppError('VALIDATION', "So'rov JSON formatida bo'lishi kerak");
+  }
+  next();
+}
+
+async function withDatabase(_req: Request, _res: Response, next: NextFunction): Promise<void> {
+  await connectDb();
+  await ensureBootstrap();
+  next();
+}
+
+export function createApp(): express.Express {
+  const app = express();
+  app.disable('x-powered-by');
+  app.set('trust proxy', 1);
+  app.use(securityHeaders);
+  app.use(express.json({ limit: '1mb' }));
+  app.use(cookieParser());
+  app.use(requireJson);
+
+  const api = express.Router();
+  api.get('/health', (_req, res) => ok(res, { status: 'ok', time: new Date().toISOString() }));
+  api.use(withDatabase);
+  api.use('/auth', authRouter);
+  api.use(requireAuth);
+  api.use('/users', requireSuperadmin, usersRouter);
+  api.use('/settings', settingsRouter);
+  api.use('/catalog', catalogRouter);
+  api.use('/warehouse', warehouseRouter);
+  api.use('/periods', periodsRouter);
+  api.use('/audit', auditRouter);
+  api.use(shiftsRouter);
+  api.use(reportsRouter);
+  api.use((_req, _res) => {
+    throw new AppError('NOT_FOUND', "So'ralgan manzil topilmadi");
+  });
+
+  app.use('/api', api);
+  app.use(errorHandler);
+  return app;
+}
+
+const app = createApp();
+export default app;

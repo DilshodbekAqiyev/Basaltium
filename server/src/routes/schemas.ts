@@ -1,0 +1,36 @@
+import { z } from 'zod';
+import { isValidObjectId } from 'mongoose';
+import { parseIsoDate } from '../domain/time.js';
+import { brigadeNumberSchema } from '../services/settings.js';
+
+export { brigadeNumberSchema };
+
+export const dateSchema = z.string().refine((value) => {
+  try {
+    parseIsoDate(value);
+    return true;
+  } catch {
+    return false;
+  }
+}, "Sana YYYY-MM-DD ko'rinishida bo'lishi kerak");
+
+export const shiftSchema = z.enum(['day', 'night']);
+export const objectIdSchema = z.string().refine((v) => isValidObjectId(v), "Noto'g'ri identifikator");
+
+const MAX_QTY = 1e9;
+export const qtyValueSchema = z.number().finite().min(0, "Miqdor manfiy bo'lishi mumkin emas").max(MAX_QTY).nullable();
+export const qtyRecordSchema = z.record(objectIdSchema, qtyValueSchema).default({});
+
+export const yearMonthSchema = z.object({
+  year: z.coerce.number().int().min(2020).max(2100),
+  month: z.coerce.number().int().min(1).max(12),
+});
+
+export const passwordSchema = z.string().min(6, "Parol kamida 6 belgidan iborat bo'lsin").max(128);
+export const usernameSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .min(3, 'Login kamida 3 belgi')
+  .max(40)
+  .regex(/^[a-z0-9._-]+$/, "Login faqat lotin harflari, raqam, '.', '_' yoki '-' dan iborat bo'lsin");
