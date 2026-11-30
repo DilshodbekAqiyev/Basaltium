@@ -1,28 +1,34 @@
 import { z } from 'zod';
-import { isValidObjectId } from 'mongoose';
 import { parseIsoDate } from '../domain/time.js';
 import { brigadeNumberSchema } from '../services/settings.js';
 
 export { brigadeNumberSchema };
 
+export const MIN_YEAR = 2020;
+export const MAX_YEAR = 2100;
+
 export const dateSchema = z.string().refine((value) => {
   try {
-    parseIsoDate(value);
-    return true;
+    const { year } = parseIsoDate(value);
+    return year >= MIN_YEAR && year <= MAX_YEAR;
   } catch {
     return false;
   }
 }, "Sana YYYY-MM-DD ko'rinishida bo'lishi kerak");
 
 export const shiftSchema = z.enum(['day', 'night']);
-export const objectIdSchema = z.string().refine((v) => isValidObjectId(v), "Noto'g'ri identifikator");
+/** Exactly 24 hex chars, normalized to lowercase so string comparisons of ids are reliable. */
+export const objectIdSchema = z
+  .string()
+  .regex(/^[0-9a-fA-F]{24}$/, "Noto'g'ri identifikator")
+  .transform((v) => v.toLowerCase());
 
 const MAX_QTY = 1e9;
 export const qtyValueSchema = z.number().finite().min(0, "Miqdor manfiy bo'lishi mumkin emas").max(MAX_QTY).nullable();
 export const qtyRecordSchema = z.record(objectIdSchema, qtyValueSchema).default({});
 
 export const yearMonthSchema = z.object({
-  year: z.coerce.number().int().min(2020).max(2100),
+  year: z.coerce.number().int().min(MIN_YEAR).max(MAX_YEAR),
   month: z.coerce.number().int().min(1).max(12),
 });
 

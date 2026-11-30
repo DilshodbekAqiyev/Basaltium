@@ -61,8 +61,9 @@ shiftsRouter.put('/schedule', requireSuperadmin, async (req, res) => {
     ),
   );
   await audit(currentUser(req), 'update', 'schedule', { count: assignments.length, assignments: assignments.slice(0, 10) });
-  const { year, month } = parseIsoDate(assignments[0].date);
-  ok(res, { assignments: await monthAssignments(year, month) });
+  const months = [...new Set(assignments.map((a) => a.date.slice(0, 7)))].sort();
+  const lists = await Promise.all(months.map((ym) => monthAssignments(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)))));
+  ok(res, { assignments: lists.flat() });
 });
 
 const generateSchema = z.object({
@@ -143,7 +144,7 @@ shiftsRouter.put('/shift-reports', async (req, res) => {
     ...entryOps(body, 'raw_use', body.raw_use, user, year, month),
     ...entryOps(body, 'product_out', body.product_out, user, year, month),
   ];
-  if (ops.length) await Entry.bulkWrite(ops);
+  await writeEntries(ops);
   await audit(user, 'save', 'shift_report', {
     date: body.date,
     shift: body.shift,
@@ -156,11 +157,25 @@ shiftsRouter.put('/shift-reports', async (req, res) => {
 
 export async function assertItemsExist(rawIds: string[], productIds: string[]): Promise<void> {
   const [raws, products] = await Promise.all([
-    rawIds.length ? RawMaterial.countDocuments({ _id: { $in: rawIds } }) : 0,
-    productIds.length ? Product.countDocuments({ _id: { $in: productIds } }) : 0,
+    rawIds.length ? RawMaterial.countDocuments({ _id: { $in: rawIds }, active: true }) : 0,
+    productIds.length ? Product.countDocuments({ _id: { $in: productIds }, active: true }) : 0,
   ]);
   if (raws !== rawIds.length || products !== productIds.length) {
     throw new AppError('VALIDATION', "Ro'yxatda yo'q xom ashyo yoki mahsulot yuborildi");
+  }
+}
+
+/**
+ * Applies entry upserts. Two simultaneous saves of the same slot can both try to insert and one
+ * hits the unique index (E11000); retrying once turns that insert into an update.
+ */
+export async function writeEntries(ops: ReturnType<typeof entryOps>): Promise<void> {
+  if (!ops.length) return;
+  try {
+    await Entry.bulkWrite(ops, { ordered: false });
+  } catch (err) {
+    if ((err as { code?: number }).code !== 11000) throw err;
+    await Entry.bulkWrite(ops, { ordered: false });
   }
 }
 

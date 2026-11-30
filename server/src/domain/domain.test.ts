@@ -57,7 +57,7 @@ test('report: totals, closings, tons and allocations are consistent', () => {
   const report = computeMonthReport(fixtureInput());
   assert.equal(report.days, 30);
   const raw1 = report.rawSections[0].rows[0];
-  const daySum = raw1.days.reduce((acc, d) => acc + d.slice(1).reduce((a, v) => a + (v ?? 0), 0), 0);
+  const daySum = raw1.days.reduce<number>((acc, d) => acc + d.slice(1).reduce<number>((a, v) => a + (v ?? 0), 0), 0);
   assert.equal(raw1.total, daySum);
   assert.equal(raw1.closing, raw1.opening + raw1.incoming - raw1.total);
   assert.equal(raw1.opening, 12000);

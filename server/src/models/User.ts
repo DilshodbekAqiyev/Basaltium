@@ -10,10 +10,21 @@ const userSchema = new Schema(
     brigade: { type: Number, enum: [...BRIGADE_NUMBERS, null], default: null },
     active: { type: Boolean, default: true },
     lastLoginAt: { type: Date, default: null },
+    /** Bumped on password change/reset: sessions signed with an older version are rejected. */
+    tokenVersion: { type: Number, default: 0 },
   },
   { timestamps: true },
 );
 
+/** Failed-login counters shared by all serverless instances; MongoDB's TTL monitor deletes expired rows. */
+const loginAttemptSchema = new Schema({
+  key: { type: String, required: true, unique: true },
+  count: { type: Number, default: 0 },
+  expiresAt: { type: Date, required: true },
+});
+loginAttemptSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
+
 export type UserRecord = InferSchemaType<typeof userSchema>;
 export type UserDoc = HydratedDocument<UserRecord>;
 export const User = model('User', userSchema);
+export const LoginAttempt = model('LoginAttempt', loginAttemptSchema);

@@ -1,12 +1,12 @@
 // Loads month data from MongoDB and runs the pure report calculation.
 // Opening balances: explicit values stored on the Period win; otherwise the previous month's closing.
+// The carry is computed forward from the earliest month with data, using one aggregate and one
+// Period query for the whole range (no recursion, no depth limit).
 import { Entry } from '../models/Entry.js';
 import { Period } from '../models/Period.js';
 import { closingBalances, computeMonthReport, qtyKey, type MonthReport, type Quantities } from '../domain/report.js';
 import type { EntryKind, ProductDto, RawMaterialDto } from '../domain/types.js';
 import { listProducts, listRaws } from './catalog.js';
-
-const MAX_CARRY_DEPTH = 60;
 
 export interface Openings {
   raw: Record<string, number>;
@@ -23,17 +23,40 @@ export interface MonthData {
 const monthIndex = (year: number, month: number): number => year * 12 + (month - 1);
 const fromIndex = (index: number): { year: number; month: number } => ({ year: Math.floor(index / 12), month: (index % 12) + 1 });
 
-export async function loadQuantities(year: number, month: number): Promise<Quantities> {
-  const rows = await Entry.aggregate<{ _id: { kind: EntryKind; item: unknown; date: string; brigade: number | null }; qty: number }>([
-    { $match: { year, month } },
-    { $group: { _id: { kind: '$kind', item: '$item', date: '$date', brigade: '$brigade' }, qty: { $sum: '$qty' } } },
+interface AggregatedRow {
+  _id: { year: number; month: number; kind: EntryKind; item: unknown; date: string; brigade: number | null };
+  qty: number;
+}
+
+/** Quantities for every month in [fromIndex, toIndex], keyed by month index. */
+async function loadQuantitiesRange(from: number, to: number): Promise<Map<number, Quantities>> {
+  const start = fromIndex(from);
+  const end = fromIndex(to);
+  const rows = await Entry.aggregate<AggregatedRow>([
+    {
+      $match: {
+        $and: [
+          { $or: [{ year: { $gt: start.year } }, { year: start.year, month: { $gte: start.month } }] },
+          { $or: [{ year: { $lt: end.year } }, { year: end.year, month: { $lte: end.month } }] },
+        ],
+      },
+    },
+    {
+      $group: {
+        _id: { year: '$year', month: '$month', kind: '$kind', item: '$item', date: '$date', brigade: '$brigade' },
+        qty: { $sum: '$qty' },
+      },
+    },
   ]);
-  const quantities: Quantities = new Map();
+  const byMonth = new Map<number, Quantities>();
   for (const row of rows) {
+    const index = monthIndex(row._id.year, row._id.month);
+    const quantities = byMonth.get(index) ?? new Map<string, number>();
     const day = Number(row._id.date.slice(8, 10));
     quantities.set(qtyKey(row._id.kind, String(row._id.item), day, row._id.brigade ?? 0), row.qty);
+    byMonth.set(index, quantities);
   }
-  return quantities;
+  return byMonth;
 }
 
 function mapToRecord(value: unknown): Record<string, number> {
@@ -53,49 +76,52 @@ async function earliestDataMonth(): Promise<number | null> {
 }
 
 export class ReportLoader {
-  private readonly cache = new Map<number, MonthData>();
-  private catalog: Promise<{ raws: RawMaterialDto[]; products: ProductDto[] }> | null = null;
-  private earliest: Promise<number | null> | null = null;
+  private catalog: { raws: RawMaterialDto[]; products: ProductDto[] } | null = null;
 
-  private loadCatalog() {
-    this.catalog ??= Promise.all([listRaws(), listProducts()]).then(([raws, products]) => ({ raws, products }));
-    return this.catalog;
-  }
+  async month(year: number, month: number): Promise<MonthData> {
+    const target = monthIndex(year, month);
+    const earliest = await earliestDataMonth();
+    const first = earliest === null ? target : Math.min(earliest, target);
+    if (this.catalog === null) {
+      const [loadedRaws, loadedProducts] = await Promise.all([listRaws(), listProducts()]);
+      this.catalog = { raws: loadedRaws, products: loadedProducts };
+    }
+    const raws: RawMaterialDto[] = this.catalog.raws;
+    const products: ProductDto[] = this.catalog.products;
 
-  async month(year: number, month: number, depth = 0): Promise<MonthData> {
-    const index = monthIndex(year, month);
-    const cached = this.cache.get(index);
-    if (cached) return cached;
-
-    const [{ raws, products }, quantities, period] = await Promise.all([
-      this.loadCatalog(),
-      loadQuantities(year, month),
-      Period.findOne({ year, month }).lean(),
+    const [quantitiesByMonth, periods] = await Promise.all([
+      loadQuantitiesRange(first, target),
+      Period.find({ $or: monthRangeFilter(first, target) }).lean(),
     ]);
-    const explicit: Openings = { raw: mapToRecord(period?.rawOpening), product: mapToRecord(period?.productOpening) };
-    const auto = await this.carriedOpenings(index, depth);
-    const report = computeMonthReport({
-      year,
-      month,
-      raws,
-      products,
-      quantities,
-      rawOpening: { ...auto.raw, ...explicit.raw },
-      productOpening: { ...auto.product, ...explicit.product },
-    });
-    const data: MonthData = { report, locked: Boolean(period?.locked), explicit, auto };
-    this.cache.set(index, data);
-    return data;
-  }
+    const periodByMonth = new Map(periods.map((p) => [monthIndex(p.year, p.month), p]));
 
-  private async carriedOpenings(index: number, depth: number): Promise<Openings> {
-    this.earliest ??= earliestDataMonth();
-    const earliest = await this.earliest;
-    if (earliest === null || index <= earliest || depth >= MAX_CARRY_DEPTH) return { raw: {}, product: {} };
-    const prev = fromIndex(index - 1);
-    const previous = await this.month(prev.year, prev.month, depth + 1);
-    return closingBalances(previous.report);
+    let carried: Openings = { raw: {}, product: {} };
+    let result: MonthData | null = null;
+    for (let index = first; index <= target; index += 1) {
+      const { year: y, month: m } = fromIndex(index);
+      const period = periodByMonth.get(index);
+      const explicit: Openings = { raw: mapToRecord(period?.rawOpening), product: mapToRecord(period?.productOpening) };
+      const report = computeMonthReport({
+        year: y,
+        month: m,
+        raws,
+        products,
+        quantities: quantitiesByMonth.get(index) ?? new Map(),
+        rawOpening: { ...carried.raw, ...explicit.raw },
+        productOpening: { ...carried.product, ...explicit.product },
+      });
+      result = { report, locked: Boolean(period?.locked), explicit, auto: carried };
+      carried = closingBalances(report);
+    }
+    return result!;
   }
+}
+
+/** Filter list matching every (year, month) between two month indexes, inclusive. */
+function monthRangeFilter(from: number, to: number): { year: number; month: number }[] {
+  const months: { year: number; month: number }[] = [];
+  for (let index = from; index <= to; index += 1) months.push(fromIndex(index));
+  return months;
 }
 
 export async function isMonthLocked(year: number, month: number): Promise<boolean> {

@@ -10,6 +10,7 @@ let server: Server;
 let base = '';
 
 before(async () => {
+  process.env.NODE_ENV = 'test';
   mongo = await MongoMemoryServer.create();
   process.env.MONGODB_URI = mongo.getUri('basaltium-test');
   process.env.SUPERADMIN_PASSWORD = 'admin-pass-123';
@@ -114,6 +115,22 @@ test('auth, roles, brigade isolation, warehouse, lock and export', async () => {
   const auditLog = await admin.call<unknown[]>('GET', '/audit?limit=5');
   assert.equal(auditLog.data.length, 5);
   assert.equal((await b1.call('GET', '/audit')).status, 403);
+
+  // PATCH keeps fields that were not sent (no defaults re-applied).
+  const allocated = catalog.data.raws[0] as unknown as { id: string; norm: number; allocate: boolean };
+  const renamed = await admin.call<{ name: string; norm: number; allocate: boolean }>('PATCH', `/catalog/raws/${allocated.id}`, { name: 'Базальт (янги)' });
+  assert.equal(renamed.status, 200);
+  assert.deepEqual([renamed.data.name, renamed.data.norm, renamed.data.allocate], ['Базальт (янги)', 1250, true]);
+
+  // A password reset by the superadmin revokes the brigadier's existing session.
+  const users = await admin.call<{ id: string; username: string }[]>('GET', '/users');
+  const brig1 = users.data.find((u) => u.username === 'brig1')!;
+  assert.equal((await admin.call('PATCH', `/users/${brig1.id.toUpperCase()}`, { password: 'newsecret1' })).status, 200);
+  assert.equal((await b1.call('GET', '/auth/me')).status, 401);
+
+  // Superadmin cannot deactivate themselves, even with an upper-case id.
+  const me = await admin.call<{ user: { id: string } }>('GET', '/auth/me');
+  assert.equal((await admin.call('PATCH', `/users/${me.data.user.id.toUpperCase()}`, { active: false })).status, 409);
 
   assert.equal((await admin.call('POST', '/auth/logout')).status, 200);
   assert.equal((await admin.call('GET', '/auth/me')).status, 401);

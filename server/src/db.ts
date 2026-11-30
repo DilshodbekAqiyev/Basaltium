@@ -9,6 +9,8 @@ const cache: Cache = (globalCache.__basaltiumMongo ??= { promise: null });
 
 export async function connectDb(uri: string = config.mongoUri): Promise<typeof mongoose> {
   if (mongoose.connection.readyState === 1) return mongoose;
+  // A resolved promise for a dropped connection (state 0 = disconnected) must not be reused.
+  if (cache.promise && mongoose.connection.readyState === 0) cache.promise = null;
   if (!cache.promise) {
     mongoose.set('strictQuery', true);
     cache.promise = mongoose

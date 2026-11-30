@@ -5,6 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
+process.env.NODE_ENV ??= 'development';
 
 if (!process.env.MONGODB_URI) {
   const { MongoMemoryServer } = await import('mongodb-memory-server');

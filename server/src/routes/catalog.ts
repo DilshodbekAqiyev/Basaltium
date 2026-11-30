@@ -15,22 +15,48 @@ export const catalogRouter = Router();
 const name = z.string().trim().min(1, 'Nomini kiriting').max(300);
 const positive = z.number().finite().min(0).max(1e7);
 
-const rawSchema = z.object({
+// Base shapes carry no defaults: PATCH uses `.partial()` of them, so omitted fields stay untouched.
+// Creation fills defaults through `withDefaults` instead of zod `.default()`.
+const rawBase = z.object({
   name,
   unit: z.string().trim().min(1).max(20),
   section: z.enum(RAW_SECTIONS),
-  order: z.number().int().min(0).max(10_000).optional(),
-  norm: positive.nullable().default(null),
-  normDisplay: z.enum(NORM_DISPLAYS).default('number'),
-  perTonDisplay: z.enum(NORM_DISPLAYS).default('number'),
-  trackStock: z.boolean().default(true),
-  excludeFromSubtotal: z.boolean().default(false),
-  allocate: z.boolean().default(false),
-  hiddenInExport: z.boolean().default(false),
-  active: z.boolean().default(true),
+  order: z.number().int().min(0).max(10_000),
+  norm: positive.nullable(),
+  normDisplay: z.enum(NORM_DISPLAYS),
+  perTonDisplay: z.enum(NORM_DISPLAYS),
+  trackStock: z.boolean(),
+  excludeFromSubtotal: z.boolean(),
+  allocate: z.boolean(),
+  hiddenInExport: z.boolean(),
+  active: z.boolean(),
 });
+const RAW_DEFAULTS = {
+  norm: null,
+  normDisplay: 'number',
+  perTonDisplay: 'number',
+  trackStock: true,
+  excludeFromSubtotal: false,
+  allocate: false,
+  hiddenInExport: false,
+  active: true,
+} as const;
+const rawSchema = rawBase
+  .partial({
+    order: true,
+    norm: true,
+    normDisplay: true,
+    perTonDisplay: true,
+    trackStock: true,
+    excludeFromSubtotal: true,
+    allocate: true,
+    hiddenInExport: true,
+    active: true,
+  })
+  .transform((v) => ({ ...RAW_DEFAULTS, ...stripUndefined(v) }));
+const rawPatchSchema = rawBase.partial();
 
-const productSchema = z.object({
+const productBase = z.object({
   name,
   length: positive.refine((v) => v > 0, "Uzunlik 0 dan katta bo'lsin"),
   width: positive.refine((v) => v > 0, "Eni 0 dan katta bo'lsin"),
@@ -38,9 +64,13 @@ const productSchema = z.object({
   density: positive.refine((v) => v > 0, "Zichlik 0 dan katta bo'lsin"),
   perPack: positive.refine((v) => v > 0, "Pachkadagi soni 0 dan katta bo'lsin"),
   section: z.enum(PRODUCT_SECTIONS),
-  order: z.number().int().min(0).max(10_000).optional(),
-  active: z.boolean().default(true),
+  order: z.number().int().min(0).max(10_000),
+  active: z.boolean(),
 });
+const productSchema = productBase
+  .partial({ order: true, active: true })
+  .transform((v) => ({ active: true, ...stripUndefined(v) }));
+const productPatchSchema = productBase.partial();
 
 catalogRouter.get('/', async (_req, res) => {
   const [raws, products] = await Promise.all([listRaws(), listProducts()]);
@@ -71,7 +101,7 @@ catalogRouter.post('/raws', requireSuperadmin, async (req, res) => {
 
 catalogRouter.patch('/raws/:id', requireSuperadmin, async (req, res) => {
   const id = parse(objectIdSchema, req.params.id);
-  const body = parse(rawSchema.partial(), req.body);
+  const body = parse(rawPatchSchema, req.body);
   const current = await RawMaterial.findById(id).lean();
   if (!current) throw notFound('Xom ashyo');
   const willAllocate = (body.allocate ?? current.allocate) && (body.active ?? current.active);
@@ -97,7 +127,7 @@ catalogRouter.post('/products', requireSuperadmin, async (req, res) => {
 
 catalogRouter.patch('/products/:id', requireSuperadmin, async (req, res) => {
   const id = parse(objectIdSchema, req.params.id);
-  const body = parse(productSchema.partial(), req.body);
+  const body = parse(productPatchSchema, req.body);
   const doc = await Product.findByIdAndUpdate(id, { $set: stripUndefined(body) }, { new: true, runValidators: true }).lean();
   if (!doc) throw notFound('Mahsulot');
   await audit(currentUser(req), 'update', 'product', { id, changes: body });

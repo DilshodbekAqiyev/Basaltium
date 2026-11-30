@@ -53,6 +53,7 @@ export const PRODUCT_TEMPLATE = {
  */
 export function pickSlot(slots: readonly number[], index: number, count: number): number {
   if (count === slots.length) return slots[index];
+  if (count === 1) return slots[slots.length - 1]; // the last slot's bottom border meets the subtotal row
   if (index === 0) return slots[0];
   if (index === count - 1) return slots[slots.length - 1];
   if (slots.length <= 2) return slots[0];

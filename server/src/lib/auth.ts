@@ -2,7 +2,7 @@ import type { NextFunction, Request, Response } from 'express';
 import jwt from 'jsonwebtoken';
 import bcrypt from 'bcryptjs';
 import { config } from '../config.js';
-import { User } from '../models/User.js';
+import { LoginAttempt, User } from '../models/User.js';
 import type { BrigadeNumber, Role } from '../domain/types.js';
 import { AppError } from './http.js';
 
@@ -25,8 +25,12 @@ const BCRYPT_ROUNDS = 10;
 export const hashPassword = (password: string): Promise<string> => bcrypt.hash(password, BCRYPT_ROUNDS);
 export const verifyPassword = (password: string, hash: string): Promise<boolean> => bcrypt.compare(password, hash);
 
-export function issueSession(res: Response, userId: string): void {
-  const token = jwt.sign({ sub: userId }, config.jwtSecret, { expiresIn: `${config.jwtTtlHours}h` });
+/** `tv` (token version) is compared with User.tokenVersion: bumping it revokes every older session. */
+export function issueSession(res: Response, userId: string, tokenVersion: number): void {
+  const token = jwt.sign({ sub: userId, tv: tokenVersion }, config.jwtSecret, {
+    expiresIn: `${config.jwtTtlHours}h`,
+    algorithm: 'HS256',
+  });
   res.cookie(config.cookieName, token, {
     httpOnly: true,
     secure: config.isProduction,
@@ -40,23 +44,29 @@ export function clearSession(res: Response): void {
   res.clearCookie(config.cookieName, { httpOnly: true, secure: config.isProduction, sameSite: 'lax', path: '/' });
 }
 
-function readUserId(req: Request): string | null {
+function readSession(req: Request): { userId: string; tokenVersion: number } | null {
   const token: unknown = req.cookies?.[config.cookieName];
   if (typeof token !== 'string' || !token) return null;
   try {
-    const payload = jwt.verify(token, config.jwtSecret);
-    return typeof payload === 'object' && typeof payload.sub === 'string' ? payload.sub : null;
+    const payload = jwt.verify(token, config.jwtSecret, { algorithms: ['HS256'] });
+    if (typeof payload !== 'object' || typeof payload.sub !== 'string') return null;
+    return { userId: payload.sub, tokenVersion: typeof payload.tv === 'number' ? payload.tv : -1 };
   } catch {
     return null;
   }
 }
 
-/** Loads the user on every request so deactivation or role changes take effect immediately. */
+/**
+ * Loads the user on every request so deactivation, role changes and password resets
+ * (token version bump) take effect immediately.
+ */
 export async function requireAuth(req: Request, _res: Response, next: NextFunction): Promise<void> {
-  const userId = readUserId(req);
-  if (!userId) throw new AppError('UNAUTHENTICATED', 'Tizimga kiring');
-  const user = await User.findById(userId).lean();
-  if (!user || !user.active) throw new AppError('UNAUTHENTICATED', 'Sessiya tugagan, qayta kiring');
+  const session = readSession(req);
+  if (!session) throw new AppError('UNAUTHENTICATED', 'Tizimga kiring');
+  const user = await User.findById(session.userId).lean();
+  if (!user || !user.active || (user.tokenVersion ?? 0) !== session.tokenVersion) {
+    throw new AppError('UNAUTHENTICATED', 'Sessiya tugagan, qayta kiring');
+  }
   req.user = {
     id: String(user._id),
     username: user.username,
@@ -77,25 +87,42 @@ export function currentUser(req: Request): SessionUser {
   return req.user;
 }
 
-/** Small in-memory login throttle (per instance): 10 failed attempts per 15 minutes per key. */
-const failures = new Map<string, { count: number; resetAt: number }>();
+// Login throttle stored in MongoDB (shared by all serverless instances, expired by a TTL index):
+// 10 failures per username and 30 per IP within 15 minutes.
 const WINDOW_MS = 15 * 60_000;
-const MAX_FAILURES = 10;
+const LIMITS = { user: 10, ip: 30 } as const;
 
-export function assertNotThrottled(key: string): void {
-  const entry = failures.get(key);
-  if (entry && entry.resetAt > Date.now() && entry.count >= MAX_FAILURES) {
-    throw new AppError('RATE_LIMITED', "Juda ko'p urinish. 15 daqiqadan so'ng qayta urinib ko'ring");
-  }
+const throttleKeys = (username: string, ip: string): { key: string; limit: number }[] => [
+  { key: `u:${username}`, limit: LIMITS.user },
+  { key: `ip:${ip}`, limit: LIMITS.ip },
+];
+
+export async function assertNotThrottled(username: string, ip: string): Promise<void> {
+  const keys = throttleKeys(username, ip);
+  const rows = await LoginAttempt.find({ key: { $in: keys.map((k) => k.key) }, expiresAt: { $gt: new Date() } }).lean();
+  const blocked = keys.some(({ key, limit }) => (rows.find((r) => r.key === key)?.count ?? 0) >= limit);
+  if (blocked) throw new AppError('RATE_LIMITED', "Juda ko'p urinish. 15 daqiqadan so'ng qayta urinib ko'ring");
 }
 
-export function recordLoginFailure(key: string): void {
-  const now = Date.now();
-  const entry = failures.get(key);
-  if (!entry || entry.resetAt <= now) failures.set(key, { count: 1, resetAt: now + WINDOW_MS });
-  else entry.count += 1;
+export async function recordLoginFailure(username: string, ip: string): Promise<void> {
+  const now = new Date();
+  await Promise.all(
+    throttleKeys(username, ip).map(({ key }) =>
+      LoginAttempt.updateOne(
+        { key, expiresAt: { $gt: now } },
+        { $inc: { count: 1 }, $setOnInsert: { key, expiresAt: new Date(now.getTime() + WINDOW_MS) } },
+        { upsert: true },
+      ).catch(() => LoginAttempt.updateOne({ key }, { $inc: { count: 1 } })),
+    ),
+  );
 }
 
-export function clearLoginFailures(key: string): void {
-  failures.delete(key);
+export async function clearLoginFailures(username: string): Promise<void> {
+  await LoginAttempt.deleteOne({ key: `u:${username}` });
+}
+
+/** Same cost whether or not the user exists, so response time does not reveal valid logins. */
+const DUMMY_HASH = '$2b$10$CwTycUXWue0Thq9StjUM0uJ8.9C5Q5ZbqMWvTn6x7lSmK8ZbCV1aO';
+export async function burnPasswordCheck(password: string): Promise<void> {
+  await bcrypt.compare(password, DUMMY_HASH);
 }

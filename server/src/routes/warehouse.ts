@@ -13,7 +13,7 @@ import { getSettings } from '../services/settings.js';
 import { audit } from '../services/audit.js';
 import { buildMonthWorkbook, exportFileName } from '../export/exporter.js';
 import { dateSchema, qtyRecordSchema, yearMonthSchema } from './schemas.js';
-import { assertItemsExist, entryOps } from './shifts.js';
+import { assertItemsExist, entryOps, writeEntries } from './shifts.js';
 
 export const warehouseRouter = Router();
 
@@ -49,7 +49,7 @@ warehouseRouter.put('/', async (req, res) => {
     ...entryOps(slot, 'raw_in', body.raw_in, user, year, month),
     ...entryOps(slot, 'product_sale', body.product_sale, user, year, month),
   ];
-  if (ops.length) await Entry.bulkWrite(ops);
+  await writeEntries(ops);
   await audit(user, 'save', 'warehouse', { date: body.date, raw_in: body.raw_in, product_sale: body.product_sale });
   ok(res, await warehouseDay(body.date));
 });
@@ -81,6 +81,7 @@ periodsRouter.put('/:year/:month/openings', requireSuperadmin, async (req, res) 
   const { year, month } = parse(yearMonthSchema, req.params);
   const body = parse(openingsBody, req.body);
   if (await isMonthLocked(year, month)) throw new AppError('LOCKED', "Bu oy yopilgan. Avval oyni oching");
+  await assertItemsExist(Object.keys(body.rawOpening), Object.keys(body.productOpening));
   const set: Record<string, number> = {};
   const unset: Record<string, ''> = {};
   for (const [id, qty] of Object.entries(body.rawOpening)) {

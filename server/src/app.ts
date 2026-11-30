@@ -21,11 +21,15 @@ function securityHeaders(_req: Request, res: Response, next: NextFunction): void
   next();
 }
 
-/** CSRF hardening on top of SameSite=Lax cookies: state-changing calls must be JSON (not form posts). */
-function requireJson(req: Request, _res: Response, next: NextFunction): void {
-  if (MUTATING.has(req.method) && req.headers['content-length'] !== '0' && req.headers['content-length'] !== undefined) {
-    if (!req.is('application/json')) throw new AppError('VALIDATION', "So'rov JSON formatida bo'lishi kerak");
-  }
+/**
+ * CSRF hardening on top of SameSite=Lax cookies: state-changing calls must declare JSON
+ * (HTML forms cannot) and must not come from another site when the browser says so.
+ */
+function csrfGuard(req: Request, _res: Response, next: NextFunction): void {
+  if (!MUTATING.has(req.method)) return next();
+  if (req.headers['sec-fetch-site'] === 'cross-site') throw new AppError('FORBIDDEN', "Boshqa saytdan so'rov taqiqlangan");
+  const hasBody = Boolean(req.headers['transfer-encoding']) || Number(req.headers['content-length'] ?? 0) > 0;
+  if (hasBody && !req.is('application/json')) throw new AppError('VALIDATION', "So'rov JSON formatida bo'lishi kerak");
   next();
 }
 
@@ -42,7 +46,7 @@ export function createApp(): express.Express {
   app.use(securityHeaders);
   app.use(express.json({ limit: '1mb' }));
   app.use(cookieParser());
-  app.use(requireJson);
+  app.use(csrfGuard);
 
   const api = express.Router();
   api.get('/health', (_req, res) => ok(res, { status: 'ok', time: new Date().toISOString() }));

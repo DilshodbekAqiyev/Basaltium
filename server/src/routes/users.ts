@@ -63,8 +63,10 @@ usersRouter.patch('/:id', async (req, res) => {
   if (body.active !== undefined) user.active = body.active;
   if (user.role === 'superadmin') user.brigade = null;
   if (user.role === 'brigadier' && user.brigade === null) throw new AppError('VALIDATION', 'Brigadirga brigada tanlang');
-  if (body.password) user.passwordHash = await hashPassword(body.password);
-  await user.save();
+  if (body.password) {
+    user.passwordHash = await hashPassword(body.password);
+    user.tokenVersion = (user.tokenVersion ?? 0) + 1; // reset revokes the user's existing sessions
+  }  await user.save();
   const { password: _omit, ...changes } = body;
   await audit(session, 'update', 'user', { userId: id, username: user.username, changes, passwordReset: Boolean(body.password) });
   ok(res, userToDto(user));

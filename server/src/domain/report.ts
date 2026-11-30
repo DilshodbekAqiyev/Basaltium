@@ -126,8 +126,13 @@ export function sortByOrder<T extends { order: number; name: string }>(items: re
 
 export function computeMonthReport(input: ReportInput): MonthReport {
   const days = daysInMonth(input.year, input.month);
-  const activeProducts = sortByOrder(input.products.filter((p) => p.active));
-  const activeRaws = sortByOrder(input.raws.filter((r) => r.active));
+  // A deactivated item still appears in months where it has quantities or a balance,
+  // so history (and locked months) never changes when the catalog is edited later.
+  const itemsWithData = new Set([...input.quantities.keys()].map((key) => key.split('|')[1]));
+  const hasHistory = (id: string, opening: Record<string, number>): boolean =>
+    itemsWithData.has(id) || (opening[id] ?? 0) !== 0;
+  const activeProducts = sortByOrder(input.products.filter((p) => p.active || hasHistory(p.id, input.productOpening)));
+  const activeRaws = sortByOrder(input.raws.filter((r) => r.active || hasHistory(r.id, input.rawOpening)));
   const allocationItems = activeRaws.filter((r) => r.allocate).slice(0, MAX_ALLOCATION_COLUMNS);
 
   // --- raw materials (totals do not depend on production) ---

@@ -4,6 +4,7 @@ import { User, type UserDoc } from '../models/User.js';
 import { AppError, ok, parse } from '../lib/http.js';
 import {
   assertNotThrottled,
+  burnPasswordCheck,
   clearLoginFailures,
   clearSession,
   currentUser,
@@ -51,18 +52,20 @@ const loginSchema = z.object({ username: z.string().trim().toLowerCase().min(1).
 
 authRouter.post('/login', async (req, res) => {
   const { username, password } = parse(loginSchema, req.body);
-  const key = `${req.ip ?? 'ip'}|${username}`;
-  assertNotThrottled(key);
+  const ip = req.ip ?? 'unknown';
+  await assertNotThrottled(username, ip);
   const user = await User.findOne({ username }).select('+passwordHash');
-  const valid = user !== null && user.active && (await verifyPassword(password, user.passwordHash));
+  let valid = false;
+  if (user && user.active) valid = await verifyPassword(password, user.passwordHash);
+  else await burnPasswordCheck(password);
   if (!user || !valid) {
-    recordLoginFailure(key);
+    await recordLoginFailure(username, ip);
     throw new AppError('UNAUTHENTICATED', "Login yoki parol noto'g'ri");
   }
-  clearLoginFailures(key);
+  await clearLoginFailures(username);
   user.lastLoginAt = new Date();
   await user.save();
-  issueSession(res, String(user._id));
+  issueSession(res, String(user._id), user.tokenVersion ?? 0);
   await audit({ id: String(user._id), username: user.username, fullName: user.fullName, role: user.role, brigade: null }, 'login', 'auth');
   ok(res, { user: userToDto(user) });
 });
@@ -89,7 +92,9 @@ authRouter.put('/password', requireAuth, async (req, res) => {
     throw new AppError('VALIDATION', "Joriy parol noto'g'ri");
   }
   user.passwordHash = await hashPassword(body.newPassword);
+  user.tokenVersion = (user.tokenVersion ?? 0) + 1; // signs out every other device
   await user.save();
+  issueSession(res, String(user._id), user.tokenVersion);
   await audit(session, 'password_change', 'user', { userId: session.id });
   ok(res, {});
 });

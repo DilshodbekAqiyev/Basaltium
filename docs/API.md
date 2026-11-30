@@ -125,5 +125,9 @@ interface DashboardDto {
 }
 ```
 
+Note: dashboard tons are computed from packs **produced** in the month (shop-floor view). The report/xlsx
+tons follow the original workbook formula, where "пачка" (H) equals the month-end balance (`=Z`), so the two
+figures differ whenever opening stock or sales are non-zero.
+
 ### Audit (superadmin)
 | GET | `/audit?limit=100&before=<iso>` | – | `{ id, createdAt, username, action, entity, details }[]` |

@@ -64,7 +64,11 @@ export function errorHandler(err: unknown, _req: Request, res: Response, _next: 
     res.status(409).json({ success: false, error: { message: 'Bunday yozuv allaqachon mavjud', code: 'CONFLICT' } });
     return;
   }
-  if (isBodyParseError(err)) {
+  if (bodyErrorType(err) === 'entity.too.large') {
+    res.status(413).json({ success: false, error: { message: "So'rov hajmi juda katta", code: 'VALIDATION' } });
+    return;
+  }
+  if (bodyErrorType(err) === 'entity.parse.failed') {
     res.status(400).json({ success: false, error: { message: "So'rov tanasi noto'g'ri", code: 'VALIDATION' } });
     return;
   }
@@ -76,6 +80,6 @@ function isDuplicateKey(err: unknown): boolean {
   return typeof err === 'object' && err !== null && (err as { code?: number }).code === 11000;
 }
 
-function isBodyParseError(err: unknown): boolean {
-  return typeof err === 'object' && err !== null && (err as { type?: string }).type === 'entity.parse.failed';
+function bodyErrorType(err: unknown): string | undefined {
+  return typeof err === 'object' && err !== null ? (err as { type?: string }).type : undefined;
 }
