@@ -1,3 +1,6 @@
+import { memo, useMemo } from 'react';
+import { OverNorm } from '@/components/common/OverNorm';
+import { percentDelta } from '@/lib/format';
 import { RAW_SECTION_LABELS } from '@/lib/labels';
 import type { MonthReportDto, NormDisplay, RawRow, RawSubtotal } from '@/lib/types';
 import { ReportGrid, type GridCell, type GridColumn, type GridRow, type GridValue } from './ReportGrid';
@@ -17,8 +20,11 @@ function displayed(value: number | null, mode: NormDisplay): GridValue {
 function perTonCell(perTon: number | null, norm: number | null, mode: NormDisplay): GridCell {
   const value = displayed(perTon, mode);
   if (typeof value !== 'number' || norm === null || norm === 0 || mode !== 'number') return { value };
-  const over = value > norm;
-  return { value, className: over ? 'bg-destructive/12 text-destructive' : 'text-success' };
+  const delta = percentDelta(value, norm);
+  if (delta !== null && delta > 0) {
+    return { value, className: 'bg-destructive/12 text-destructive', adornment: <OverNorm delta={delta} /> };
+  }
+  return { value, className: 'text-success-ink' };
 }
 
 function itemRow(row: RawRow): GridRow {
@@ -52,8 +58,8 @@ function subtotalRow(sub: RawSubtotal, label: string): GridRow {
   };
 }
 
-export function RawReport({ report, warehouseCode, brigadeCodes }: Props) {
-  const columns: GridColumn[] = [
+function buildColumns(brigadeCodes: string[]): GridColumn[] {
+  return [
     { key: 'norm', header: "Me'yor", title: "1 tonnaga me'yor", decimals: 3 },
     { key: 'perTon', header: '1 tn ga', title: '1 tonnaga haqiqiy sarf', decimals: 3, emphasis: true },
     { key: 'opening', header: 'Oy boshi', title: 'Oy boshidagi qoldiq' },
@@ -62,7 +68,9 @@ export function RawReport({ report, warehouseCode, brigadeCodes }: Props) {
     { key: 'total', header: 'Jami sarf', emphasis: true },
     { key: 'closing', header: 'Oy oxiri', title: 'Oy oxiridagi qoldiq' },
   ];
+}
 
+function buildRows(report: MonthReportDto): GridRow[] {
   const rows: GridRow[] = [];
   for (const section of report.rawSections) {
     if (section.rows.length === 0) continue;
@@ -70,6 +78,13 @@ export function RawReport({ report, warehouseCode, brigadeCodes }: Props) {
     rows.push(...section.rows.map(itemRow));
     if (section.subtotal) rows.push(subtotalRow(section.subtotal, `Jami: ${RAW_SECTION_LABELS[section.section].toLowerCase()}`));
   }
+  return rows;
+}
+
+function RawReportImpl({ report, warehouseCode, brigadeCodes }: Props) {
+  const columns = useMemo(() => buildColumns(brigadeCodes), [brigadeCodes]);
+  const rows = useMemo(() => buildRows(report), [report]);
+  const dayCodes = useMemo(() => [warehouseCode, ...brigadeCodes], [warehouseCode, brigadeCodes]);
 
   return (
     <ReportGrid
@@ -78,8 +93,10 @@ export function RawReport({ report, warehouseCode, brigadeCodes }: Props) {
       month={report.month}
       days={report.days}
       columns={columns}
-      dayCodes={[warehouseCode, ...brigadeCodes]}
+      dayCodes={dayCodes}
       rows={rows}
     />
   );
 }
+
+export const RawReport = memo(RawReportImpl);

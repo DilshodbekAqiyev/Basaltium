@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/features/auth/useAuth';
 import { useCurrentShift } from '@/hooks/useReference';
@@ -29,6 +30,24 @@ export function useShiftParams(): { ref: ShiftRef | null; setRef: (next: ShiftRe
     : user.brigade;
 
   const ref = date && shift && brigade ? { date, shift, brigade } : null;
+  const brigadeParam = params.get('brigade');
+  const isUrlIncomplete = !dateParam || !shiftParam || (isSuperadmin && !brigadeParam);
+
+  // Pin the resolved current shift into the URL once, so the open form does not jump to the next
+  // shift when the server's "current shift" rolls over at 08:00 / 20:00.
+  useEffect(() => {
+    if (!isUrlIncomplete || !date || !shift || !brigade) return;
+    setParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        next.set('date', date);
+        next.set('shift', shift);
+        if (isSuperadmin) next.set('brigade', String(brigade));
+        return next;
+      },
+      { replace: true },
+    );
+  }, [isUrlIncomplete, date, shift, brigade, isSuperadmin, setParams]);
 
   const setRef = (next: ShiftRef) => {
     const search = new URLSearchParams({ date: next.date, shift: next.shift });

@@ -102,7 +102,7 @@ export function CatalogTable<T extends CatalogItem>({ kind, items, sectionLabels
                   />
                 </TableCell>
                 <TableCell className="max-w-80 whitespace-normal">
-                  <button type="button" className="text-left font-medium hover:underline focus-visible:underline focus-visible:outline-none" onClick={() => onEdit(item)}>
+                  <button type="button" className="rounded-sm text-left font-medium hover:underline focus-visible:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none" onClick={() => onEdit(item)}>
                     <span className="line-clamp-2">{item.name}</span>
                   </button>
                   <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">

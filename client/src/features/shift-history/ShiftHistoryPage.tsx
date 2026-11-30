@@ -41,7 +41,7 @@ export default function ShiftHistoryPage() {
         actions={
           <>
             <Select value={brigade === null ? ALL : String(brigade)} onValueChange={(v) => setBrigade(v === ALL ? null : (Number(v) as BrigadeNumber))}>
-              <SelectTrigger className="h-9 w-44" aria-label="Brigada bo'yicha filtr">
+              <SelectTrigger className="h-11 w-44 data-[size=default]:h-11 sm:h-9 sm:data-[size=default]:h-9" aria-label="Brigada bo'yicha filtr">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -72,7 +72,7 @@ export default function ShiftHistoryPage() {
                   <TableHead>Smena</TableHead>
                   <TableHead>Brigada</TableHead>
                   <TableHead className="text-right">Pachka</TableHead>
-                  <TableHead className="text-right">Tonna</TableHead>
+                  <TableHead className="text-right">tn</TableHead>
                   <TableHead className="text-right">Pozitsiyalar</TableHead>
                   <TableHead>Kiritgan</TableHead>
                   <TableHead className="w-8 pr-4" />
@@ -82,7 +82,7 @@ export default function ShiftHistoryPage() {
                 {rows.map((s) => (
                   <TableRow key={`${s.date}-${s.shift}-${s.brigade}`} className="group relative cursor-pointer">
                     <TableCell className="pl-4 font-medium">
-                      <Link to={shiftHref(s)} className="outline-none after:absolute after:inset-0 focus-visible:underline">
+                      <Link to={shiftHref(s)} className="outline-none after:absolute after:inset-0 after:rounded-sm focus-visible:underline focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset">
                         {formatDateLong(s.date)}
                       </Link>
                     </TableCell>
@@ -122,7 +122,7 @@ export default function ShiftHistoryPage() {
           <ul className="grid gap-2 md:hidden">
             {rows.map((s) => (
               <li key={`${s.date}-${s.shift}-${s.brigade}`}>
-                <Link to={shiftHref(s)} className="flex items-center gap-3 rounded-xl border bg-card p-3 active:bg-muted">
+                <Link to={shiftHref(s)} className="flex items-center gap-3 rounded-xl border bg-card p-3 outline-none focus-visible:ring-2 focus-visible:ring-ring active:bg-muted">
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2 text-sm font-medium">
                       <ShiftIcon shift={s.shift} /> {formatDateLong(s.date)}

@@ -1,7 +1,7 @@
 import { CalendarClock, Lock, ShieldAlert, UserPen } from 'lucide-react';
 import { BrigadeChip } from '@/components/common/BrigadeChip';
 import { PageHeader } from '@/components/common/PageHeader';
-import { EmptyState, ErrorState, PageSkeleton } from '@/components/common/States';
+import { EmptyState, ErrorState } from '@/components/common/States';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { useAuth } from '@/features/auth/useAuth';
@@ -10,6 +10,7 @@ import { formatDateTime } from '@/lib/dates';
 import type { ShiftReportDto } from '@/lib/types';
 import { useShiftReport } from './api';
 import { ShiftForm } from './ShiftForm';
+import { ShiftFormSkeleton } from './ShiftFormSkeleton';
 import { ShiftSelector } from './ShiftSelector';
 import { useShiftParams } from './useShiftParams';
 
@@ -71,7 +72,7 @@ export default function ShiftEntryPage() {
       />
       {ref && <ShiftSelector value={ref} onChange={setRef} canPickBrigade={isSuperadmin} />}
       <div className="mt-4">
-        {(paramsLoading || catalog.isLoading || report.isLoading) && <PageSkeleton />}
+        {!error && (paramsLoading || catalog.isLoading || report.isLoading) && <ShiftFormSkeleton />}
         {error && (
           <ErrorState
             error={error}
@@ -85,7 +86,7 @@ export default function ShiftEntryPage() {
           <>
             <ReportStatus report={report.data} />
             <ShiftForm
-              key={`${report.data.date}|${report.data.shift}|${report.data.brigade}|${report.data.updatedAt ?? ''}|${report.data.canEdit}`}
+              key={`${report.data.date}|${report.data.shift}|${report.data.brigade}`}
               report={report.data}
               raws={raws}
               products={products}

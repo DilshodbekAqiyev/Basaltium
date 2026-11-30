@@ -21,15 +21,18 @@ const queryClient = new QueryClient({
   },
 });
 
-/** Any 401 from the API clears the session; the auth guard then redirects to /login. */
+/**
+ * Any 401 from the API ends the session. The `me` query is set to null first so its live observers
+ * (RequireAuth) are notified and render <Navigate to="/login">; only then is every other cached query dropped.
+ * Clearing the whole cache first would orphan those observers and leave the user on a dead page.
+ */
 function useSessionExpiry() {
   useEffect(
     () =>
       onUnauthorized(() => {
-        if (queryClient.getQueryData(meKey)) {
-          queryClient.clear();
-          queryClient.setQueryData(meKey, null);
-        }
+        if (!queryClient.getQueryData(meKey)) return;
+        queryClient.setQueryData(meKey, null);
+        queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== meKey[0] });
       }),
     [],
   );

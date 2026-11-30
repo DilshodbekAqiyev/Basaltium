@@ -1,16 +1,16 @@
-import { Download, FileSpreadsheet, Lock } from 'lucide-react';
-import { useState } from 'react';
+import { FileSpreadsheet, Lock } from 'lucide-react';
+import { useMemo, useState } from 'react';
 import { MonthPicker } from '@/components/common/MonthPicker';
 import { PageHeader } from '@/components/common/PageHeader';
 import { EmptyState, ErrorState, TableSkeleton } from '@/components/common/States';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useAuth } from '@/features/auth/useAuth';
 import { useBrigades, useSettings } from '@/hooks/useReference';
 import { currentYearMonth, monthLabel } from '@/lib/dates';
 import { formatTons } from '@/lib/format';
-import { exportUrl, useMonthReport, usePeriod } from './api';
+import { useMonthReport, usePeriod } from './api';
+import { ExportButton } from './ExportButton';
 import { LockControl } from './LockControl';
 import { ProductReport } from './ProductReport';
 import { RawReport } from './RawReport';
@@ -24,11 +24,13 @@ export default function MonthlyReportPage() {
   const period = usePeriod(ym);
   const settings = useSettings();
   const { brigades } = useBrigades();
-  const brigadeCodes = brigades.map((b) => b.code);
+  // Stable identity so the memoized report grids skip re-rendering when nothing they show changed.
+  const codesKey = brigades.map((b) => b.code).join('');
+  const brigadeCodes = useMemo(() => codesKey.split(''), [codesKey]);
   const rawCode = settings.data?.warehouse.rawCode || DEFAULT_WAREHOUSE_CODE;
   const productCode = settings.data?.warehouse.productCode || DEFAULT_WAREHOUSE_CODE;
-  const locked = period.data?.locked ?? false;
   const data = report.data;
+  const locked = period.data?.locked ?? data?.locked ?? false;
   const isEmpty = data !== undefined && data.rawSections.every((s) => s.rows.length === 0) && data.productSections.every((s) => s.rows.length === 0);
 
   return (
@@ -50,11 +52,7 @@ export default function MonthlyReportPage() {
           <>
             <MonthPicker value={ym} onChange={setYm} />
             {isSuperadmin && period.data && <LockControl ym={ym} locked={locked} />}
-            <Button asChild size="lg">
-              <a href={exportUrl(ym)} download>
-                <Download /> Excelga yuklab olish
-              </a>
-            </Button>
+            <ExportButton ym={ym} />
           </>
         }
       />
@@ -63,9 +61,13 @@ export default function MonthlyReportPage() {
       {isEmpty && <EmptyState icon={FileSpreadsheet} title="Ma'lumotnoma bo'sh" description="Avval xom ashyo va mahsulotlarni qo'shing." />}
       {data && !isEmpty && (
         <Tabs defaultValue="raw" className={report.isPlaceholderData ? 'opacity-60' : undefined}>
-          <TabsList className="mb-3">
-            <TabsTrigger value="raw">Xom ashyo</TabsTrigger>
-            <TabsTrigger value="product">Tayyor mahsulot</TabsTrigger>
+          <TabsList className="mb-3 group-data-horizontal/tabs:h-11">
+            <TabsTrigger value="raw" className="px-4">
+              Xom ashyo
+            </TabsTrigger>
+            <TabsTrigger value="product" className="px-4">
+              Tayyor mahsulot
+            </TabsTrigger>
           </TabsList>
           <TabsContent value="raw">
             <RawReport report={data} warehouseCode={rawCode} brigadeCodes={brigadeCodes} />

@@ -248,6 +248,7 @@ export interface MonthReportDto {
   productGrandTotal: ProductTotals;
   allocationItems: RawMaterialDto[];
   brigadeProductionTons: number[];
+  locked: boolean;
 }
 
 export interface DashboardDto {

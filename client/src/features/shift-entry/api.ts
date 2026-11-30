@@ -32,6 +32,7 @@ export function useSaveShiftReport() {
       void qc.invalidateQueries({ queryKey: ['shift-list'] });
       void qc.invalidateQueries({ queryKey: ['report'] });
       void qc.invalidateQueries({ queryKey: ['dashboard'] });
+      void qc.invalidateQueries({ queryKey: ['period'] });
     },
   });
 }

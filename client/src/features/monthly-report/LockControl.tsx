@@ -36,7 +36,7 @@ export function LockControl({ ym, locked }: Props) {
       <ConfirmDialog
         open={open}
         onOpenChange={setOpen}
-        title={next ? `${monthLabel(ym)}ni yopasizmi?` : `${monthLabel(ym)}ni qayta ochasizmi?`}
+        title={next ? `${monthLabel(ym)} oyini yopasizmi?` : `${monthLabel(ym)} oyini qayta ochasizmi?`}
         description={
           next
             ? "Yopilgan oyda brigadirlar va ombor ma'lumotlarni o'zgartira olmaydi. Keyingi oyning boshlang'ich qoldiqlari shu oy yakunidan olinadi."

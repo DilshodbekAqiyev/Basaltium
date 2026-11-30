@@ -77,7 +77,7 @@ export default function CatalogPage() {
                 <>
                   <TableCell>{r.unit}</TableCell>
                   <TableCell className="num text-right">{r.normDisplay === 'number' ? formatNumber(r.norm, 3) : r.normDisplay === 'dash' ? '—' : ''}</TableCell>
-                  <TableCell className={cn('hidden text-center md:table-cell', r.trackStock ? 'text-success' : 'text-muted-foreground')}>
+                  <TableCell className={cn('hidden text-center md:table-cell', r.trackStock ? 'text-success-ink' : 'text-muted-foreground')}>
                     {r.trackStock ? 'Ha' : "Yo'q"}
                   </TableCell>
                 </>

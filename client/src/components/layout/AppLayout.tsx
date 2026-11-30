@@ -1,11 +1,12 @@
 import { Suspense } from 'react';
 import { Outlet } from 'react-router-dom';
 import { PageSkeleton } from '@/components/common/States';
+import { nowParts } from '@/lib/dates';
 import { Header } from './Header';
 import { Logo } from './Logo';
 import { SidebarNav } from './SidebarNav';
 
-const BUILD_YEAR = new Date().getFullYear();
+const BUILD_YEAR = nowParts().year;
 
 export function AppLayout() {
   return (

@@ -33,6 +33,13 @@ export function RequireAuth({ children }: { children: ReactNode }) {
   return <>{children}</>;
 }
 
+/** Index route: brigadiers start on shift entry, superadmins on the dashboard. */
+export function HomeRoute({ children }: { children: ReactNode }) {
+  const { data: user } = useMe();
+  if (user?.role === 'brigadier') return <Navigate to="/shift" replace />;
+  return <>{children}</>;
+}
+
 /** Route-level role gate; brigadiers hitting an admin page go back to the dashboard. */
 export function RequireRole({ roles }: { roles: readonly Role[] }) {
   const { data: user } = useMe();

@@ -16,7 +16,7 @@ export function MonthPicker({ value, onChange }: Props) {
 
   return (
     <div className="inline-flex items-center gap-1">
-      <Button variant="outline" size="icon-lg" aria-label="Oldingi oy" onClick={() => onChange(addMonths(value, -1))}>
+      <Button variant="outline" size="icon-lg" className="size-11 lg:size-9" aria-label="Oldingi oy" onClick={() => onChange(addMonths(value, -1))}>
         <ChevronLeft />
       </Button>
       <Popover
@@ -27,7 +27,7 @@ export function MonthPicker({ value, onChange }: Props) {
         }}
       >
         <PopoverTrigger asChild>
-          <Button variant="outline" size="lg" className="min-w-40 justify-center font-medium">
+          <Button variant="outline" size="lg" className="h-11 min-w-40 justify-center font-medium lg:h-9">
             <CalendarDays className="text-muted-foreground" />
             {monthLabel(value)}
           </Button>
@@ -63,7 +63,7 @@ export function MonthPicker({ value, onChange }: Props) {
           </div>
         </PopoverContent>
       </Popover>
-      <Button variant="outline" size="icon-lg" aria-label="Keyingi oy" onClick={() => onChange(addMonths(value, 1))}>
+      <Button variant="outline" size="icon-lg" className="size-11 lg:size-9" aria-label="Keyingi oy" onClick={() => onChange(addMonths(value, 1))}>
         <ChevronRight />
       </Button>
     </div>

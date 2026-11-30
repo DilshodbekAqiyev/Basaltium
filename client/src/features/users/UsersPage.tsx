@@ -26,7 +26,14 @@ import { useDeleteUser, useUpdateUser, useUsers } from './api';
 import { ResetPasswordDialog } from './ResetPasswordDialog';
 import { UserDialog } from './UserDialog';
 
-type DialogState = { kind: 'edit'; user: UserDto | null } | { kind: 'password'; user: UserDto } | { kind: 'delete'; user: UserDto } | null;
+type DialogState =
+  | { kind: 'edit'; user: UserDto | null }
+  | { kind: 'password'; user: UserDto }
+  | { kind: 'delete'; user: UserDto }
+  | { kind: 'block'; user: UserDto }
+  | null;
+
+const displayName = (u: UserDto): string => u.fullName || u.username;
 
 export default function UsersPage() {
   const { user: me } = useAuth();
@@ -109,7 +116,7 @@ export default function UsersPage() {
                           <DropdownMenuItem onSelect={() => setDialog({ kind: 'password', user: u })}>
                             <KeyRound /> Parolni tiklash
                           </DropdownMenuItem>
-                          <DropdownMenuItem disabled={isMe} onSelect={() => toggleActive(u)}>
+                          <DropdownMenuItem disabled={isMe} onSelect={() => (u.active ? setDialog({ kind: 'block', user: u }) : toggleActive(u))}>
                             <Power /> {u.active ? 'Bloklash' : 'Faollashtirish'}
                           </DropdownMenuItem>
                           <DropdownMenuSeparator />
@@ -128,6 +135,18 @@ export default function UsersPage() {
       )}
       {dialog?.kind === 'edit' && <UserDialog open onOpenChange={(open) => !open && setDialog(null)} user={dialog.user} />}
       {dialog?.kind === 'password' && <ResetPasswordDialog user={dialog.user} onOpenChange={(open) => !open && setDialog(null)} />}
+      <ConfirmDialog
+        open={dialog?.kind === 'block'}
+        onOpenChange={(open) => !open && setDialog(null)}
+        title="Foydalanuvchini bloklash"
+        description={dialog?.kind === 'block' ? `${displayName(dialog.user)} tizimga kira olmaydi.` : ''}
+        confirmLabel="Bloklash"
+        isDestructive
+        onConfirm={() => {
+          if (dialog?.kind === 'block') toggleActive(dialog.user);
+          setDialog(null);
+        }}
+      />
       <ConfirmDialog
         open={dialog?.kind === 'delete'}
         onOpenChange={(open) => !open && setDialog(null)}

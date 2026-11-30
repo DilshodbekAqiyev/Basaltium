@@ -46,7 +46,12 @@ export function onUnauthorized(listener: Listener): () => void {
   };
 }
 
-function isEnvelope(value: unknown): value is Envelope<unknown> {
+/** Tell every subscriber the session is gone (also used by non-JSON requests such as file downloads). */
+export function notifyUnauthorized(): void {
+  unauthorizedListeners.forEach((listener) => listener());
+}
+
+export function isEnvelope(value: unknown): value is Envelope<unknown> {
   return typeof value === 'object' && value !== null && 'success' in value;
 }
 
@@ -94,7 +99,7 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
   if (response.status === 401) {
     const message = isEnvelope(payload) && !payload.success ? payload.error.message : 'Tizimga kiring';
     // Login failures are 401 too, but must not trigger a global redirect.
-    if (path !== '/auth/login') unauthorizedListeners.forEach((listener) => listener());
+    if (path !== '/auth/login') notifyUnauthorized();
     throw new ApiError(message, 401, 'UNAUTHENTICATED');
   }
 

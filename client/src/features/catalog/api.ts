@@ -1,4 +1,4 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { catalogKey } from '@/hooks/useReference';
 import type { CatalogDto, ProductDto, ProductInput, RawMaterialDto, RawMaterialInput } from '@/lib/types';
@@ -10,15 +10,18 @@ interface KindMap {
   products: { dto: ProductDto; input: ProductInput };
 }
 
+/** Catalog changes reshape every derived view: shift lists, periods, the dashboard and reports. */
+function invalidateCatalogViews(qc: QueryClient): void {
+  for (const queryKey of [catalogKey, ['shift-list'], ['period'], ['dashboard'], ['report']]) {
+    void qc.invalidateQueries({ queryKey });
+  }
+}
+
 function useCatalogMutation<TVars, TResult>(fn: (vars: TVars) => Promise<TResult>) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: fn,
-    onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: catalogKey });
-      void qc.invalidateQueries({ queryKey: ['report'] });
-      void qc.invalidateQueries({ queryKey: ['dashboard'] });
-    },
+    onSuccess: () => invalidateCatalogViews(qc),
   });
 }
 
@@ -58,9 +61,6 @@ export function useReorderItems<K extends CatalogKind>(kind: K) {
     onError: (_error, _ids, context) => {
       if (context?.previous) qc.setQueryData(catalogKey, context.previous);
     },
-    onSettled: () => {
-      void qc.invalidateQueries({ queryKey: catalogKey });
-      void qc.invalidateQueries({ queryKey: ['report'] });
-    },
+    onSettled: () => invalidateCatalogViews(qc),
   });
 }

@@ -17,6 +17,7 @@ export function useSaveWarehouseDay() {
       qc.setQueryData(['warehouse', data.date], data);
       void qc.invalidateQueries({ queryKey: ['report'] });
       void qc.invalidateQueries({ queryKey: ['period'] });
+      void qc.invalidateQueries({ queryKey: ['dashboard'] });
     },
   });
 }

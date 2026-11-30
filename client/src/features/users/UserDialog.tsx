@@ -17,7 +17,7 @@ const MIN_PASSWORD = 6;
 
 const baseSchema = z
   .object({
-    fullName: z.string().trim().min(1, "To'liq ismni kiriting"),
+    fullName: z.string().trim().min(2, "To'liq ism kamida 2 belgidan iborat bo'lsin"),
     role: z.enum(['superadmin', 'brigadier']),
     brigade: z.number().int().min(1).max(4).nullable(),
   })

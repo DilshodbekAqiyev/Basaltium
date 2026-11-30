@@ -28,7 +28,7 @@ export function DatePicker({ value, onChange, id, className, withStepper = false
   const picker = (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <Button id={id} variant="outline" size="lg" className={cn('h-10 justify-start font-medium', className)}>
+        <Button id={id} variant="outline" size="lg" className={cn('h-11 justify-start font-medium', className)}>
           <CalendarIcon className="text-muted-foreground" />
           {formatDateLong(value)}
         </Button>
@@ -54,11 +54,11 @@ export function DatePicker({ value, onChange, id, className, withStepper = false
   if (!withStepper) return picker;
   return (
     <div className="flex items-center gap-1">
-      <Button variant="outline" size="icon-lg" className="size-10" aria-label="Oldingi kun" onClick={() => onChange(shiftDay(value, -1))}>
+      <Button variant="outline" size="icon-lg" className="size-11" aria-label="Oldingi kun" onClick={() => onChange(shiftDay(value, -1))}>
         <ChevronLeft />
       </Button>
       {picker}
-      <Button variant="outline" size="icon-lg" className="size-10" aria-label="Keyingi kun" onClick={() => onChange(shiftDay(value, 1))}>
+      <Button variant="outline" size="icon-lg" className="size-11" aria-label="Keyingi kun" onClick={() => onChange(shiftDay(value, 1))}>
         <ChevronRight />
       </Button>
     </div>

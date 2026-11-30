@@ -1,4 +1,5 @@
 import { FlaskConical } from 'lucide-react';
+import { OverNorm } from '@/components/common/OverNorm';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { formatNumber, percentDelta } from '@/lib/format';
 import { RAW_SECTION_LABELS } from '@/lib/labels';
@@ -21,9 +22,11 @@ function PerTon({ raw, qty, tons }: { raw: RawMaterialDto; qty: number; tons: nu
   if (qty === 0 || tons === 0) return <span className="text-xs text-muted-foreground">—</span>;
   const perTon = qty / tons;
   const delta = raw.normDisplay === 'number' ? percentDelta(perTon, raw.norm) : null;
+  const isOver = delta !== null && delta > 0;
   return (
     <div className="num text-xs leading-tight">
-      <div className={cn('font-medium', delta !== null && delta > 0 ? 'text-destructive' : 'text-foreground')}>
+      <div className={cn('flex items-center justify-end gap-1.5 font-medium', isOver ? 'text-destructive' : 'text-foreground')}>
+        {isOver && <OverNorm delta={delta} />}
         {formatNumber(perTon, 2)}
       </div>
       <div className="text-muted-foreground">{raw.unit}/tn</div>

@@ -1,15 +1,18 @@
 import { Loader2, RotateCcw, Save } from 'lucide-react';
-import { useState } from 'react';
 import { toast } from 'sonner';
 import { DecimalInput } from '@/components/common/DecimalInput';
+import { RemoteChangeAlert } from '@/components/common/RemoteChangeAlert';
+import { UnsavedChangesDialog } from '@/components/common/UnsavedChangesDialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useSaveOpenings } from '@/features/monthly-report/api';
+import { useServerForm, type QtyGroup } from '@/hooks/useServerForm';
+import { useUnsavedChanges } from '@/hooks/useUnsavedChanges';
 import { errorMessage } from '@/lib/api';
 import type { YearMonth } from '@/lib/dates';
 import { formatNumber } from '@/lib/format';
-import { buildPatch, isFormDirty, toFormValues, type QtyFormValues } from '@/lib/qtyForm';
+import { buildPatch, type QtyFormValues } from '@/lib/qtyForm';
 import type { PeriodDto, ProductDto, QtyMap, RawMaterialDto } from '@/lib/types';
 
 type Item = { id: string; name: string; unit: string };
@@ -66,6 +69,7 @@ function OpeningTable({
                     allowNegative
                     value={values[item.id] ?? ''}
                     onValueChange={(v) => onChange(item.id, v)}
+                    aria-label={`${item.name} (${item.unit})`}
                     disabled={disabled}
                     placeholder="avto"
                     className="h-10"
@@ -81,18 +85,28 @@ function OpeningTable({
 }
 
 /** Opening balances: carried over automatically from last month's closing, optionally overridden. */
+type GroupKey = 'raw' | 'product';
+
 export function OpeningsPanel({ ym, period, raws, products }: Props) {
   const rawIds = raws.map((r) => r.id);
   const productIds = products.map((p) => p.id);
-  const [rawValues, setRawValues] = useState(() => toFormValues(period.rawOpening, rawIds));
-  const [productValues, setProductValues] = useState(() => toFormValues(period.productOpening, productIds));
+  // Overrides: a typed 0 is a real value, so zeroIsEmpty is off.
+  const groups: Record<GroupKey, QtyGroup<PeriodDto>> = {
+    raw: { ids: rawIds, pick: (p) => p.rawOpening, zeroIsEmpty: false },
+    product: { ids: productIds, pick: (p) => p.productOpening, zeroIsEmpty: false },
+  };
+  const form = useServerForm(period, groups);
   const save = useSaveOpenings();
-  const isDirty =
-    isFormDirty(rawValues, period.rawOpening, rawIds, false) || isFormDirty(productValues, period.productOpening, productIds, false);
+  const isDirty = !period.locked && form.isDirty;
+  const blocker = useUnsavedChanges(isDirty && !save.isPending);
 
   const handleSave = () => {
     save.mutate(
-      { ...ym, rawOpening: buildPatch(rawValues, rawIds, false), productOpening: buildPatch(productValues, productIds, false) },
+      {
+        ...ym,
+        rawOpening: buildPatch(form.values.raw, rawIds, false),
+        productOpening: buildPatch(form.values.product, productIds, false),
+      },
       {
         onSuccess: () => toast.success('Oy boshi qoldiqlari saqlandi'),
         onError: (error) => toast.error(errorMessage(error)),
@@ -101,7 +115,10 @@ export function OpeningsPanel({ ym, period, raws, products }: Props) {
   };
 
   return (
-    <div className="grid gap-4">
+    <form noValidate className="grid gap-4" onSubmit={(event) => event.preventDefault()}>
+      {form.hasRemoteChange && (
+        <RemoteChangeAlert title="Qoldiqlar boshqa foydalanuvchi tomonidan o'zgartirildi" onReload={() => form.reset()} />
+      )}
       <p className="text-sm text-muted-foreground">
         "Avtomatik" — oldingi oy oxiridagi qoldiq. Qiymatni o'zgartirish uchun o'ng ustunga kiriting; bo'sh qoldirilsa avtomatik
         qiymat ishlatiladi.
@@ -116,36 +133,29 @@ export function OpeningsPanel({ ym, period, raws, products }: Props) {
           title="Xom ashyo"
           items={raws}
           auto={period.rawOpeningAuto}
-          values={rawValues}
-          onChange={(id, v) => setRawValues((prev) => ({ ...prev, [id]: v }))}
+          values={form.values.raw}
+          onChange={(id, v) => form.setValue('raw', id, v)}
           disabled={period.locked}
         />
         <OpeningTable
           title="Tayyor mahsulot"
           items={products.map((p) => ({ id: p.id, name: p.name, unit: 'pachka' }))}
           auto={period.productOpeningAuto}
-          values={productValues}
-          onChange={(id, v) => setProductValues((prev) => ({ ...prev, [id]: v }))}
+          values={form.values.product}
+          onChange={(id, v) => form.setValue('product', id, v)}
           disabled={period.locked}
         />
       </div>
       <div className="flex justify-end gap-2">
-        <Button
-          variant="outline"
-          size="lg"
-          disabled={!isDirty || save.isPending}
-          onClick={() => {
-            setRawValues(toFormValues(period.rawOpening, rawIds));
-            setProductValues(toFormValues(period.productOpening, productIds));
-          }}
-        >
+        <Button type="button" variant="outline" size="lg" disabled={!isDirty || save.isPending} onClick={() => form.reset()}>
           <RotateCcw /> Bekor qilish
         </Button>
-        <Button size="lg" disabled={!isDirty || save.isPending || period.locked} onClick={handleSave}>
+        <Button type="button" size="lg" disabled={!isDirty || save.isPending} onClick={handleSave}>
           {save.isPending ? <Loader2 className="animate-spin" /> : <Save />}
           Qoldiqlarni saqlash
         </Button>
       </div>
-    </div>
+      <UnsavedChangesDialog blocker={blocker} />
+    </form>
   );
 }

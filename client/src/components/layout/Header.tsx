@@ -20,7 +20,7 @@ export function Header() {
     <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b bg-background/85 px-3 backdrop-blur supports-backdrop-filter:bg-background/70 sm:px-6">
       <Sheet open={open} onOpenChange={setOpen}>
         <SheetTrigger asChild>
-          <Button variant="ghost" size="icon-lg" className="lg:hidden" aria-label="Menyuni ochish">
+          <Button variant="ghost" size="icon-lg" className="size-11 lg:hidden lg:size-9" aria-label="Menyuni ochish">
             <Menu />
           </Button>
         </SheetTrigger>

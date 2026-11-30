@@ -4,12 +4,25 @@ const GROUP_SEPARATOR = ' ';
 const SPACES = /[\s  ]/g;
 const DECIMAL_INPUT = /^[\d\s  ]*([.,]\d*)?$/;
 
+const formatters = new Map<string, Intl.NumberFormat>();
+
+/** Intl.NumberFormat is expensive to build; the report grid formats thousands of cells per render. */
+function numberFormatter(maxDecimals: number, minDecimals: number): Intl.NumberFormat {
+  const key = `${maxDecimals}|${minDecimals}`;
+  let formatter = formatters.get(key);
+  if (!formatter) {
+    formatter = new Intl.NumberFormat('en-US', { maximumFractionDigits: maxDecimals, minimumFractionDigits: minDecimals });
+    formatters.set(key, formatter);
+  }
+  return formatter;
+}
+
+/** Plain digits for editable inputs: no grouping and never exponent notation (1e-7 → 0.0000001). */
+const inputFormatter = new Intl.NumberFormat('en-US', { useGrouping: false, maximumFractionDigits: 20 });
+
 export function formatNumber(value: number | null | undefined, maxDecimals = 2, minDecimals = 0): string {
   if (value === null || value === undefined || !Number.isFinite(value)) return '—';
-  const fixed = new Intl.NumberFormat('en-US', {
-    maximumFractionDigits: maxDecimals,
-    minimumFractionDigits: minDecimals,
-  }).format(value);
+  const fixed = numberFormatter(maxDecimals, minDecimals).format(value);
   return fixed.replace(/,/g, GROUP_SEPARATOR).replace('.', ',');
 }
 
@@ -35,8 +48,8 @@ export function isValidDecimalInput(raw: string, allowNegative = false): boolean
 }
 
 export function toInputString(value: number | null | undefined): string {
-  if (value === null || value === undefined) return '';
-  return String(value).replace('.', ',');
+  if (value === null || value === undefined || !Number.isFinite(value)) return '';
+  return inputFormatter.format(value).replace('.', ',');
 }
 
 export function percentDelta(actual: number | null, norm: number | null): number | null {

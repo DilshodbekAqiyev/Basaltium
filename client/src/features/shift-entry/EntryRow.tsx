@@ -30,6 +30,7 @@ export function EntryRow({ id, name, meta, unit, value, onChange, readOnly, asid
             value={value}
             onValueChange={onChange}
             readOnly={readOnly}
+            aria-label={`${name} (${unit})`}
             placeholder="0"
             className="h-11 pr-14 text-base font-medium read-only:bg-muted/50"
           />

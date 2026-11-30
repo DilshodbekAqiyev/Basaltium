@@ -1,5 +1,7 @@
-import { format, parseISO } from 'date-fns';
-import { uz } from 'date-fns/locale/uz';
+import { parseISO } from 'date-fns';
+
+/** The plant runs on Tashkent time regardless of the browser's time zone. */
+export const PLANT_TIME_ZONE = 'Asia/Tashkent';
 
 export interface YearMonth {
   year: number;
@@ -52,9 +54,51 @@ export function addMonths(ym: YearMonth, delta: number): YearMonth {
   return { year: Math.floor(index / 12), month: (index % 12) + 1 };
 }
 
+export interface DateParts {
+  year: number;
+  month: number;
+  day: number;
+  hour: number;
+  minute: number;
+  second: number;
+}
+
+const plantFormatter = new Intl.DateTimeFormat('en-CA', {
+  timeZone: PLANT_TIME_ZONE,
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  second: '2-digit',
+  hourCycle: 'h23',
+});
+
+/** Calendar and clock parts of an instant, as seen in Tashkent. */
+export function nowParts(date: Date = new Date()): DateParts {
+  const parts: Record<string, number> = {};
+  for (const part of plantFormatter.formatToParts(date)) {
+    if (part.type !== 'literal') parts[part.type] = Number(part.value);
+  }
+  return {
+    year: parts.year,
+    month: parts.month,
+    day: parts.day,
+    hour: parts.hour % 24,
+    minute: parts.minute,
+    second: parts.second,
+  };
+}
+
+/** Today's date (YYYY-MM-DD) in Tashkent. */
+export function todayYmd(date: Date = new Date()): string {
+  const { year, month, day } = nowParts(date);
+  return isoDate(year, month, day);
+}
+
 export function currentYearMonth(): YearMonth {
-  const now = new Date();
-  return { year: now.getFullYear(), month: now.getMonth() + 1 };
+  const { year, month } = nowParts();
+  return { year, month };
 }
 
 export function monthLabel(ym: YearMonth): string {
@@ -76,17 +120,31 @@ export function formatDateShort(date: string): string {
   return `${pad(day)}.${pad(month)}`;
 }
 
-export function formatDateTime(iso: string | null | undefined): string {
-  if (!iso) return '—';
-  try {
-    return format(parseISO(iso), 'dd.MM.yyyy HH:mm', { locale: uz });
-  } catch {
-    return iso;
-  }
+function parseInstant(iso: string): Date | null {
+  const date = parseISO(iso);
+  return Number.isNaN(date.getTime()) ? null : date;
 }
 
+/** dd.MM.yyyy HH:mm in Tashkent time. */
+export function formatDateTime(iso: string | null | undefined): string {
+  if (!iso) return '—';
+  const date = parseInstant(iso);
+  if (!date) return iso;
+  const p = nowParts(date);
+  return `${pad(p.day)}.${pad(p.month)}.${p.year} ${pad(p.hour)}:${pad(p.minute)}`;
+}
+
+/** HH:mm in Tashkent time; falls back to the current time when `iso` is missing or invalid. */
+export function formatClock(iso?: string | null): string {
+  const date = iso ? parseInstant(iso) : null;
+  const p = nowParts(date ?? new Date());
+  return `${pad(p.hour)}:${pad(p.minute)}`;
+}
+
+/** HH:mm:ss in Tashkent time. */
 export function formatTime(date: Date): string {
-  return format(date, 'HH:mm:ss');
+  const p = nowParts(date);
+  return `${pad(p.hour)}:${pad(p.minute)}:${pad(p.second)}`;
 }
 
 export function compareYmd(a: string, b: string): number {

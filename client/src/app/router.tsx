@@ -1,6 +1,6 @@
 import { createBrowserRouter, Navigate } from 'react-router-dom';
 import { AppLayout } from '@/components/layout/AppLayout';
-import { RequireAuth, RequireRole } from './guards';
+import { HomeRoute, RequireAuth, RequireRole } from './guards';
 import {
   AuditPage,
   CatalogPage,
@@ -30,7 +30,14 @@ export const router = createBrowserRouter([
     ),
     errorElement: <RouteError />,
     children: [
-      { index: true, element: <DashboardPage /> },
+      {
+        index: true,
+        element: (
+          <HomeRoute>
+            <DashboardPage />
+          </HomeRoute>
+        ),
+      },
       { path: 'shift', element: <ShiftEntryPage /> },
       { path: 'shifts', element: <ShiftHistoryPage /> },
       { path: 'report', element: <MonthlyReportPage /> },

@@ -37,12 +37,12 @@ export function ShiftSelector({ value, onChange, canPickBrigade }: Props) {
           }}
           className="w-full"
         >
-          <ToggleGroupItem value="day" className="h-10 min-w-0 flex-1 shrink gap-2 data-[state=on]:bg-primary/15 data-[state=on]:text-foreground">
+          <ToggleGroupItem value="day" className="h-12 min-w-0 flex-1 shrink gap-2 data-[state=on]:bg-primary/15 data-[state=on]:text-foreground">
             <Sun className="text-primary" />
             <span className="truncate sm:hidden">{SHIFT_SHORT.day}</span>
             <span className="hidden truncate sm:inline">{SHIFT_LABELS.day}</span>
           </ToggleGroupItem>
-          <ToggleGroupItem value="night" className="h-10 min-w-0 flex-1 shrink gap-2 data-[state=on]:bg-primary/15 data-[state=on]:text-foreground">
+          <ToggleGroupItem value="night" className="h-12 min-w-0 flex-1 shrink gap-2 data-[state=on]:bg-primary/15 data-[state=on]:text-foreground">
             <Moon className="text-brigade-2" />
             <span className="truncate sm:hidden">{SHIFT_SHORT.night}</span>
             <span className="hidden truncate sm:inline">{SHIFT_LABELS.night}</span>
@@ -53,7 +53,7 @@ export function ShiftSelector({ value, onChange, canPickBrigade }: Props) {
         <div className="grid gap-1.5 sm:order-first sm:col-start-2 sm:row-start-1 2xl:order-none 2xl:col-start-auto 2xl:row-start-auto">
           <Label htmlFor="shift-brigade">Brigada</Label>
           <Select value={String(value.brigade)} onValueChange={(v) => onChange({ ...value, brigade: Number(v) as BrigadeNumber })}>
-            <SelectTrigger id="shift-brigade" className="h-10 w-full 2xl:w-52">
+            <SelectTrigger id="shift-brigade" className="h-11 w-full data-[size=default]:h-11 2xl:w-52">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>

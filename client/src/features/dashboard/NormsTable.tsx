@@ -10,8 +10,8 @@ const DANGER_THRESHOLD_PCT = 5;
 function deviationClass(delta: number | null): string {
   if (delta === null) return 'text-muted-foreground';
   if (delta > DANGER_THRESHOLD_PCT) return 'bg-destructive/12 text-destructive';
-  if (delta > 0) return 'bg-warning/15 text-warning';
-  return 'bg-success/12 text-success';
+  if (delta > 0) return 'bg-warning/15 text-warning-ink';
+  return 'bg-success/12 text-success-ink';
 }
 
 export function NormsTable({ norms }: { norms: DashboardDto['norms'] }) {

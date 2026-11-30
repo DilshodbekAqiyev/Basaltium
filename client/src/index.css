@@ -25,6 +25,13 @@
   --color-brigade-2: var(--brigade-2);
   --color-brigade-3: var(--brigade-3);
   --color-brigade-4: var(--brigade-4);
+  --color-brigade-1-ink: var(--brigade-1-ink);
+  --color-brigade-2-ink: var(--brigade-2-ink);
+  --color-brigade-3-ink: var(--brigade-3-ink);
+  --color-brigade-4-ink: var(--brigade-4-ink);
+  --color-warning-ink: var(--warning-ink);
+  --color-success-ink: var(--success-ink);
+  --color-total-row: var(--total-row);
   --color-success: var(--success);
   --color-warning: var(--warning);
   --color-ring: var(--ring);
@@ -85,6 +92,15 @@
   --brigade-2: oklch(0.62 0.13 235);
   --brigade-3: oklch(0.62 0.14 160);
   --brigade-4: oklch(0.6 0.17 305);
+  /* "-ink" variants: same hues, dark enough for small text on light surfaces (WCAG AA). */
+  --brigade-1-ink: oklch(0.48 0.13 55);
+  --brigade-2-ink: oklch(0.45 0.12 240);
+  --brigade-3-ink: oklch(0.45 0.12 160);
+  --brigade-4-ink: oklch(0.45 0.15 305);
+  --warning-ink: oklch(0.5 0.13 60);
+  --success-ink: oklch(0.45 0.12 155);
+  /* Opaque equivalent of bg-primary/12 over a card, for sticky cells. */
+  --total-row: color-mix(in oklch, var(--primary) 12%, var(--card));
   --radius: 0.625rem;
   --sidebar: oklch(0.22 0.012 260);
   --sidebar-foreground: oklch(0.92 0.005 255);
@@ -126,6 +142,13 @@
   --brigade-2: oklch(0.7 0.12 235);
   --brigade-3: oklch(0.72 0.14 160);
   --brigade-4: oklch(0.7 0.15 305);
+  --brigade-1-ink: oklch(0.76 0.16 66);
+  --brigade-2-ink: oklch(0.7 0.12 235);
+  --brigade-3-ink: oklch(0.72 0.14 160);
+  --brigade-4-ink: oklch(0.7 0.15 305);
+  --warning-ink: oklch(0.8 0.15 75);
+  --success-ink: oklch(0.7 0.14 155);
+  --total-row: color-mix(in oklch, var(--primary) 12%, var(--card));
   --sidebar: oklch(0.15 0.01 260);
   --sidebar-foreground: oklch(0.9 0.005 255);
   --sidebar-primary: oklch(0.76 0.16 66);

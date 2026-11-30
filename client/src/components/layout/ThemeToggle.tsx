@@ -14,7 +14,7 @@ export function ThemeToggle() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon-lg" aria-label="Mavzuni tanlash">
+        <Button variant="ghost" size="icon-lg" className="size-11 lg:size-9" aria-label="Mavzuni tanlash">
           <Sun className="dark:hidden" />
           <Moon className="hidden dark:block" />
         </Button>

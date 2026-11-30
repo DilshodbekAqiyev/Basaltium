@@ -1,5 +1,5 @@
 import { useNow } from '@/hooks/useNow';
-import { WEEKDAY_SHORT, daysInMonth, isoDate, toYmd, weekdayIndex, type YearMonth } from '@/lib/dates';
+import { WEEKDAY_SHORT, daysInMonth, isoDate, todayYmd, weekdayIndex, type YearMonth } from '@/lib/dates';
 import type { BrigadeNumber, ScheduleAssignment, Shift } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { ShiftSlot } from './ShiftSlot';
@@ -17,7 +17,7 @@ export function ScheduleGrid({ ym, assignments, editable, highlightBrigade, onAs
   const lookup = new Map(assignments.map((a) => [`${a.date}|${a.shift}`, a.brigade]));
   const total = daysInMonth(ym.year, ym.month);
   const offset = weekdayIndex(isoDate(ym.year, ym.month, 1));
-  const today = toYmd(now);
+  const today = todayYmd(now);
   const cells: (string | null)[] = [
     ...Array.from({ length: offset }, () => null),
     ...Array.from({ length: total }, (_, i) => isoDate(ym.year, ym.month, i + 1)),

@@ -30,7 +30,7 @@ export function BrigadeComparison({ brigades }: { brigades: DashboardDto['brigad
                 tickFormatter={(v: number) => formatNumber(v, 0)}
               />
               <Tooltip cursor={{ fill: 'var(--muted)' }} content={<ChartTooltip unit="tn" decimals={3} />} />
-              <Bar dataKey="tons" name="Tonna" radius={[6, 6, 0, 0]} maxBarSize={56}>
+              <Bar dataKey="tons" name="tn" radius={[6, 6, 0, 0]} maxBarSize={56}>
                 {data.map((b) => (
                   <Cell key={b.number} fill={BRIGADE_CHART_COLORS[b.number]} />
                 ))}

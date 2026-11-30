@@ -1,10 +1,12 @@
 import { useState } from 'react';
 import { toast } from 'sonner';
+import { RemoteChangeAlert } from '@/components/common/RemoteChangeAlert';
 import { UnsavedChangesDialog } from '@/components/common/UnsavedChangesDialog';
+import { useServerForm, type QtyGroup } from '@/hooks/useServerForm';
 import { useUnsavedChanges } from '@/hooks/useUnsavedChanges';
 import { errorMessage } from '@/lib/api';
 import { formatPacks, formatTons } from '@/lib/format';
-import { buildPatch, isFormDirty, toFormValues, type QtyFormValues } from '@/lib/qtyForm';
+import { buildPatch } from '@/lib/qtyForm';
 import type { ProductDto, RawMaterialDto, ShiftReportDto } from '@/lib/types';
 import { useSaveShiftReport } from './api';
 import { productTotals } from './calc';
@@ -18,19 +20,34 @@ type Props = {
   products: ProductDto[];
 };
 
-/** Keyed by the parent on shift + updatedAt, so a fresh server copy resets the form. */
+type GroupKey = 'raw' | 'product';
+
+/**
+ * Keyed by the parent on date|shift|brigade only. Fresh server copies of the same shift are adopted
+ * silently while the form is clean; under unsaved edits a banner offers to reload instead.
+ */
 export function ShiftForm({ report, raws, products }: Props) {
   const rawIds = raws.map((r) => r.id);
   const productIds = products.map((p) => p.id);
-  const [rawValues, setRawValues] = useState<QtyFormValues>(() => toFormValues(report.raw_use, rawIds));
-  const [productValues, setProductValues] = useState<QtyFormValues>(() => toFormValues(report.product_out, productIds));
+  const groups: Record<GroupKey, QtyGroup<ShiftReportDto>> = {
+    raw: { ids: rawIds, pick: (r) => r.raw_use },
+    product: { ids: productIds, pick: (r) => r.product_out },
+  };
+  const form = useServerForm(report, groups);
+  const [savedAt, setSavedAt] = useState<string | null>(null);
+  const [hasSaveError, setHasSaveError] = useState(false);
   const save = useSaveShiftReport();
   const readOnly = !report.canEdit;
 
-  const isDirty =
-    !readOnly && (isFormDirty(rawValues, report.raw_use, rawIds) || isFormDirty(productValues, report.product_out, productIds));
+  const isDirty = !readOnly && form.isDirty;
   const blocker = useUnsavedChanges(isDirty && !save.isPending);
-  const totals = productTotals(products, productValues);
+  const totals = productTotals(products, form.values.product);
+
+  const handleChange = (group: GroupKey, id: string, value: string) => {
+    form.setValue(group, id, value);
+    setSavedAt(null);
+    setHasSaveError(false);
+  };
 
   const handleSave = () => {
     save.mutate(
@@ -38,39 +55,42 @@ export function ShiftForm({ report, raws, products }: Props) {
         date: report.date,
         shift: report.shift,
         brigade: report.brigade,
-        raw_use: buildPatch(rawValues, rawIds),
-        product_out: buildPatch(productValues, productIds),
+        raw_use: buildPatch(form.values.raw, rawIds),
+        product_out: buildPatch(form.values.product, productIds),
       },
       {
-        onSuccess: () => toast.success('Smena hisoboti saqlandi'),
-        onError: (error) => toast.error(errorMessage(error)),
+        // The mutation writes `data` into the query cache; useServerForm adopts it because it matches the edits.
+        onSuccess: (data) => {
+          setSavedAt(data.updatedAt ?? '');
+          toast.success('Smena hisoboti saqlandi');
+        },
+        onError: (error) => {
+          setHasSaveError(true);
+          toast.error(errorMessage(error));
+        },
       },
     );
   };
 
   const handleReset = () => {
-    setRawValues(toFormValues(report.raw_use, rawIds));
-    setProductValues(toFormValues(report.product_out, productIds));
+    form.reset();
+    setHasSaveError(false);
   };
 
   return (
-    <form
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (isDirty) handleSave();
-      }}
-    >
+    <form noValidate onSubmit={(event) => event.preventDefault()}>
+      {form.hasRemoteChange && <RemoteChangeAlert onReload={handleReset} />}
       <div className="grid gap-4 xl:grid-cols-2 xl:items-start">
         <ProductEntrySection
           products={products}
-          values={productValues}
-          onChange={(id, value) => setProductValues((prev) => ({ ...prev, [id]: value }))}
+          values={form.values.product}
+          onChange={(id, value) => handleChange('product', id, value)}
           readOnly={readOnly}
         />
         <RawEntrySection
           raws={raws}
-          values={rawValues}
-          onChange={(id, value) => setRawValues((prev) => ({ ...prev, [id]: value }))}
+          values={form.values.raw}
+          onChange={(id, value) => handleChange('raw', id, value)}
           readOnly={readOnly}
           shiftTons={totals.tons}
         />
@@ -81,6 +101,8 @@ export function ShiftForm({ report, raws, products }: Props) {
           isSaving={save.isPending}
           onSave={handleSave}
           onReset={handleReset}
+          savedAt={savedAt}
+          hasSaveError={hasSaveError}
           summary={`${formatPacks(totals.packs)} pachka · ${formatTons(totals.tons)} tn`}
         />
       )}

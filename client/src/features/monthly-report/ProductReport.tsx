@@ -1,3 +1,4 @@
+import { memo, useMemo } from 'react';
 import { PRODUCT_SECTION_LABELS } from '@/lib/labels';
 import type { MonthReportDto, ProductRow, ProductTotals } from '@/lib/types';
 import { ReportGrid, type GridColumn, type GridRow } from './ReportGrid';
@@ -39,10 +40,10 @@ function itemRow(row: ProductRow): GridRow {
   };
 }
 
-export function ProductReport({ report, warehouseCode, brigadeCodes }: Props) {
-  const columns: GridColumn[] = [
+function buildColumns(report: MonthReportDto, brigadeCodes: string[]): GridColumn[] {
+  return [
     { key: 'packs', header: 'Pachka', title: 'Qoldiq, pachka', decimals: 0, emphasis: true },
-    { key: 'tons', header: 'tn', title: 'Tonna', decimals: 3, emphasis: true },
+    { key: 'tons', header: 'tn', title: "Og'irlik, tn", decimals: 3, emphasis: true },
     { key: 'm2', header: 'm²', decimals: 2 },
     { key: 'm3', header: 'm³', decimals: 3 },
     ...report.allocationItems.map((raw) => ({
@@ -52,12 +53,14 @@ export function ProductReport({ report, warehouseCode, brigadeCodes }: Props) {
       decimals: 2,
     })),
     { key: 'opening', header: 'Oy boshi', decimals: 0 },
-    { key: 'produced', header: 'Ishlab chiq.', title: 'Oy davomida ishlab chiqarilgan', decimals: 0, emphasis: true },
+    { key: 'produced', header: 'Ishlab chiqarildi', title: 'Oy davomida ishlab chiqarilgan', decimals: 0, emphasis: true },
     { key: 'sales', header: 'Sotuv', title: 'Sotuv (СОТУВ)', decimals: 0 },
     { key: 'closing', header: 'Oy oxiri', decimals: 0 },
     ...brigadeCodes.map((code, i) => ({ key: `b${i + 1}`, header: code, title: `${i + 1}-brigada ishlab chiqargan`, decimals: 0 })),
   ];
+}
 
+function buildRows(report: MonthReportDto): GridRow[] {
   const rows: GridRow[] = [];
   for (const section of report.productSections) {
     if (section.rows.length === 0) continue;
@@ -71,7 +74,14 @@ export function ProductReport({ report, warehouseCode, brigadeCodes }: Props) {
       days: null,
     });
   }
-  rows.push({ key: 'grand', variant: 'total', label: 'HAMMASI', cells: totalsCells(report.productGrandTotal), days: null });
+  rows.push({ key: 'grand', variant: 'total', label: 'UMUMIY JAMI', cells: totalsCells(report.productGrandTotal), days: null });
+  return rows;
+}
+
+function ProductReportImpl({ report, warehouseCode, brigadeCodes }: Props) {
+  const columns = useMemo(() => buildColumns(report, brigadeCodes), [report, brigadeCodes]);
+  const rows = useMemo(() => buildRows(report), [report]);
+  const dayCodes = useMemo(() => [warehouseCode, ...brigadeCodes], [warehouseCode, brigadeCodes]);
 
   return (
     <ReportGrid
@@ -80,9 +90,11 @@ export function ProductReport({ report, warehouseCode, brigadeCodes }: Props) {
       month={report.month}
       days={report.days}
       columns={columns}
-      dayCodes={[warehouseCode, ...brigadeCodes]}
+      dayCodes={dayCodes}
       rows={rows}
       dayDecimals={0}
     />
   );
 }
+
+export const ProductReport = memo(ProductReportImpl);

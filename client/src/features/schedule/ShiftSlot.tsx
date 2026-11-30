@@ -46,8 +46,11 @@ export function ShiftSlot({ date, shift, brigade, editable, highlightBrigade, on
 
   if (!editable) {
     return (
-      <div aria-label={label}>
-        <SlotChip shift={shift} brigade={brigade} dimmed={dimmed} highlighted={highlighted} />
+      <div>
+        <span className="sr-only">{label}</span>
+        <span aria-hidden>
+          <SlotChip shift={shift} brigade={brigade} dimmed={dimmed} highlighted={highlighted} />
+        </span>
       </div>
     );
   }
