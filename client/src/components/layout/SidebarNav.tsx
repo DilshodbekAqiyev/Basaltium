@@ -1,7 +1,7 @@
 import { NavLink } from 'react-router-dom';
 import { useAuth } from '@/features/auth/useAuth';
 import { cn } from '@/lib/utils';
-import { navForRole } from './nav';
+import { navForUser } from './nav';
 
 type Props = {
   onNavigate?: () => void;
@@ -9,7 +9,7 @@ type Props = {
 
 export function SidebarNav({ onNavigate }: Props) {
   const { user } = useAuth();
-  const groups = navForRole(user.role);
+  const groups = navForUser(user);
 
   return (
     <nav aria-label="Asosiy menyu" className="flex flex-col gap-6">

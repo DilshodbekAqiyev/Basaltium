@@ -43,6 +43,8 @@ const settingsSchema = new Schema(
   {
     key: { type: String, required: true, unique: true, default: 'main' },
     data: { type: Schema.Types.Mixed, required: true },
+    /** Bumped on every save; a save must name the revision it was edited from. */
+    revision: { type: Number, default: 0 },
   },
   { timestamps: true, minimize: false },
 );

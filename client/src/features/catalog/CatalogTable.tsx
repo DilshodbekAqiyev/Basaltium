@@ -107,6 +107,7 @@ export function CatalogTable<T extends CatalogItem>({ kind, items, sectionLabels
                   </button>
                   <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
                     {!item.active && <Badge variant="outline">Nofaol</Badge>}
+                    {'testOnly' in item && item.testOnly === true && <Badge variant="outline">test</Badge>}
                     {renderMeta(item)}
                   </div>
                 </TableCell>

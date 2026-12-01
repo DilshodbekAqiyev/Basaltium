@@ -1,6 +1,6 @@
 // Who may write which entries. Pure function: the route gathers facts, this decides.
 import type { SessionUser } from '../lib/auth.js';
-import type { BrigadeNumber } from '../domain/types.js';
+import { isCoreBrigade, type BrigadeNumber } from '../domain/types.js';
 import { isShiftAfter, type ShiftRef } from '../domain/time.js';
 
 export interface ShiftWriteFacts {
@@ -25,10 +25,20 @@ export function canWriteShift(f: ShiftWriteFacts): Decision {
   if (f.user.brigade === null) return deny('Sizga brigada biriktirilmagan');
   if (f.user.brigade !== f.target.brigade) return deny("Boshqa brigadaning ma'lumotlarini o'zgartira olmaysiz");
   if (isShiftAfter(f.target, f.now)) return deny("Hali boshlanmagan smena uchun ma'lumot kiritib bo'lmaydi");
-  if (f.scheduledBrigade !== null && f.scheduledBrigade !== f.target.brigade) {
+  // Test brigades are never scheduled: they may fill any shift that has started, like an unscheduled one.
+  if (isCoreBrigade(f.target.brigade) && f.scheduledBrigade !== null && f.scheduledBrigade !== f.target.brigade) {
     return deny(`Jadval bo'yicha bu smenada ${f.scheduledBrigade}-brigada ishlaydi`);
   }
   return allow;
+}
+
+/**
+ * Core brigadiers may view each other's shifts (read-only). Test brigades are sandboxed both ways:
+ * their brigadier sees only their own shifts, and core brigadiers do not see test data.
+ */
+export function canReadShift(user: Pick<SessionUser, 'role' | 'brigade'>, brigade: BrigadeNumber): boolean {
+  if (user.role === 'superadmin' || user.brigade === brigade) return true;
+  return isCoreBrigade(user.brigade) && isCoreBrigade(brigade);
 }
 
 export function canWriteWarehouse(user: Pick<SessionUser, 'role'>, monthLocked: boolean): Decision {

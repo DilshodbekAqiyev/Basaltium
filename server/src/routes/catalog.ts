@@ -6,6 +6,7 @@ import { Entry } from '../models/Entry.js';
 import { AppError, notFound, ok, parse } from '../lib/http.js';
 import { currentUser, requireSuperadmin } from '../lib/auth.js';
 import { MAX_ALLOCATION_COLUMNS, NORM_DISPLAYS, PRODUCT_SECTIONS, RAW_SECTIONS } from '../domain/types.js';
+import { isTestBrigadier } from '../lib/auth.js';
 import { listProducts, listRaws, productToDto, rawToDto } from '../services/catalog.js';
 import { audit } from '../services/audit.js';
 import { isOnlyDuplicateKeyError } from '../services/catalogSeed.js';
@@ -83,9 +84,12 @@ const productSchema = productBase
   }));
 const productPatchSchema = productBase.partial();
 
-catalogRouter.get('/', async (_req, res) => {
+catalogRouter.get('/', async (req, res) => {
+  const user = currentUser(req);
   const [raws, products] = await Promise.all([listRaws(), listProducts()]);
-  ok(res, { raws, products });
+  // Core brigadiers never pick test-only grades; superadmin sees them (badged) to manage them.
+  const visible = user.role === 'brigadier' && !isTestBrigadier(user) ? products.filter((p) => !p.testOnly) : products;
+  ok(res, { raws, products: visible });
 });
 
 async function assertAllocationCapacity(excludeId: string | null): Promise<void> {
@@ -134,23 +138,36 @@ catalogRouter.put('/raws/reorder', requireSuperadmin, async (req, res) => {
 catalogRouter.post('/products', async (req, res) => {
   const parsed = parse(productSchema, req.body);
   // Placement and visibility stay superadmin decisions: a brigadier's grade is appended, active.
-  const body = currentUser(req).role === 'superadmin' ? parsed : { ...parsed, order: undefined, active: true };
+  const user = currentUser(req);
+  const body = user.role === 'superadmin' ? parsed : { ...parsed, order: undefined, active: true };
+  const testOnly = isTestBrigadier(user);
   const existing = await findActiveProduct(body);
   if (existing) {
-    ok(res, productToDto(existing));
+    ok(res, productToDto(await promoteIfNeeded(existing, testOnly, req)));
     return;
   }
   try {
-    const doc = await Product.create({ ...body, order: body.order ?? (await nextOrder(Product as unknown as Model<{ order: number }>)) });
-    await audit(currentUser(req), 'create', 'product', { id: String(doc._id), name: doc.name });
+    const order = body.order ?? (await nextOrder(Product as unknown as Model<{ order: number }>));
+    const doc = await Product.create({ ...body, order, testOnly });
+    await audit(user, 'create', 'product', { id: String(doc._id), name: doc.name, testOnly });
     ok(res, productToDto(doc.toObject()), 201);
   } catch (err) {
     // A concurrent create of the same grade won the unique index: answer with that one.
     const winner = isOnlyDuplicateKeyError(err) ? await findActiveProduct(body) : null;
     if (!winner) throw err;
-    ok(res, productToDto(winner));
+    ok(res, productToDto(await promoteIfNeeded(winner, testOnly, req)));
   }
 });
+
+type ProductLean = NonNullable<Awaited<ReturnType<typeof findActiveProduct>>>;
+
+/** A core user adding a test-only grade makes it a regular grade (same natural key, one product). */
+async function promoteIfNeeded(product: ProductLean, requestedTestOnly: boolean, req: Request): Promise<ProductLean> {
+  if (requestedTestOnly || !product.testOnly) return product;
+  const promoted = await Product.findOneAndUpdate({ _id: product._id }, { $set: { testOnly: false } }, { returnDocument: 'after' }).lean();
+  await audit(currentUser(req), 'promote', 'product', { id: String(product._id), name: product.name });
+  return promoted ?? product;
+}
 
 function findActiveProduct(spec: Record<(typeof PRODUCT_NATURAL_KEY)[number], unknown>) {
   const filter = Object.fromEntries(PRODUCT_NATURAL_KEY.map((field) => [field, spec[field]]));

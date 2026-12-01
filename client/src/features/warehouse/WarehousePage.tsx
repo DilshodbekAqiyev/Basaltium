@@ -64,7 +64,7 @@ function DailyTab({ date, onDateChange }: { date: string; onDateChange: (date: s
   const settings = useSettings();
   const day = useWarehouseDay(date);
   const raws = catalog.data?.raws.filter((r) => r.active && r.trackStock) ?? [];
-  const products = catalog.data?.products.filter((p) => p.active) ?? [];
+  const products = catalog.data?.products.filter((p) => p.active && !p.testOnly) ?? [];
   const error = catalog.error ?? day.error;
 
   return (
@@ -106,7 +106,7 @@ function OpeningsTab({ ym, onYmChange }: { ym: YearMonth; onYmChange: (ym: YearM
   const catalog = useCatalog();
   const period = usePeriod(ym);
   const raws = catalog.data?.raws.filter((r) => r.active && r.trackStock) ?? [];
-  const products = catalog.data?.products.filter((p) => p.active) ?? [];
+  const products = catalog.data?.products.filter((p) => p.active && !p.testOnly) ?? [];
   const error = catalog.error ?? period.error;
 
   return (

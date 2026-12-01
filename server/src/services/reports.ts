@@ -5,7 +5,7 @@
 import { Entry } from '../models/Entry.js';
 import { Period } from '../models/Period.js';
 import { closingBalances, computeMonthReport, qtyKey, type MonthReport, type Quantities } from '../domain/report.js';
-import type { EntryKind, ProductDto, RawMaterialDto } from '../domain/types.js';
+import { BRIGADE_NUMBERS, type EntryKind, type ProductDto, type RawMaterialDto } from '../domain/types.js';
 import { listProducts, listRaws } from './catalog.js';
 
 export interface Openings {
@@ -23,6 +23,9 @@ export interface MonthData {
 const monthIndex = (year: number, month: number): number => year * 12 + (month - 1);
 const fromIndex = (index: number): { year: number; month: number } => ({ year: Math.floor(index / 12), month: (index % 12) + 1 });
 
+/** Warehouse rows (no brigade) and core brigades only: test brigades never move stock or totals. */
+const COUNTED_ENTRIES = { brigade: { $in: [null, ...BRIGADE_NUMBERS] } };
+
 interface AggregatedRow {
   _id: { year: number; month: number; kind: EntryKind; item: unknown; date: string; brigade: number | null };
   qty: number;
@@ -38,6 +41,7 @@ async function loadQuantitiesRange(from: number, to: number): Promise<Map<number
         $and: [
           { $or: [{ year: { $gt: start.year } }, { year: start.year, month: { $gte: start.month } }] },
           { $or: [{ year: { $lt: end.year } }, { year: end.year, month: { $lte: end.month } }] },
+          COUNTED_ENTRIES,
         ],
       },
     },
@@ -68,7 +72,7 @@ function mapToRecord(value: unknown): Record<string, number> {
 /** Earliest month that has any entry or stored period; months before it start from zero. */
 async function earliestDataMonth(): Promise<number | null> {
   const [entry, period] = await Promise.all([
-    Entry.findOne({}, { year: 1, month: 1 }).sort({ year: 1, month: 1 }).lean(),
+    Entry.findOne(COUNTED_ENTRIES, { year: 1, month: 1 }).sort({ year: 1, month: 1 }).lean(),
     Period.findOne({}, { year: 1, month: 1 }).sort({ year: 1, month: 1 }).lean(),
   ]);
   const candidates = [entry, period].filter(Boolean).map((d) => monthIndex(d!.year, d!.month));
@@ -84,7 +88,8 @@ export class ReportLoader {
     const first = earliest === null ? target : Math.min(earliest, target);
     if (this.catalog === null) {
       const [loadedRaws, loadedProducts] = await Promise.all([listRaws(), listProducts()]);
-      this.catalog = { raws: loadedRaws, products: loadedProducts };
+      // Test-only grades are never part of the common report (they carry no counted entries anyway).
+      this.catalog = { raws: loadedRaws, products: loadedProducts.filter((p) => !p.testOnly) };
     }
     const raws: RawMaterialDto[] = this.catalog.raws;
     const products: ProductDto[] = this.catalog.products;

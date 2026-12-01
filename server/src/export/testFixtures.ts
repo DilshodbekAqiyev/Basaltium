@@ -22,7 +22,7 @@ export function fixtureRaws(): RawMaterialDto[] {
 }
 
 export function fixtureProducts(): ProductDto[] {
-  return DEFAULT_PRODUCTS.map((seed, index) => ({ id: `prod${index + 1}`, ...seed, order: index + 1, active: true }));
+  return DEFAULT_PRODUCTS.map((seed, index) => ({ id: `prod${index + 1}`, ...seed, order: index + 1, active: true, testOnly: false }));
 }
 
 /** Every brigade works every other day; quantities are small integers derived from indexes. */

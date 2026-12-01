@@ -1,7 +1,22 @@
 // Mirrors docs/API.md and server/src/domain/{types,report}.ts. Keep in sync with the backend.
 
+/** Core brigades: the Д/Ж/У/О report columns. Common totals, dashboard and schedule use these only. */
 export const BRIGADE_NUMBERS = [1, 2, 3, 4] as const;
-export type BrigadeNumber = (typeof BRIGADE_NUMBERS)[number];
+export type CoreBrigadeNumber = (typeof BRIGADE_NUMBERS)[number];
+/** Any configured brigade: a core one or a test brigade (5, 6, …) added in settings. */
+export type BrigadeNumber = number;
+/** Upper bound the server accepts for a brigade number. */
+export const MAX_BRIGADE_NUMBER = 99;
+
+/** A brigadier of a test brigade: kept away from common reports (the server answers 403). */
+export function isTestBrigadier(user: { role: Role; brigade: number | null }): boolean {
+  return user.role === 'brigadier' && !isCoreBrigade(user.brigade);
+}
+
+/** Test brigades (number > 4) store data normally but never reach common totals. */
+export function isCoreBrigade(brigade: number | null | undefined): brigade is CoreBrigadeNumber {
+  return (BRIGADE_NUMBERS as readonly number[]).includes(brigade ?? 0);
+}
 
 export type Role = 'superadmin' | 'brigadier';
 export type Shift = 'day' | 'night';
@@ -53,6 +68,8 @@ export interface ProductDto {
   section: ProductSection;
   order: number;
   active: boolean;
+  /** Added by a test brigade: only test brigades pick it and common reports leave it out. */
+  testOnly: boolean;
 }
 
 export type RawMaterialInput = Omit<RawMaterialDto, 'id'>;
@@ -74,6 +91,10 @@ export interface BrigadeSettings {
   name: string;
   brigadierName: string;
   code: string;
+  /** Inactive (test) brigades keep their data but accept no entries or new users. */
+  active: boolean;
+  /** Set by the server for number > 4; ignored on save. */
+  test: boolean;
 }
 
 export interface WarehouseSettings {
@@ -99,6 +120,8 @@ export interface ReportTexts {
 }
 
 export interface SettingsDto {
+  /** Optimistic-concurrency token: saving with an outdated revision fails with 409. */
+  revision: number;
   brigades: BrigadeSettings[];
   warehouse: WarehouseSettings;
   texts: ReportTexts;
@@ -263,7 +286,8 @@ export interface DashboardDto {
   producedTons: number;
   producedPacks: number;
   producedM3: number;
-  brigades: { number: BrigadeNumber; name: string; code: string; packs: number; tons: number; shifts: number }[];
+  /** Core brigades only: test brigades never reach the dashboard. */
+  brigades: { number: CoreBrigadeNumber; name: string; code: string; packs: number; tons: number; shifts: number }[];
   daily: { date: string; tons: number; byBrigade: number[] }[];
   norms: { id: string; name: string; unit: string; norm: number | null; actual: number | null }[];
   current: { date: string; shift: Shift; brigade: BrigadeNumber | null };

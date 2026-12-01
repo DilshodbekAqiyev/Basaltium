@@ -1,5 +1,5 @@
 import { Schema, model, type InferSchemaType, type HydratedDocument } from 'mongoose';
-import { BRIGADE_NUMBERS, ROLES } from '../domain/types.js';
+import { MAX_BRIGADE_NUMBER, ROLES } from '../domain/types.js';
 
 const userSchema = new Schema(
   {
@@ -7,7 +7,7 @@ const userSchema = new Schema(
     fullName: { type: String, required: true, trim: true },
     passwordHash: { type: String, required: true, select: false },
     role: { type: String, enum: ROLES, required: true },
-    brigade: { type: Number, enum: [...BRIGADE_NUMBERS, null], default: null },
+    brigade: { type: Number, min: 1, max: MAX_BRIGADE_NUMBER, default: null },
     active: { type: Boolean, default: true },
     lastLoginAt: { type: Date, default: null },
     /** Bumped on password change/reset: sessions signed with an older version are rejected. */

@@ -3,7 +3,7 @@ import jwt from 'jsonwebtoken';
 import bcrypt from 'bcryptjs';
 import { config } from '../config.js';
 import { LoginAttempt, User } from '../models/User.js';
-import type { BrigadeNumber, Role } from '../domain/types.js';
+import { isCoreBrigade, type BrigadeNumber, type Role } from '../domain/types.js';
 import { AppError } from './http.js';
 
 export interface SessionUser {
@@ -74,6 +74,17 @@ export async function requireAuth(req: Request, _res: Response, next: NextFuncti
     role: user.role,
     brigade: (user.brigade ?? null) as BrigadeNumber | null,
   };
+  next();
+}
+
+/** A brigadier of a test brigade (number > 4): sandboxed away from every common figure. */
+export function isTestBrigadier(user: Pick<SessionUser, 'role' | 'brigade'>): boolean {
+  return user.role === 'brigadier' && !isCoreBrigade(user.brigade);
+}
+
+/** Common data (monthly report, export, dashboard, periods, warehouse) is closed to test brigadiers. */
+export function denyTestBrigadier(req: Request, _res: Response, next: NextFunction): void {
+  if (req.user && isTestBrigadier(req.user)) throw new AppError('FORBIDDEN', "Test brigadasi umumiy hisobotlarni ko'ra olmaydi");
   next();
 }
 

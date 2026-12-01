@@ -45,6 +45,8 @@ const productSchema = new Schema(
     section: { type: String, enum: PRODUCT_SECTIONS, required: true },
     order: { type: Number, required: true, default: 0 },
     active: { type: Boolean, default: true },
+    /** Added by a test-brigade brigadier: kept out of common reports and core pickers until a core user adds it too. */
+    testOnly: { type: Boolean, default: false },
   },
   { timestamps: true, autoIndex: false },
 );

@@ -4,6 +4,7 @@ import { User } from '../models/User.js';
 import { AppError, notFound, ok, parse } from '../lib/http.js';
 import { currentUser, hashPassword } from '../lib/auth.js';
 import { audit } from '../services/audit.js';
+import { assertBrigade } from '../services/settings.js';
 import { brigadeNumberSchema, objectIdSchema, passwordSchema, usernameSchema } from './schemas.js';
 import { userToDto } from './auth.js';
 
@@ -37,6 +38,7 @@ usersRouter.get('/', async (_req, res) => {
 usersRouter.post('/', async (req, res) => {
   const body = parse(createSchema, req.body);
   if (await User.exists({ username: body.username })) throw new AppError('CONFLICT', 'Bu login band');
+  if (body.role === 'brigadier' && body.brigade !== null) await assertBrigade(body.brigade, { forWrite: true });
   const user = await User.create({
     username: body.username,
     fullName: body.fullName,
@@ -59,6 +61,9 @@ usersRouter.patch('/:id', async (req, res) => {
   }
   if (body.fullName !== undefined) user.fullName = body.fullName;
   if (body.role !== undefined) user.role = body.role;
+  if (body.brigade !== undefined && body.brigade !== null && body.brigade !== user.brigade) {
+    await assertBrigade(body.brigade, { forWrite: true });
+  }
   if (body.brigade !== undefined) user.brigade = body.brigade;
   if (body.active !== undefined) user.active = body.active;
   if (user.role === 'superadmin') user.brigade = null;

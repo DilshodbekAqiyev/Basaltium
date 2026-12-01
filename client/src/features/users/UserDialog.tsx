@@ -10,7 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { useBrigades } from '@/hooks/useReference';
 import { errorMessage } from '@/lib/api';
 import { ROLE_LABELS } from '@/lib/labels';
-import type { BrigadeNumber, Role, UserDto } from '@/lib/types';
+import { MAX_BRIGADE_NUMBER, type BrigadeNumber, type Role, type UserDto } from '@/lib/types';
 import { useCreateUser, useUpdateUser } from './api';
 
 const MIN_PASSWORD = 6;
@@ -19,7 +19,8 @@ const baseSchema = z
   .object({
     fullName: z.string().trim().min(2, "To'liq ism kamida 2 belgidan iborat bo'lsin"),
     role: z.enum(['superadmin', 'brigadier']),
-    brigade: z.number().int().min(1).max(4).nullable(),
+    // Options come from configured brigades (core 1–4 plus test brigades); the server checks the number exists.
+    brigade: z.number().int().min(1, 'Brigadani tanlang').max(MAX_BRIGADE_NUMBER, 'Brigadani tanlang').nullable(),
   })
   .refine((v) => v.role !== 'brigadier' || v.brigade !== null, { path: ['brigade'], message: 'Brigadir uchun brigada majburiy' });
 
@@ -47,7 +48,9 @@ export function UserDialog({ open, onOpenChange, user }: Props) {
   const [role, setRole] = useState<Role>(user?.role ?? 'brigadier');
   const [brigade, setBrigade] = useState<BrigadeNumber | null>(user?.brigade ?? null);
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const { brigades } = useBrigades();
+  const { brigades: allBrigades } = useBrigades();
+  // New assignments go to active brigades; the user's current one stays listed even if deactivated.
+  const brigades = allBrigades.filter((b) => b.active || b.number === user?.brigade);
   const create = useCreateUser();
   const update = useUpdateUser();
   const pending = create.isPending || update.isPending;
@@ -136,7 +139,7 @@ export function UserDialog({ open, onOpenChange, user }: Props) {
                   <SelectItem value={NO_BRIGADE}>—</SelectItem>
                   {brigades.map((b) => (
                     <SelectItem key={b.number} value={String(b.number)}>
-                      {b.name}
+                      {b.test ? `${b.name} (test)` : b.name}
                     </SelectItem>
                   ))}
                 </SelectContent>

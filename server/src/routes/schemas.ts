@@ -1,8 +1,8 @@
 import { z } from 'zod';
 import { parseIsoDate } from '../domain/time.js';
-import { brigadeNumberSchema } from '../services/settings.js';
+import { brigadeNumberSchema, coreBrigadeSchema } from '../services/settings.js';
 
-export { brigadeNumberSchema };
+export { brigadeNumberSchema, coreBrigadeSchema };
 
 export const MIN_YEAR = 2020;
 export const MAX_YEAR = 2100;

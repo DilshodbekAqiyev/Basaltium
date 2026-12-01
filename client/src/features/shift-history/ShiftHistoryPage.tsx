@@ -9,11 +9,12 @@ import { Card } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useShiftList } from '@/features/shift-entry/api';
+import { useAuth } from '@/features/auth/useAuth';
 import { useBrigades } from '@/hooks/useReference';
 import { currentYearMonth, formatDateLong, formatDateTime } from '@/lib/dates';
 import { formatPacks, formatTons } from '@/lib/format';
 import { SHIFT_SHORT } from '@/lib/labels';
-import type { BrigadeNumber, ShiftSummaryDto } from '@/lib/types';
+import { isCoreBrigade, isTestBrigadier, type BrigadeNumber, type ShiftSummaryDto } from '@/lib/types';
 
 const ALL = 'all';
 
@@ -28,10 +29,20 @@ function ShiftIcon({ shift }: { shift: ShiftSummaryDto['shift'] }) {
 export default function ShiftHistoryPage() {
   const [ym, setYm] = useState(currentYearMonth);
   const [brigade, setBrigade] = useState<BrigadeNumber | null>(null);
-  const { brigades } = useBrigades();
+  const { user, isSuperadmin } = useAuth();
+  const { brigades: allBrigades, coreBrigades } = useBrigades();
+  // Mirrors the server's visibility: a test brigadier sees only their own brigade, core brigadiers the core ones.
+  const brigades = isSuperadmin
+    ? allBrigades
+    : isCoreBrigade(user.brigade)
+      ? coreBrigades
+      : allBrigades.filter((b) => b.number === user.brigade);
   const { data, isLoading, error, refetch } = useShiftList(ym.year, ym.month, brigade);
   const rows = [...(data ?? [])].sort((a, b) => (a.date === b.date ? (a.shift === 'day' ? -1 : 1) : a.date < b.date ? 1 : -1));
-  const totals = rows.reduce((acc, r) => ({ packs: acc.packs + r.packs, tons: acc.tons + r.tons }), { packs: 0, tons: 0 });
+  // Totals follow the common report (core brigades); a test brigadier's own list is all test rows.
+  const countedRows = isTestBrigadier(user) ? rows : rows.filter((r) => isCoreBrigade(r.brigade));
+  const hasExcluded = countedRows.length < rows.length;
+  const totals = countedRows.reduce((acc, r) => ({ packs: acc.packs + r.packs, tons: acc.tons + r.tons }), { packs: 0, tons: 0 });
 
   return (
     <div>
@@ -48,7 +59,7 @@ export default function ShiftHistoryPage() {
                 <SelectItem value={ALL}>Barcha brigadalar</SelectItem>
                 {brigades.map((b) => (
                   <SelectItem key={b.number} value={String(b.number)}>
-                    {b.name}
+                    {b.test ? `${b.name} (test)` : b.name}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -110,7 +121,8 @@ export default function ShiftHistoryPage() {
                 ))}
                 <TableRow className="bg-muted/40 font-semibold hover:bg-muted/40">
                   <TableCell className="pl-4" colSpan={3}>
-                    Jami: {rows.length} smena
+                    Jami: {countedRows.length} smena
+                    {hasExcluded && <span className="ml-2 text-xs font-normal text-muted-foreground">(test brigadalar hisobga olinmagan)</span>}
                   </TableCell>
                   <TableCell className="num text-right">{formatPacks(totals.packs)}</TableCell>
                   <TableCell className="num text-right">{formatTons(totals.tons)}</TableCell>

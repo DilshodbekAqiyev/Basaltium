@@ -4,7 +4,7 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { useBrigades } from '@/hooks/useReference';
-import { BRIGADE_STYLES, SHIFT_LABELS, SHIFT_SHORT } from '@/lib/labels';
+import { SHIFT_LABELS, SHIFT_SHORT, brigadeStyle } from '@/lib/labels';
 import type { BrigadeNumber, Shift } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import type { ShiftRef } from './api';
@@ -16,7 +16,9 @@ type Props = {
 };
 
 export function ShiftSelector({ value, onChange, canPickBrigade }: Props) {
-  const { brigades } = useBrigades();
+  const { brigades: allBrigades } = useBrigades();
+  // Inactive test brigades accept no entries; the current selection stays listed so it still renders.
+  const brigades = allBrigades.filter((b) => b.active || b.number === value.brigade);
   return (
     <div className="grid gap-4 rounded-xl border bg-card p-3 sm:grid-cols-2 sm:p-4 2xl:grid-cols-[auto_minmax(0,1fr)_auto] 2xl:items-end">
       <div className="grid gap-1.5">
@@ -59,8 +61,9 @@ export function ShiftSelector({ value, onChange, canPickBrigade }: Props) {
             <SelectContent>
               {brigades.map((b) => (
                 <SelectItem key={b.number} value={String(b.number)}>
-                  <span className={cn('size-2 rounded-full', BRIGADE_STYLES[b.number].dot)} aria-hidden />
+                  <span className={cn('size-2 rounded-full', brigadeStyle(b.number).dot)} aria-hidden />
                   {b.name}
+                  {b.test && <span className="text-xs text-muted-foreground">(test)</span>}
                   {b.brigadierName && <span className="text-muted-foreground">· {b.brigadierName}</span>}
                 </SelectItem>
               ))}

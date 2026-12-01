@@ -34,6 +34,7 @@ export function productToDto(doc: WithId<ProductRecord>): ProductDto {
     section: doc.section,
     order: doc.order,
     active: doc.active ?? true,
+    testOnly: doc.testOnly ?? false,
   };
 }
 

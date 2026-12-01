@@ -10,11 +10,12 @@ import { User } from '../models/User.js';
 import { AppError, ok, parse } from '../lib/http.js';
 import { currentUser, requireSuperadmin, type SessionUser } from '../lib/auth.js';
 import { currentShift, daysInMonth, generateRotation, isoDate, parseIsoDate, type ShiftRef } from '../domain/time.js';
-import type { BrigadeNumber, EntryKind, Shift } from '../domain/types.js';
-import { canWriteShift } from '../services/permissions.js';
+import { BRIGADE_NUMBERS, isCoreBrigade, type BrigadeNumber, type EntryKind, type Shift } from '../domain/types.js';
+import { canReadShift, canWriteShift } from '../services/permissions.js';
+import { assertBrigade } from '../services/settings.js';
 import { isMonthLocked } from '../services/reports.js';
 import { audit } from '../services/audit.js';
-import { brigadeNumberSchema, dateSchema, qtyRecordSchema, shiftSchema, yearMonthSchema } from './schemas.js';
+import { brigadeNumberSchema, coreBrigadeSchema, dateSchema, qtyRecordSchema, shiftSchema, yearMonthSchema } from './schemas.js';
 
 export const shiftsRouter = Router();
 
@@ -46,7 +47,7 @@ shiftsRouter.get('/schedule', async (req, res) => {
 
 const scheduleUpdateSchema = z.object({
   assignments: z
-    .array(z.object({ date: dateSchema, shift: shiftSchema, brigade: brigadeNumberSchema.nullable() }))
+    .array(z.object({ date: dateSchema, shift: shiftSchema, brigade: coreBrigadeSchema.nullable() }))
     .min(1)
     .max(200),
 });
@@ -72,7 +73,7 @@ const generateSchema = z.object({
   pattern: z.enum(['2-2-4', '1-1-2']),
   anchorDate: dateSchema,
   order: z
-    .array(brigadeNumberSchema)
+    .array(coreBrigadeSchema)
     .length(4)
     .refine((o) => new Set(o).size === 4, "Brigadalar tartibi takrorlanmasin"),
 });
@@ -126,7 +127,10 @@ async function buildShiftReport(user: SessionUser, ref: ShiftRef & { brigade: Br
 
 shiftsRouter.get('/shift-reports', async (req, res) => {
   const ref = parse(shiftRefSchema, req.query);
-  ok(res, await buildShiftReport(currentUser(req), ref));
+  const user = currentUser(req);
+  await assertBrigade(ref.brigade, { forWrite: false });
+  if (!canReadShift(user, ref.brigade)) throw new AppError('FORBIDDEN', "Bu brigadaning ma'lumotlarini ko'ra olmaysiz");
+  ok(res, await buildShiftReport(user, ref));
 });
 
 const shiftReportBody = shiftRefSchema.extend({ raw_use: qtyRecordSchema, product_out: qtyRecordSchema });
@@ -134,12 +138,13 @@ const shiftReportBody = shiftRefSchema.extend({ raw_use: qtyRecordSchema, produc
 shiftsRouter.put('/shift-reports', async (req, res) => {
   const body = parse(shiftReportBody, req.body);
   const user = currentUser(req);
+  await assertBrigade(body.brigade, { forWrite: true });
   const { year, month } = parseIsoDate(body.date);
   const [scheduled, locked] = await Promise.all([scheduledBrigade(body), isMonthLocked(year, month)]);
   const decision = canWriteShift({ user, target: body, scheduledBrigade: scheduled, monthLocked: locked, now: currentShift(new Date(), config.timeZone) });
   if (!decision.allowed) throw new AppError(locked ? 'LOCKED' : 'FORBIDDEN', decision.reason ?? 'Ruxsat yo‘q');
 
-  await assertItemsExist(Object.keys(body.raw_use), Object.keys(body.product_out));
+  await assertItemsExist(Object.keys(body.raw_use), Object.keys(body.product_out), { allowTestOnly: !isCoreBrigade(body.brigade) });
   const ops = [
     ...entryOps(body, 'raw_use', body.raw_use, user, year, month),
     ...entryOps(body, 'product_out', body.product_out, user, year, month),
@@ -155,10 +160,12 @@ shiftsRouter.put('/shift-reports', async (req, res) => {
   ok(res, await buildShiftReport(user, body));
 });
 
-export async function assertItemsExist(rawIds: string[], productIds: string[]): Promise<void> {
+/** Test-only grades are accepted on test-brigade shifts only: elsewhere they would vanish from the report. */
+export async function assertItemsExist(rawIds: string[], productIds: string[], options: { allowTestOnly: boolean } = { allowTestOnly: false }): Promise<void> {
+  const productFilter = options.allowTestOnly ? { active: true } : { active: true, testOnly: { $ne: true } };
   const [raws, products] = await Promise.all([
     rawIds.length ? RawMaterial.countDocuments({ _id: { $in: rawIds }, active: true }) : 0,
-    productIds.length ? Product.countDocuments({ _id: { $in: productIds }, active: true }) : 0,
+    productIds.length ? Product.countDocuments({ _id: { $in: productIds }, ...productFilter }) : 0,
   ]);
   if (raws !== rawIds.length || products !== productIds.length) {
     throw new AppError('VALIDATION', "Ro'yxatda yo'q xom ashyo yoki mahsulot yuborildi");
@@ -205,8 +212,15 @@ const listQuery = yearMonthSchema.extend({ brigade: z.coerce.number().pipe(briga
 
 shiftsRouter.get('/shift-reports/list', async (req, res) => {
   const { year, month, brigade } = parse(listQuery, req.query);
+  const user = currentUser(req);
   const match: Record<string, unknown> = { year, month, kind: { $in: BRIGADE_ENTRY_KINDS } };
-  if (brigade) match.brigade = brigade;
+  if (brigade) {
+    if (!canReadShift(user, brigade)) throw new AppError('FORBIDDEN', "Bu brigadaning ma'lumotlarini ko'ra olmaysiz");
+    match.brigade = brigade;
+  } else if (user.role !== 'superadmin') {
+    // Same visibility as single shifts: a test brigadier sees only their own, core ones only core.
+    match.brigade = isCoreBrigade(user.brigade) ? { $in: [...BRIGADE_NUMBERS] } : user.brigade;
+  }
   const [entries, products, users] = await Promise.all([
     Entry.find(match).lean(),
     Product.find({}, { length: 1, width: 1, thickness: 1, density: 1, perPack: 1 }).lean(),

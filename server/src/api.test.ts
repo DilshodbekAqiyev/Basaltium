@@ -182,3 +182,127 @@ test('shared product grades: brigadiers create, duplicates return the existing g
   const audits = await admin.call<{ action: string; entity: string }[]>('GET', '/audit?limit=50');
   assert.ok(audits.data.some((a) => a.action === 'create' && a.entity === 'product'));
 });
+
+/** Cell values of every sheet, so two exports can be compared regardless of zip timestamps. */
+async function workbookValues(data: ArrayBuffer): Promise<unknown[]> {
+  const { default: ExcelJS } = await import('exceljs');
+  const wb = new ExcelJS.Workbook();
+  await wb.xlsx.load(Buffer.from(data) as unknown as ArrayBuffer);
+  return wb.worksheets.map((ws) => {
+    const cells: unknown[] = [ws.name];
+    ws.eachRow({ includeEmpty: false }, (row) => row.eachCell({ includeEmpty: false }, (cell) => cells.push([cell.address, cell.value])));
+    return cells;
+  });
+}
+
+test('test brigades: added by superadmin, usable by their brigadier, excluded from every common total', async () => {
+  const admin = new Client();
+  assert.equal((await admin.call('POST', '/auth/login', { username: 'admin', password: 'admin-pass-123' })).status, 200);
+  type Brigade = { number: number; name: string; brigadierName: string; code: string; active: boolean; test: boolean };
+  type Settings = { brigades: Brigade[]; warehouse: unknown; texts: unknown };
+  const settings = (await admin.call<Settings>('GET', '/settings')).data;
+  assert.deepEqual(settings.brigades.map((b) => [b.number, b.active, b.test]), [[1, true, false], [2, true, false], [3, true, false], [4, true, false]]);
+
+  const test5 = { number: 5, name: 'Test brigada', brigadierName: '', code: 'Т', active: true };
+  const added = await admin.call<Settings>('PUT', '/settings', { ...settings, brigades: [...settings.brigades, test5] });
+  assert.equal(added.status, 200, JSON.stringify(added.error));
+  assert.deepEqual(added.data.brigades.at(-1), { ...test5, test: true });
+
+  // Core brigades can be neither removed nor deactivated; brigadiers cannot change settings.
+  assert.equal((await admin.call('PUT', '/settings', { ...added.data, brigades: added.data.brigades.slice(1) })).status, 400);
+  const coreOff = added.data.brigades.map((b) => (b.number === 2 ? { ...b, active: false } : b));
+  assert.equal((await admin.call('PUT', '/settings', { ...added.data, brigades: coreOff })).status, 400);
+
+  // Users can be assigned to a configured brigade only.
+  assert.equal((await admin.call('POST', '/users', { username: 'brig6', fullName: 'Brigadir 6', password: 'secret12', role: 'brigadier', brigade: 6 })).status, 400);
+  assert.equal((await admin.call('POST', '/users', { username: 'brig5', fullName: 'Test Brigadir', password: 'secret12', role: 'brigadier', brigade: 5 })).status, 201);
+  const b5 = new Client();
+  assert.equal((await b5.call('POST', '/auth/login', { username: 'brig5', password: 'secret12' })).status, 200);
+  const b2 = new Client();
+  assert.equal((await b2.call('POST', '/auth/login', { username: 'brig2', password: 'secret12' })).status, 200);
+  assert.equal((await b5.call('PUT', '/settings', { ...added.data, brigades: settings.brigades })).status, 403);
+
+  const catalog = (await admin.call<{ raws: { id: string }[]; products: { id: string }[] }>('GET', '/catalog')).data;
+  const [rawId, productId] = [catalog.raws[0].id, catalog.products[0].id];
+  const before = {
+    report: (await admin.call('GET', '/reports/2026/10')).data,
+    next: (await admin.call('GET', '/periods/2026/11')).data,
+    dashboard: (await admin.call('GET', '/dashboard?year=2026&month=10')).data,
+    excel: await workbookValues((await admin.call<ArrayBuffer>('GET', '/reports/2026/10/export')).data),
+  };
+
+  // A grade added by a test brigadier is test-only: hidden from core brigadiers and from common reports.
+  const gradeSpec = { density: 55, length: 1200, width: 600, thickness: 50, perPack: 8 };
+  const grade = await b5.call<{ id: string; testOnly: boolean }>('POST', '/catalog/products', gradeSpec);
+  assert.equal(grade.status, 201);
+  assert.equal(grade.data.testOnly, true);
+  const idsOf = (c: { data: { products: { id: string }[] } }) => c.data.products.map((p) => p.id);
+  assert.ok(idsOf(await b5.call('GET', '/catalog')).includes(grade.data.id));
+  assert.ok(!idsOf(await b2.call('GET', '/catalog')).includes(grade.data.id));
+  assert.deepEqual((await admin.call('GET', '/reports/2026/10')).data, before.report);
+  assert.deepEqual(await workbookValues((await admin.call<ArrayBuffer>('GET', '/reports/2026/10/export')).data), before.excel);
+  // A core shift cannot carry a test-only grade.
+  assert.equal((await admin.call('PUT', '/shift-reports', { date: '2026-10-09', shift: 'day', brigade: 1, raw_use: {}, product_out: { [grade.data.id]: 1 } })).status, 400);
+
+  // Common data is closed to the test brigadier.
+  for (const path of ['/reports/2026/10', '/reports/2026/10/export', '/dashboard?year=2026&month=10', '/periods/2026/11', '/warehouse?date=2026-10-10']) {
+    assert.equal((await b5.call('GET', path)).status, 403, path);
+  }
+  assert.equal((await b2.call('GET', '/reports/2026/10')).status, 200, 'core brigadiers still see the report');
+
+  // The test brigadier works end to end: a shift that is scheduled for brigade 1 is still open to
+  // a test brigade (never scheduled), the brigadier's own grade is used, and the shift appears in history.
+  const date = '2026-10-10';
+  await admin.call('PUT', '/schedule', { assignments: [{ date, shift: 'day', brigade: 1 }] });
+  const saved = await b5.call<{ canEdit: boolean; product_out: Record<string, number> }>('PUT', '/shift-reports', {
+    date, shift: 'day', brigade: 5, raw_use: { [rawId]: 900 }, product_out: { [productId]: 7, [grade.data.id]: 3 },
+  });
+  assert.equal(saved.status, 200, JSON.stringify(saved.error));
+  assert.equal(saved.data.canEdit, true);
+  assert.equal(saved.data.product_out[productId], 7);
+  const history = await b5.call<{ brigade: number; packs: number }[]>('GET', '/shift-reports/list?year=2026&month=10');
+  assert.deepEqual(history.data.map((s) => [s.brigade, s.packs]), [[5, 10]]);
+
+  // Isolation both ways; a core brigadier's history does not list test shifts.
+  assert.equal((await b5.call('GET', `/shift-reports?date=${date}&shift=day&brigade=1`)).status, 403);
+  assert.equal((await b5.call('PUT', '/shift-reports', { date, shift: 'day', brigade: 1, raw_use: {}, product_out: { [productId]: 1 } })).status, 403);
+  assert.equal((await b5.call('GET', '/shift-reports/list?year=2026&month=10&brigade=1')).status, 403);
+  assert.equal((await b2.call('GET', `/shift-reports?date=${date}&shift=day&brigade=5`)).status, 403);
+  const coreHistory = await b2.call<{ brigade: number }[]>('GET', '/shift-reports/list?year=2026&month=10');
+  assert.ok(coreHistory.data.every((s) => s.brigade !== 5));
+  const adminHistory = await admin.call<{ brigade: number }[]>('GET', '/shift-reports/list?year=2026&month=10&brigade=5');
+  assert.equal(adminHistory.data.length, 1);
+
+  // Monthly report, next month's carried stock, dashboard and Excel are exactly as before.
+  assert.deepEqual((await admin.call('GET', '/reports/2026/10')).data, before.report);
+  assert.deepEqual((await admin.call('GET', '/periods/2026/11')).data, before.next);
+  assert.deepEqual((await admin.call('GET', '/dashboard?year=2026&month=10')).data, before.dashboard);
+  assert.deepEqual(await workbookValues((await admin.call<ArrayBuffer>('GET', '/reports/2026/10/export')).data), before.excel);
+
+  // A test brigade with data cannot be removed, only deactivated; then it accepts no entries.
+  assert.equal((await admin.call('PUT', '/settings', { ...added.data, brigades: settings.brigades })).status, 409);
+  const off = added.data.brigades.map((b) => (b.number === 5 ? { ...b, active: false } : b));
+  assert.equal((await admin.call('PUT', '/settings', { ...added.data, brigades: off })).status, 200);
+  assert.equal((await b5.call('PUT', '/shift-reports', { date, shift: 'day', brigade: 5, raw_use: {}, product_out: { [productId]: 1 } })).status, 409);
+  assert.equal((await b5.call('GET', `/shift-reports?date=${date}&shift=day&brigade=5`)).status, 200, 'history stays readable');
+
+  // A core user adding the same grade promotes the test-only one instead of duplicating it.
+  const promoted = await admin.call<{ id: string; testOnly: boolean }>('POST', '/catalog/products', gradeSpec);
+  assert.equal(promoted.status, 200);
+  assert.deepEqual([promoted.data.id, promoted.data.testOnly], [grade.data.id, false]);
+  assert.ok(idsOf(await b2.call('GET', '/catalog')).includes(grade.data.id));
+});
+
+test('settings save is refused when another admin saved in between', async () => {
+  const admin = new Client();
+  assert.equal((await admin.call('POST', '/auth/login', { username: 'admin', password: 'admin-pass-123' })).status, 200);
+  type Settings = { revision: number; texts: { lineName: string } };
+  const loaded = (await admin.call<Settings>('GET', '/settings')).data;
+  const first = await admin.call<Settings>('PUT', '/settings', { ...loaded, texts: { ...loaded.texts, lineName: 'Birinchi' } });
+  assert.equal(first.status, 200, JSON.stringify(first.error));
+  assert.equal(first.data.revision, loaded.revision + 1);
+  const stale = await admin.call('PUT', '/settings', { ...loaded, texts: { ...loaded.texts, lineName: 'Ikkinchi' } });
+  assert.equal(stale.status, 409);
+  assert.equal((await admin.call<Settings>('GET', '/settings')).data.texts.lineName, 'Birinchi');
+  assert.equal((await admin.call('PUT', '/settings', { ...first.data, texts: { ...first.data.texts, lineName: 'Ikkinchi' } })).status, 200);
+});

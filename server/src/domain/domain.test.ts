@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { currentShift, generateRotation, isoDate, daysInMonth } from './time.js';
-import { canWriteShift } from '../services/permissions.js';
+import { canReadShift, canWriteShift } from '../services/permissions.js';
 import { computeMonthReport, closingBalances } from './report.js';
 import { fixtureInput } from '../export/testFixtures.js';
 import type { BrigadeNumber } from './types.js';
@@ -79,4 +79,25 @@ test('report: totals, closings, tons and allocations are consistent', () => {
   const closing = closingBalances(report);
   assert.equal(closing.raw[raw1.item.id], raw1.closing);
   assert.equal(closing.raw['raw13'], undefined, 'utilities without stock are not carried');
+});
+
+test('permissions: test brigades skip the schedule but keep time, lock and isolation rules', () => {
+  const base = {
+    user: { role: 'brigadier' as const, brigade: 5 },
+    target: { date: '2026-11-10', shift: 'day' as const, brigade: 5 },
+    scheduledBrigade: 1,
+    monthLocked: false,
+    now: { date: '2026-11-10', shift: 'night' as const },
+  };
+  assert.equal(canWriteShift(base).allowed, true, 'a shift scheduled for a core brigade is open to a test brigade');
+  assert.equal(canWriteShift({ ...base, now: { date: '2026-11-09', shift: 'night' } }).allowed, false, 'future');
+  assert.equal(canWriteShift({ ...base, monthLocked: true }).allowed, false, 'locked');
+  assert.equal(canWriteShift({ ...base, target: { ...base.target, brigade: 1 } }).allowed, false, 'other brigade');
+
+  const brigadier = (brigade: number) => ({ role: 'brigadier' as const, brigade });
+  assert.equal(canReadShift(brigadier(1), 2), true, 'core brigadiers see each other');
+  assert.equal(canReadShift(brigadier(5), 5), true);
+  assert.equal(canReadShift(brigadier(5), 1), false);
+  assert.equal(canReadShift(brigadier(1), 5), false);
+  assert.equal(canReadShift({ role: 'superadmin', brigade: null }, 5), true);
 });

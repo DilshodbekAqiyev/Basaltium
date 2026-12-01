@@ -1,5 +1,5 @@
 import { Schema, model, type InferSchemaType } from 'mongoose';
-import { BRIGADE_NUMBERS, ENTRY_KINDS, SHIFTS } from '../domain/types.js';
+import { ENTRY_KINDS, MAX_BRIGADE_NUMBER, SHIFTS } from '../domain/types.js';
 
 /**
  * One quantity for one item, one day (and shift), one brigade.
@@ -11,7 +11,8 @@ const entrySchema = new Schema(
     year: { type: Number, required: true },
     month: { type: Number, required: true, min: 1, max: 12 },
     shift: { type: String, enum: [...SHIFTS, null], default: null },
-    brigade: { type: Number, enum: [...BRIGADE_NUMBERS, null], default: null },
+    // Any configured brigade (core 1-4 or a test brigade); routes check it against settings.
+    brigade: { type: Number, min: 1, max: MAX_BRIGADE_NUMBER, default: null },
     kind: { type: String, enum: ENTRY_KINDS, required: true },
     item: { type: Schema.Types.ObjectId, required: true },
     qty: { type: Number, required: true, min: 0 },

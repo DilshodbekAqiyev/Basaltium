@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { useBrigades } from '@/hooks/useReference';
 import { formatDateLong } from '@/lib/dates';
-import { BRIGADE_STYLES, SHIFT_LABELS } from '@/lib/labels';
+import { SHIFT_LABELS, brigadeStyle } from '@/lib/labels';
 import type { BrigadeNumber, Shift } from '@/lib/types';
 import { cn } from '@/lib/utils';
 
@@ -24,10 +24,10 @@ function SlotChip({ shift, brigade, dimmed, highlighted }: { shift: Shift; briga
     <span
       className={cn(
         'flex h-6 w-full items-center gap-1 rounded-md border px-1 text-[11px] font-medium sm:h-7 sm:px-1.5 sm:text-xs',
-        brigade === null ? 'border-dashed text-muted-foreground' : BRIGADE_STYLES[brigade].chip,
+        brigade === null ? 'border-dashed text-muted-foreground' : brigadeStyle(brigade).chip,
         dimmed && 'opacity-40',
         highlighted && 'ring-2 ring-offset-1 ring-offset-card',
-        highlighted && brigade !== null && BRIGADE_STYLES[brigade].ring,
+        highlighted && brigade !== null && brigadeStyle(brigade).ring,
       )}
     >
       <Icon className="size-3 shrink-0 opacity-70" aria-hidden />
@@ -39,7 +39,7 @@ function SlotChip({ shift, brigade, dimmed, highlighted }: { shift: Shift; briga
 
 export function ShiftSlot({ date, shift, brigade, editable, highlightBrigade, onAssign }: Props) {
   const [open, setOpen] = useState(false);
-  const { brigades } = useBrigades();
+  const { coreBrigades: brigades } = useBrigades();
   const dimmed = highlightBrigade !== null && brigade !== highlightBrigade;
   const highlighted = highlightBrigade !== null && brigade === highlightBrigade;
   const label = `${formatDateLong(date)}, ${SHIFT_LABELS[shift]}: ${brigade === null ? 'belgilanmagan' : `${brigade}-brigada`}`;
@@ -74,7 +74,7 @@ export function ShiftSlot({ date, shift, brigade, editable, highlightBrigade, on
         <div className="grid gap-1">
           {brigades.map((b) => (
             <Button key={b.number} variant="ghost" className="h-9 justify-start" onClick={() => choose(b.number)}>
-              <span className={cn('size-2.5 rounded-full', BRIGADE_STYLES[b.number].dot)} aria-hidden />
+              <span className={cn('size-2.5 rounded-full', brigadeStyle(b.number).dot)} aria-hidden />
               {b.name}
               {brigade === b.number && <Check className="ml-auto" />}
             </Button>

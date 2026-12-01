@@ -6,7 +6,7 @@ import { UnsavedChangesDialog } from '@/components/common/UnsavedChangesDialog';
 import { SaveBar } from '@/features/shift-entry/SaveBar';
 import { useSettings } from '@/hooks/useReference';
 import { useUnsavedChanges } from '@/hooks/useUnsavedChanges';
-import { errorMessage } from '@/lib/api';
+import { ApiError, errorMessage } from '@/lib/api';
 import type { SettingsDto } from '@/lib/types';
 import { useSaveSettings } from './api';
 import { BrigadesCard } from './BrigadesCard';
@@ -26,7 +26,7 @@ function normalize(s: SettingsDto): SettingsDto {
   };
 }
 
-function SettingsForm({ initial }: { initial: SettingsDto }) {
+function SettingsForm({ initial, refetch }: { initial: SettingsDto; refetch: () => Promise<unknown> }) {
   const [form, setForm] = useState<SettingsDto>(initial);
   const save = useSaveSettings();
   const isDirty = JSON.stringify(form) !== JSON.stringify(initial);
@@ -40,7 +40,11 @@ function SettingsForm({ initial }: { initial: SettingsDto }) {
     }
     save.mutate(normalize(form), {
       onSuccess: () => toast.success('Sozlamalar saqlandi'),
-      onError: (error) => toast.error(errorMessage(error)),
+      onError: (error) => {
+        toast.error(errorMessage(error));
+        // Another admin saved meanwhile: reload so the form shows (and is keyed to) the latest revision.
+        if (error instanceof ApiError && error.status === 409) void refetch();
+      },
     });
   };
 
@@ -54,7 +58,7 @@ function SettingsForm({ initial }: { initial: SettingsDto }) {
         isSaving={save.isPending}
         onSave={handleSave}
         onReset={() => setForm(initial)}
-        summary={`Ustun harflari: ${form.warehouse.rawCode || '—'} · ${form.brigades.map((b) => b.code || '?').join(' · ')}`}
+        summary={`Ustun harflari: ${form.warehouse.rawCode || '—'} · ${form.brigades.filter((b) => !b.test).map((b) => b.code || '?').join(' · ')}`}
       />
       <UnsavedChangesDialog blocker={blocker} />
     </div>
@@ -68,7 +72,7 @@ export default function SettingsPage() {
       <PageHeader title="Sozlamalar" description="Brigadalar, omborchilar va Excel hisobot matnlari" />
       {isLoading && <PageSkeleton />}
       {error && <ErrorState error={error} onRetry={() => void refetch()} />}
-      {data && <SettingsForm key={JSON.stringify(data)} initial={data} />}
+      {data && <SettingsForm key={JSON.stringify(data)} initial={data} refetch={refetch} />}
     </div>
   );
 }

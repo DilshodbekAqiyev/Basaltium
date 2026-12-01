@@ -2,14 +2,15 @@ import { useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/features/auth/useAuth';
 import { useCurrentShift } from '@/hooks/useReference';
-import { BRIGADE_NUMBERS, type BrigadeNumber, type Shift } from '@/lib/types';
+import { MAX_BRIGADE_NUMBER, type BrigadeNumber, type Shift } from '@/lib/types';
 import type { ShiftRef } from './api';
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
+/** Any brigade number; one that is not configured gets a clear error from the server. */
 function parseBrigade(raw: string | null): BrigadeNumber | null {
   const n = Number(raw);
-  return BRIGADE_NUMBERS.find((b) => b === n) ?? null;
+  return Number.isInteger(n) && n >= 1 && n <= MAX_BRIGADE_NUMBER ? n : null;
 }
 
 /**

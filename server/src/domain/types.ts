@@ -1,7 +1,19 @@
 // Domain vocabulary shared by models, calculations, the Excel exporter and routes.
 
+/**
+ * Core brigades: the four Д/Ж/У/О columns of the report template. Every common aggregate (monthly
+ * report, Excel export, dashboard, warehouse stock, schedule rotation) counts these only.
+ */
 export const BRIGADE_NUMBERS = [1, 2, 3, 4] as const;
-export type BrigadeNumber = (typeof BRIGADE_NUMBERS)[number];
+export type CoreBrigadeNumber = (typeof BRIGADE_NUMBERS)[number];
+/** Any configured brigade: a core one or an added test brigade (5, 6, …). */
+export type BrigadeNumber = number;
+export const MAX_BRIGADE_NUMBER = 99;
+
+/** Brigades beyond the core four are test brigades: stored normally, excluded from every total. */
+export function isCoreBrigade(brigade: number | null | undefined): brigade is CoreBrigadeNumber {
+  return (BRIGADE_NUMBERS as readonly number[]).includes(brigade ?? 0);
+}
 
 export const ROLES = ['superadmin', 'brigadier'] as const;
 export type Role = (typeof ROLES)[number];
@@ -61,6 +73,8 @@ export interface ProductDto {
   section: ProductSection;
   order: number;
   active: boolean;
+  /** Created by a test brigade; excluded from common reports and from core brigades' catalog. */
+  testOnly: boolean;
 }
 
 export interface BrigadeSettings {
@@ -69,6 +83,10 @@ export interface BrigadeSettings {
   brigadierName: string;
   /** Initial shown in report column headers (Д/Ж/У/О). */
   code: string;
+  /** Inactive brigades keep their data but accept no new entries or users. Core ones are always active. */
+  active: boolean;
+  /** Derived (number > 4): test brigades never reach common totals. Ignored on input. */
+  test: boolean;
 }
 
 export interface WarehouseSettings {
@@ -94,6 +112,8 @@ export interface ReportTexts {
 }
 
 export interface SettingsDto {
+  /** Optimistic-concurrency token: send back the revision the form was loaded with. */
+  revision: number;
   brigades: BrigadeSettings[];
   warehouse: WarehouseSettings;
   texts: ReportTexts;

@@ -3,7 +3,7 @@ import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { ErrorState } from '@/components/common/States';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useMe } from '@/features/auth/api';
-import type { Role } from '@/lib/types';
+import { isTestBrigadier, type Role } from '@/lib/types';
 
 function FullScreenLoader() {
   return (
@@ -38,6 +38,13 @@ export function HomeRoute({ children }: { children: ReactNode }) {
   const { data: user } = useMe();
   if (user?.role === 'brigadier') return <Navigate to="/shift" replace />;
   return <>{children}</>;
+}
+
+/** Common-figures pages: a test-brigade brigadier is sent to shift entry instead of an error. */
+export function RequireCommonAccess() {
+  const { data: user } = useMe();
+  if (user && isTestBrigadier(user)) return <Navigate to="/shift" replace />;
+  return <Outlet />;
 }
 
 /** Route-level role gate; brigadiers hitting an admin page go back to the dashboard. */

@@ -19,7 +19,8 @@ export default function SchedulePage() {
   const [ym, setYm] = useState(currentYearMonth);
   const schedule = useSchedule(ym);
   const update = useUpdateSchedule();
-  const { brigades } = useBrigades();
+  // Only core brigades are scheduled; test brigades enter shifts without one.
+  const { coreBrigades: brigades } = useBrigades();
   const assignments = schedule.data?.assignments ?? [];
   const highlight = isSuperadmin ? null : user.brigade;
 

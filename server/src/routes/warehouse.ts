@@ -9,7 +9,8 @@ import { config } from '../config.js';
 import { currentShift, parseIsoDate } from '../domain/time.js';
 import { ReportLoader, isMonthLocked } from '../services/reports.js';
 import { canWriteWarehouse } from '../services/permissions.js';
-import { getSettings } from '../services/settings.js';
+import { getSettings, withCoreBrigades } from '../services/settings.js';
+import { BRIGADE_NUMBERS } from '../domain/types.js';
 import { audit } from '../services/audit.js';
 import { buildMonthWorkbook, exportFileName } from '../export/exporter.js';
 import { dateSchema, openingRecordSchema, qtyRecordSchema, yearMonthSchema } from './schemas.js';
@@ -121,7 +122,9 @@ reportsRouter.get('/reports/:year/:month', async (req, res) => {
 
 reportsRouter.get('/reports/:year/:month/export', async (req, res) => {
   const { year, month } = parse(yearMonthSchema, req.params);
-  const [data, settings] = await Promise.all([new ReportLoader().month(year, month), getSettings()]);
+  const [data, allSettings] = await Promise.all([new ReportLoader().month(year, month), getSettings()]);
+  // The template has exactly four brigade columns.
+  const settings = withCoreBrigades(allSettings);
   const buffer = await buildMonthWorkbook(data.report, settings);
   const fileName = exportFileName(data.report, settings.texts.lineName);
   await audit(currentUser(req), 'export', 'report', { year, month });
@@ -140,7 +143,7 @@ reportsRouter.get('/dashboard', async (req, res) => {
     new ReportLoader().month(year, month),
     getSettings(),
     Entry.aggregate<{ _id: number; shifts: number }>([
-      { $match: { year, month, kind: { $in: ['raw_use', 'product_out'] } } },
+      { $match: { year, month, kind: { $in: ['raw_use', 'product_out'] }, brigade: { $in: [...BRIGADE_NUMBERS] } } },
       { $group: { _id: { brigade: '$brigade', date: '$date', shift: '$shift' } } },
       { $group: { _id: '$_id.brigade', shifts: { $sum: 1 } } },
     ]),
@@ -166,7 +169,8 @@ reportsRouter.get('/dashboard', async (req, res) => {
     producedTons,
     producedPacks: productRows.reduce((acc, r) => acc + r.produced, 0),
     producedM3: productRows.reduce((acc, r) => acc + (r.item.length * r.item.width * r.item.thickness * r.item.perPack * r.produced) / 1e9, 0),
-    brigades: settings.brigades.map((b, i) => ({
+    // Index i lines up with the report's byBrigade columns (core brigades 1-4, in order).
+    brigades: withCoreBrigades(settings).brigades.map((b, i) => ({
       number: b.number,
       name: b.name,
       code: b.code,

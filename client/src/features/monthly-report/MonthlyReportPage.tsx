@@ -23,7 +23,7 @@ export default function MonthlyReportPage() {
   const report = useMonthReport(ym);
   const period = usePeriod(ym);
   const settings = useSettings();
-  const { brigades } = useBrigades();
+  const { coreBrigades: brigades } = useBrigades();
   // Stable identity so the memoized report grids skip re-rendering when nothing they show changed.
   const codesKey = brigades.map((b) => b.code).join('');
   const brigadeCodes = useMemo(() => codesKey.split(''), [codesKey]);

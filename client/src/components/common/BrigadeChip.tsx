@@ -1,5 +1,5 @@
 import { useBrigades } from '@/hooks/useReference';
-import { BRIGADE_STYLES } from '@/lib/labels';
+import { TEST_BRIGADE_NOTE, brigadeStyle } from '@/lib/labels';
 import type { BrigadeNumber } from '@/lib/types';
 import { cn } from '@/lib/utils';
 
@@ -19,10 +19,10 @@ export function BrigadeChip({ brigade, variant = 'full', className }: Props) {
     );
   }
   const info = byNumber(brigade);
-  const style = BRIGADE_STYLES[brigade];
+  const style = brigadeStyle(brigade);
   return (
     <span
-      title={info.name}
+      title={info.test ? `${info.name} · ${TEST_BRIGADE_NOTE}` : info.name}
       className={cn(
         'inline-flex items-center gap-1.5 rounded-md border px-1.5 py-0.5 text-xs font-medium whitespace-nowrap',
         style.chip,
@@ -31,6 +31,7 @@ export function BrigadeChip({ brigade, variant = 'full', className }: Props) {
     >
       <span className={cn('size-1.5 rounded-full', style.dot)} aria-hidden />
       {variant === 'code' ? info.code : info.name}
+      {info.test && <span className="text-[0.65rem] font-semibold uppercase">test</span>}
     </span>
   );
 }

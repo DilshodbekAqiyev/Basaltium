@@ -1,4 +1,4 @@
-import type { BrigadeNumber, NormDisplay, ProductSection, RawSection, Role, Shift } from './types';
+import { isCoreBrigade, type BrigadeNumber, type CoreBrigadeNumber, type NormDisplay, type ProductSection, type RawSection, type Role, type Shift } from './types';
 
 export const ROLE_LABELS: Record<Role, string> = {
   superadmin: 'Superadmin',
@@ -33,7 +33,9 @@ export const NORM_DISPLAY_LABELS: Record<NormDisplay, string> = {
 };
 
 /** Static class map so Tailwind can see every brigade colour. */
-export const BRIGADE_STYLES: Record<BrigadeNumber, { chip: string; dot: string; ring: string; text: string }> = {
+type BrigadeStyle = { chip: string; dot: string; ring: string; text: string };
+
+const CORE_BRIGADE_STYLES: Record<CoreBrigadeNumber, BrigadeStyle> = {
   1: {
     chip: 'bg-brigade-1/15 text-brigade-1-ink border-brigade-1/30',
     dot: 'bg-brigade-1',
@@ -60,7 +62,22 @@ export const BRIGADE_STYLES: Record<BrigadeNumber, { chip: string; dot: string; 
   },
 };
 
-export const BRIGADE_CHART_COLORS: Record<BrigadeNumber, string> = {
+/** Test brigades share one neutral, dashed look so they never pass for a core brigade. */
+const TEST_BRIGADE_STYLE: BrigadeStyle = {
+  chip: 'bg-muted text-muted-foreground border-dashed border-muted-foreground/40',
+  dot: 'bg-muted-foreground',
+  ring: 'ring-muted-foreground',
+  text: 'text-muted-foreground',
+};
+
+export function brigadeStyle(brigade: BrigadeNumber): BrigadeStyle {
+  return isCoreBrigade(brigade) ? CORE_BRIGADE_STYLES[brigade] : TEST_BRIGADE_STYLE;
+}
+
+export const TEST_BRIGADE_NOTE = 'Test — umumiy hisobotga kirmaydi';
+
+/** Dashboard series exist for core brigades only. */
+export const BRIGADE_CHART_COLORS: Record<CoreBrigadeNumber, string> = {
   1: 'var(--brigade-1)',
   2: 'var(--brigade-2)',
   3: 'var(--brigade-3)',

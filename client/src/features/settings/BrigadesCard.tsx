@@ -1,8 +1,11 @@
-import { Users } from 'lucide-react';
+import { FlaskConical, Plus, Trash2, Users } from 'lucide-react';
 import { Field } from '@/components/common/Field';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
-import { BRIGADE_STYLES } from '@/lib/labels';
+import { Switch } from '@/components/ui/switch';
+import { TEST_BRIGADE_NOTE, brigadeStyle } from '@/lib/labels';
 import type { BrigadeSettings } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { nextCode } from './codeLetter';
@@ -12,9 +15,22 @@ type Props = {
   onChange: (brigades: BrigadeSettings[]) => void;
 };
 
+/** Next unused number after every brigade ever shown here (test brigades start at 5). */
+function nextBrigadeNumber(brigades: BrigadeSettings[]): number {
+  return Math.max(4, ...brigades.map((b) => b.number)) + 1;
+}
+
 export function BrigadesCard({ brigades, onChange }: Props) {
-  const patch = (index: number, next: Partial<BrigadeSettings>) =>
-    onChange(brigades.map((b, i) => (i === index ? { ...b, ...next } : b)));
+  const patch = (number: number, next: Partial<BrigadeSettings>) =>
+    onChange(brigades.map((b) => (b.number === number ? { ...b, ...next } : b)));
+
+  const addTestBrigade = () => {
+    const number = nextBrigadeNumber(brigades);
+    onChange([...brigades, { number, name: `${number}-test brigada`, brigadierName: '', code: 'Т', active: true, test: true }]);
+  };
+
+  // The server refuses to remove a brigade that has entries or users; it can be deactivated instead.
+  const remove = (number: number) => onChange(brigades.filter((b) => b.number !== number));
 
   return (
     <Card>
@@ -24,18 +40,24 @@ export function BrigadesCard({ brigades, onChange }: Props) {
         </CardTitle>
         <CardDescription>
           Harf brigadir ismining birinchi harfidan avtomatik olinadi va Excel hisobotida brigada ustunlari sarlavhasi bo'ladi (masalan Д, Ж,
-          У, О). Kerak bo'lsa qo'lda o'zgartiring.
+          У, О). Kerak bo'lsa qo'lda o'zgartiring. Qo'shilgan brigadalar test uchun: ularning ma'lumotlari saqlanadi, lekin umumiy hisobot,
+          ombor qoldig'i va dashboardga kirmaydi.
         </CardDescription>
       </CardHeader>
       <CardContent className="grid gap-4 md:grid-cols-2">
-        {brigades.map((b, index) => (
-          <fieldset key={b.number} className="grid gap-3 rounded-xl border p-3">
-            <legend className="flex items-center gap-2 px-1 text-sm font-semibold">
-              <span className={cn('size-2.5 rounded-full', BRIGADE_STYLES[b.number].dot)} aria-hidden />
+        {brigades.map((b) => (
+          <fieldset key={b.number} className={cn('grid gap-3 rounded-xl border p-3', b.test && 'border-dashed', b.test && !b.active && 'opacity-70')}>
+            <legend className="flex flex-wrap items-center gap-2 px-1 text-sm font-semibold">
+              <span className={cn('size-2.5 rounded-full', brigadeStyle(b.number).dot)} aria-hidden />
               {b.number}-brigada
+              {b.test && (
+                <Badge variant="outline" className="font-normal">
+                  <FlaskConical aria-hidden /> {TEST_BRIGADE_NOTE}
+                </Badge>
+              )}
             </legend>
             <Field id={`b${b.number}-name`} label="Nomi">
-              <Input id={`b${b.number}-name`} className="h-10" value={b.name} onChange={(e) => patch(index, { name: e.target.value })} />
+              <Input id={`b${b.number}-name`} className="h-10" value={b.name} onChange={(e) => patch(b.number, { name: e.target.value })} />
             </Field>
             <div className="grid grid-cols-[1fr_5rem] gap-3">
               <Field id={`b${b.number}-brigadier`} label="Brigadir F.I.Sh.">
@@ -43,7 +65,7 @@ export function BrigadesCard({ brigades, onChange }: Props) {
                   id={`b${b.number}-brigadier`}
                   className="h-10"
                   value={b.brigadierName}
-                  onChange={(e) => patch(index, { brigadierName: e.target.value, code: nextCode(b.brigadierName, e.target.value, b.code) })}
+                  onChange={(e) => patch(b.number, { brigadierName: e.target.value, code: nextCode(b.brigadierName, e.target.value, b.code) })}
                 />
               </Field>
               <Field id={`b${b.number}-code`} label="Harf">
@@ -52,12 +74,28 @@ export function BrigadesCard({ brigades, onChange }: Props) {
                   className="h-10 text-center font-semibold uppercase"
                   maxLength={3}
                   value={b.code}
-                  onChange={(e) => patch(index, { code: e.target.value.toLocaleUpperCase() })}
+                  onChange={(e) => patch(b.number, { code: e.target.value.toLocaleUpperCase() })}
                 />
               </Field>
             </div>
+            {b.test && (
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label htmlFor={`b${b.number}-active`} className="flex items-center gap-2 text-sm">
+                  <Switch id={`b${b.number}-active`} checked={b.active} onCheckedChange={(active) => patch(b.number, { active })} />
+                  {b.active ? 'Faol' : 'Nofaol (yangi kiritish yopiq)'}
+                </label>
+                <Button type="button" variant="ghost" size="sm" className="text-destructive" onClick={() => remove(b.number)}>
+                  <Trash2 aria-hidden /> O'chirish
+                </Button>
+              </div>
+            )}
           </fieldset>
         ))}
+        <div className="md:col-span-2">
+          <Button type="button" variant="outline" className="h-10" onClick={addTestBrigade}>
+            <Plus aria-hidden /> Test brigada qo'shish
+          </Button>
+        </div>
       </CardContent>
     </Card>
   );

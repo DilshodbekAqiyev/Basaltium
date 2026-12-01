@@ -60,7 +60,7 @@ export function NewGradeDialog({ open, onOpenChange, knownIds, onCreated }: Prop
   const parsed = schema.safeParse(
     Object.fromEntries((Object.keys(numbers) as NumericKey[]).map((k) => [k, parseDecimal(numbers[k]) ?? undefined])),
   );
-  const preview = parsed.success ? { ...parsed.data, id: '', name, section, order: 0, active: true } : null;
+  const preview = parsed.success ? { ...parsed.data, id: '', name, section, order: 0, active: true, testOnly: false } : null;
   const autoName = preview ? productAutoName(preview) : 'П-zichlik (bo‘yi*eni*qalinligi)';
 
   const handleSubmit = () => {

@@ -7,7 +7,8 @@ import { Badge } from '@/components/ui/badge';
 import { useAuth } from '@/features/auth/useAuth';
 import { useCatalog } from '@/hooks/useReference';
 import { formatDateTime } from '@/lib/dates';
-import type { ShiftReportDto } from '@/lib/types';
+import { TEST_BRIGADE_NOTE } from '@/lib/labels';
+import { isCoreBrigade, type ShiftReportDto } from '@/lib/types';
 import { useShiftReport } from './api';
 import { ShiftForm } from './ShiftForm';
 import { ShiftFormSkeleton } from './ShiftFormSkeleton';
@@ -28,6 +29,7 @@ function ReportStatus({ report }: { report: ShiftReportDto }) {
             ? `Oxirgi o'zgarish: ${formatDateTime(report.updatedAt)}${report.updatedBy ? ` · ${report.updatedBy}` : ''}`
             : 'Hali kiritilmagan'}
         </span>
+        {!isCoreBrigade(report.brigade) && <Badge variant="outline">{TEST_BRIGADE_NOTE}</Badge>}
         {report.locked && (
           <Badge variant="secondary">
             <Lock /> Oy yopilgan
@@ -61,7 +63,9 @@ export default function ShiftEntryPage() {
   }
 
   const raws = catalog.data?.raws.filter((r) => r.active) ?? [];
-  const products = catalog.data?.products.filter((p) => p.active) ?? [];
+  // Test-only grades belong to test-brigade shifts; the server refuses them on core shifts.
+  const isTestShift = report.data ? !isCoreBrigade(report.data.brigade) : false;
+  const products = catalog.data?.products.filter((p) => p.active && (isTestShift || !p.testOnly)) ?? [];
   const error = catalog.error ?? report.error;
 
   return (

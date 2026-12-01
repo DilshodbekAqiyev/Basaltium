@@ -12,13 +12,15 @@ import {
   Users,
   Warehouse,
 } from 'lucide-react';
-import type { Role } from '@/lib/types';
+import { isTestBrigadier, type Role } from '@/lib/types';
 
 export interface NavItem {
   to: string;
   label: string;
   icon: LucideIcon;
   roles: readonly Role[];
+  /** Common figures (dashboard, monthly report): closed to test-brigade brigadiers. */
+  commonData?: boolean;
 }
 
 export interface NavGroup {
@@ -33,12 +35,12 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     label: 'Ish',
     items: [
-      { to: '/', label: 'Bosh sahifa', icon: LayoutDashboard, roles: ALL },
+      { to: '/', label: 'Bosh sahifa', icon: LayoutDashboard, roles: ALL, commonData: true },
       { to: '/shift', label: 'Smena hisoboti', icon: ClipboardPen, roles: ALL },
       { to: '/shifts', label: 'Smenalar tarixi', icon: History, roles: ALL },
-      { to: '/report', label: 'Oylik hisobot', icon: FileSpreadsheet, roles: ALL },
+      { to: '/report', label: 'Oylik hisobot', icon: FileSpreadsheet, roles: ALL, commonData: true },
       { to: '/schedule', label: 'Smena jadvali', icon: CalendarRange, roles: ALL },
-      { to: '/warehouse', label: 'Ombor', icon: Warehouse, roles: ADMIN },
+      { to: '/warehouse', label: 'Ombor', icon: Warehouse, roles: ADMIN, commonData: true },
     ],
   },
   {
@@ -53,8 +55,8 @@ export const NAV_GROUPS: NavGroup[] = [
   },
 ];
 
-export function navForRole(role: Role): NavGroup[] {
-  return NAV_GROUPS.map((group) => ({ ...group, items: group.items.filter((item) => item.roles.includes(role)) })).filter(
-    (group) => group.items.length > 0,
-  );
+export function navForUser(user: { role: Role; brigade: number | null }): NavGroup[] {
+  const sandboxed = isTestBrigadier(user);
+  const visible = (item: NavItem): boolean => item.roles.includes(user.role) && !(sandboxed && item.commonData);
+  return NAV_GROUPS.map((group) => ({ ...group, items: group.items.filter(visible) })).filter((group) => group.items.length > 0);
 }
