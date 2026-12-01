@@ -56,7 +56,13 @@ export interface ProductDto {
 }
 
 export type RawMaterialInput = Omit<RawMaterialDto, 'id'>;
-export type ProductInput = Omit<ProductDto, 'id'>;
+/**
+ * Create body. Dimensions are required; a blank name gets the server's auto name
+ * (П-{density} ({length}*{width}*{thickness})) and the section defaults to 'main'.
+ * Creating a grade that already exists (same section and dimensions) returns the existing one.
+ */
+export type ProductInput = Pick<ProductDto, 'length' | 'width' | 'thickness' | 'density' | 'perPack'> &
+  Partial<Pick<ProductDto, 'name' | 'section' | 'order' | 'active'>>;
 
 export interface CatalogDto {
   raws: RawMaterialDto[];

@@ -3,8 +3,7 @@ import { config } from '../config.js';
 import { LoginAttempt, User } from '../models/User.js';
 import { Entry } from '../models/Entry.js';
 import { Period, SettingsModel, ShiftAssignment } from '../models/Period.js';
-import { Product, RawMaterial } from '../models/Catalog.js';
-import { DEFAULT_PRODUCTS, DEFAULT_RAWS } from '../domain/defaults.js';
+import { dedupeCatalog, ensureCatalogIndexes, seedDefaultCatalog } from './catalogSeed.js';
 import { hashPassword } from '../lib/auth.js';
 
 const DEV_SUPERADMIN_PASSWORD = 'admin12345';
@@ -20,7 +19,8 @@ export function ensureBootstrap(): Promise<void> {
   return bootstrapped;
 }
 
-async function runBootstrap(): Promise<void> {
+/** The unmemoized setup; exported so tests can race two runs like two cold-start instances do. */
+export async function runBootstrap(): Promise<void> {
   // Build unique/TTL indexes before the first writes so concurrent upserts cannot race them.
   await Promise.all([User.init(), LoginAttempt.init(), Entry.init(), Period.init(), ShiftAssignment.init(), SettingsModel.init()]);
   if (!(await User.exists({ role: 'superadmin' }))) {
@@ -46,12 +46,15 @@ async function runBootstrap(): Promise<void> {
       { upsert: true },
     );
   }
-  if ((await RawMaterial.estimatedDocumentCount()) === 0) {
-    await RawMaterial.insertMany(
-      DEFAULT_RAWS.map((seed, index) => ({ ...seed, order: index + 1 })),
-    );
+  // Earlier deployments could seed the catalog twice from racing cold starts: clean that up
+  // first, then build the natural-key indexes that make every later seed or create race-free.
+  // A failure here must not turn every request into a 500: product creation already treats a
+  // duplicate as "use the existing one", and the next cold start retries the cleanup.
+  try {
+    await dedupeCatalog();
+    await ensureCatalogIndexes();
+  } catch (err) {
+    process.stderr.write(`[bootstrap] catalog dedupe/index failed: ${err instanceof Error ? (err.stack ?? err.message) : String(err)}\n`);
   }
-  if ((await Product.estimatedDocumentCount()) === 0) {
-    await Product.insertMany(DEFAULT_PRODUCTS.map((seed, index) => ({ ...seed, order: index + 1 })));
-  }
+  await seedDefaultCatalog();
 }

@@ -1,13 +1,15 @@
 import { Router, type Request } from 'express';
 import { z } from 'zod';
 import type { Model } from 'mongoose';
-import { Product, RawMaterial } from '../models/Catalog.js';
+import { PRODUCT_NATURAL_KEY, Product, RawMaterial } from '../models/Catalog.js';
 import { Entry } from '../models/Entry.js';
 import { AppError, notFound, ok, parse } from '../lib/http.js';
 import { currentUser, requireSuperadmin } from '../lib/auth.js';
 import { MAX_ALLOCATION_COLUMNS, NORM_DISPLAYS, PRODUCT_SECTIONS, RAW_SECTIONS } from '../domain/types.js';
 import { listProducts, listRaws, productToDto, rawToDto } from '../services/catalog.js';
 import { audit } from '../services/audit.js';
+import { isOnlyDuplicateKeyError } from '../services/catalogSeed.js';
+import { productAutoName } from '../domain/defaults.js';
 import { objectIdSchema } from './schemas.js';
 
 export const catalogRouter = Router();
@@ -67,9 +69,18 @@ const productBase = z.object({
   order: z.number().int().min(0).max(10_000),
   active: z.boolean(),
 });
+// Brigadiers add grades while filling a shift, so only the dimensions are required: a blank
+// name becomes the workbook-style auto name and the section defaults to the main one.
 const productSchema = productBase
-  .partial({ order: true, active: true })
-  .transform((v) => ({ active: true, ...stripUndefined(v) }));
+  .extend({ name: z.string().trim().max(300).optional() })
+  .partial({ section: true, order: true, active: true })
+  .transform(({ name: given, section = 'main', active = true, order, ...dimensions }) => ({
+    ...dimensions,
+    section,
+    active,
+    order,
+    name: given || productAutoName({ ...dimensions, section }),
+  }));
 const productPatchSchema = productBase.partial();
 
 catalogRouter.get('/', async (_req, res) => {
@@ -118,12 +129,33 @@ catalogRouter.put('/raws/reorder', requireSuperadmin, async (req, res) => {
 });
 
 // ---- products ----
-catalogRouter.post('/products', requireSuperadmin, async (req, res) => {
-  const body = parse(productSchema, req.body);
-  const doc = await Product.create({ ...body, order: body.order ?? (await nextOrder(Product as unknown as Model<{ order: number }>)) });
-  await audit(currentUser(req), 'create', 'product', { id: String(doc._id), name: doc.name });
-  ok(res, productToDto(doc.toObject()), 201);
+// Any signed-in user may add a grade; an existing active one with the same dimensions is
+// returned instead (200) so the shared catalog never gets duplicates.
+catalogRouter.post('/products', async (req, res) => {
+  const parsed = parse(productSchema, req.body);
+  // Placement and visibility stay superadmin decisions: a brigadier's grade is appended, active.
+  const body = currentUser(req).role === 'superadmin' ? parsed : { ...parsed, order: undefined, active: true };
+  const existing = await findActiveProduct(body);
+  if (existing) {
+    ok(res, productToDto(existing));
+    return;
+  }
+  try {
+    const doc = await Product.create({ ...body, order: body.order ?? (await nextOrder(Product as unknown as Model<{ order: number }>)) });
+    await audit(currentUser(req), 'create', 'product', { id: String(doc._id), name: doc.name });
+    ok(res, productToDto(doc.toObject()), 201);
+  } catch (err) {
+    // A concurrent create of the same grade won the unique index: answer with that one.
+    const winner = isOnlyDuplicateKeyError(err) ? await findActiveProduct(body) : null;
+    if (!winner) throw err;
+    ok(res, productToDto(winner));
+  }
 });
+
+function findActiveProduct(spec: Record<(typeof PRODUCT_NATURAL_KEY)[number], unknown>) {
+  const filter = Object.fromEntries(PRODUCT_NATURAL_KEY.map((field) => [field, spec[field]]));
+  return Product.findOne({ ...filter, active: true }).lean();
+}
 
 catalogRouter.patch('/products/:id', requireSuperadmin, async (req, res) => {
   const id = parse(objectIdSchema, req.params.id);

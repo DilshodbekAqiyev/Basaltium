@@ -19,8 +19,20 @@ const rawMaterialSchema = new Schema(
     hiddenInExport: { type: Boolean, default: false },
     active: { type: Boolean, default: true },
   },
-  { timestamps: true },
+  // Indexes are built by bootstrap after it removes legacy duplicates; an automatic build on
+  // connect would fail on those duplicates (and memoize the failure in Model.init()).
+  { timestamps: true, autoIndex: false },
 );
+
+/**
+ * Natural keys: two active items with the same key are the same thing. Partial (active only),
+ * so deactivated duplicates kept for history never block a new or re-activated item.
+ */
+export const RAW_NATURAL_KEY = ['section', 'name'] as const;
+export const PRODUCT_NATURAL_KEY = ['section', 'length', 'width', 'thickness', 'density', 'perPack'] as const;
+const ACTIVE_ONLY = { partialFilterExpression: { active: true } };
+
+rawMaterialSchema.index(Object.fromEntries(RAW_NATURAL_KEY.map((k) => [k, 1])), { unique: true, ...ACTIVE_ONLY });
 
 const productSchema = new Schema(
   {
@@ -34,8 +46,9 @@ const productSchema = new Schema(
     order: { type: Number, required: true, default: 0 },
     active: { type: Boolean, default: true },
   },
-  { timestamps: true },
+  { timestamps: true, autoIndex: false },
 );
+productSchema.index(Object.fromEntries(PRODUCT_NATURAL_KEY.map((k) => [k, 1])), { unique: true, ...ACTIVE_ONLY });
 
 export type RawMaterialRecord = InferSchemaType<typeof rawMaterialSchema>;
 export type ProductRecord = InferSchemaType<typeof productSchema>;

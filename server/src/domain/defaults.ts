@@ -72,8 +72,15 @@ export interface ProductSeed {
   section: ProductSection;
 }
 
+type ProductSpec = Pick<ProductSeed, 'length' | 'width' | 'thickness' | 'density' | 'section'>;
+
+/** Workbook naming of a grade ("marka"), used for defaults and for products created without a name. */
+export function productAutoName(spec: ProductSpec): string {
+  return `П-${spec.density} (${spec.length}*${spec.width}*${spec.thickness})${spec.section === 'nk' ? ' (нк)' : ''}`;
+}
+
 const panel = (density: number, perPack: number, section: ProductSection, thickness = 50): ProductSeed => ({
-  name: `П-${density} (1200*600*${thickness})${section === 'nk' ? ' (нк)' : ''}`,
+  name: productAutoName({ length: 1200, width: 600, thickness, density, section }),
   length: 1200,
   width: 600,
   thickness,

@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { productM3, productTons } from '@/features/shift-entry/calc';
+import { productAutoName, productM3, productTons } from '@/features/shift-entry/calc';
 import { errorMessage } from '@/lib/api';
 import { formatNumber, parseDecimal, toInputString } from '@/lib/format';
 import { PRODUCT_SECTION_LABELS } from '@/lib/labels';
@@ -19,7 +19,8 @@ import { ToggleField } from './ToggleField';
 const positive = (label: string) => z.number({ error: `${label}ni kiriting` }).positive(`${label} musbat bo'lishi kerak`);
 
 const schema = z.object({
-  name: z.string().trim().min(1, 'Nomini kiriting'),
+  // Blank = auto name (the server derives it on create; on edit it is derived here).
+  name: z.string().trim().max(300),
   length: positive('Uzunlik'),
   width: positive('Kenglik'),
   thickness: positive('Qalinlik'),
@@ -68,13 +69,23 @@ export function ProductDialog({ open, onOpenChange, item, nextOrder }: Props) {
       ? ({ ...parsedNumbers, id: '', name, section, order: 0, active } as ProductDto)
       : null;
 
+  const autoName = preview ? productAutoName(preview) : 'П-zichlik (uzunlik*kenglik*qalinlik)';
+
   const handleSubmit = () => {
     const parsed = schema.safeParse({ name, ...parsedNumbers });
     if (!parsed.success) {
       setErrors(Object.fromEntries(parsed.error.issues.map((i) => [String(i.path[0]), i.message])));
       return;
     }
-    const body: ProductInput = { ...parsed.data, section, active, order: item?.order ?? nextOrder };
+    const { name: givenName, ...dimensions } = parsed.data;
+    const body: ProductInput = {
+      ...dimensions,
+      section,
+      active,
+      order: item?.order ?? nextOrder,
+      // PATCH needs a name; create leaves a blank one to the server.
+      ...(givenName ? { name: givenName } : item ? { name: productAutoName({ ...dimensions, section }) } : {}),
+    };
     const options = {
       onSuccess: () => {
         toast.success(item ? 'Mahsulot yangilandi' : "Mahsulot qo'shildi");
@@ -94,8 +105,8 @@ export function ProductDialog({ open, onOpenChange, item, nextOrder }: Props) {
           <DialogDescription>Hajm va tonna shu o'lchamlar asosida hisoblanadi.</DialogDescription>
         </DialogHeader>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field id="prod-name" label="Nomi" help="Masalan: П-100 (1200*600*50)" error={errors.name} className="sm:col-span-2">
-            <Input id="prod-name" className="h-10" value={name} aria-invalid={Boolean(errors.name)} onChange={(e) => setName(e.target.value)} />
+          <Field id="prod-name" label="Nomi (ixtiyoriy)" help={`Bo'sh qoldirilsa: ${autoName}`} error={errors.name} className="sm:col-span-2">
+            <Input id="prod-name" className="h-10" value={name} placeholder={autoName} aria-invalid={Boolean(errors.name)} onChange={(e) => setName(e.target.value)} />
           </Field>
           {NUMERIC_FIELDS.map((f) => (
             <Field key={f.key} id={`prod-${f.key}`} label={f.label} help={f.help} error={errors[f.key]}>
