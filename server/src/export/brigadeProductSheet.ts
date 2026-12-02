@@ -1,5 +1,7 @@
 // One brigade's finished-products sheet ("тайёр маҳсулот N-бригада"): what that brigade produced in the month.
-// Like the raw-material sheet, one model feeds the Excel file and the in-app print page.
+// Laid out like the monthly product sheet: the left half lists the products, the right half the raw material
+// spent on each, and the two halves print as two A4 landscape pages. One model feeds the Excel file and the
+// in-app print page.
 import ExcelJS from 'exceljs';
 import { MONTHS_CYRILLIC_TITLE } from '../domain/defaults.js';
 import type { MonthReport, ProductRow } from '../domain/report.js';
@@ -7,17 +9,20 @@ import type { BrigadeNumber, ProductSection, ReportTexts } from '../domain/types
 
 export interface BrigadeProductRow {
   kind: 'item' | 'subtotal' | 'total';
-  /** Running number of an item row; null on totals. */
+  /** Running number inside its section; null on totals. */
   number: number | null;
   name: string;
-  /** Length × width × thickness in mm; empty on totals. */
-  size: string;
+  length: number | null;
+  width: number | null;
+  thickness: number | null;
   density: number | null;
   perPack: number | null;
   packs: number;
   tons: number;
   m2: number;
   m3: number;
+  /** Raw material spent on this row, one value per allocation column. */
+  allocations: number[];
 }
 
 export interface BrigadeProductSheet {
@@ -25,6 +30,8 @@ export interface BrigadeProductSheet {
   title: string;
   approveWord: string;
   approverLine: string;
+  approverLineRight: string;
+  allocationNames: string[];
   rows: BrigadeProductRow[];
   signaturesLeft: string[];
   signaturesRight: string[];
@@ -32,7 +39,7 @@ export interface BrigadeProductSheet {
 
 const SECTION_TOTAL_LABEL: Record<ProductSection, string> = {
   main: 'ЖАМИ:',
-  nk: 'НК ЖАМИ:',
+  nk: 'ЖАМИ:',
   sort2: '2-СОРТ ЖАМИ:',
   sort3: '3-СОРТ ЖАМИ:',
 };
@@ -42,11 +49,14 @@ const byMarka = (a: ProductRow, b: ProductRow): number =>
 
 const nonBlank = (lines: string[]): string[] => lines.filter((s) => s.trim() !== '');
 
-/** Sums rows' figures; a plain value object so subtotals and the grand total share one path. */
-function sumRows(rows: BrigadeProductRow[]): Pick<BrigadeProductRow, 'packs' | 'tons' | 'm2' | 'm3'> {
+type Figures = Pick<BrigadeProductRow, 'packs' | 'tons' | 'm2' | 'm3' | 'allocations'>;
+
+/** Sums rows' figures; subtotals and the grand total share this one path. */
+function sumRows(rows: BrigadeProductRow[], columns: number): Figures {
+  const allocations = Array.from({ length: columns }, (_, i) => rows.reduce((acc, r) => acc + (r.allocations[i] ?? 0), 0));
   return rows.reduce(
-    (acc, r) => ({ packs: acc.packs + r.packs, tons: acc.tons + r.tons, m2: acc.m2 + r.m2, m3: acc.m3 + r.m3 }),
-    { packs: 0, tons: 0, m2: 0, m3: 0 },
+    (acc, r) => ({ ...acc, packs: acc.packs + r.packs, tons: acc.tons + r.tons, m2: acc.m2 + r.m2, m3: acc.m3 + r.m3 }),
+    { packs: 0, tons: 0, m2: 0, m3: 0, allocations },
   );
 }
 
@@ -58,50 +68,70 @@ function itemRow(row: ProductRow, packs: number, number: number): BrigadeProduct
     kind: 'item',
     number,
     name: item.name,
-    size: `${item.length}×${item.width}×${item.thickness}`,
+    length: item.length,
+    width: item.width,
+    thickness: item.thickness,
     density: item.density,
     perPack: item.perPack,
     packs,
     tons: (m3 * item.density) / 1000,
     m2: (item.length * item.width * item.perPack * packs) / 1e6,
     m3,
+    allocations: [],
   };
+}
+
+const totalRow = (name: string, kind: 'subtotal' | 'total', figures: Figures): BrigadeProductRow => ({
+  kind,
+  number: null,
+  name,
+  length: null,
+  width: null,
+  thickness: null,
+  density: null,
+  perPack: null,
+  ...figures,
+});
+
+/** The brigade's own consumption of each allocation raw material, shared out by the tons of each product. */
+function allocationTotals(report: MonthReport, index: number): number[] {
+  const rawRows = report.rawSections.flatMap((s) => s.rows);
+  return report.allocationItems.map((raw) => rawRows.find((r) => r.item.id === raw.id)?.byBrigade[index] ?? 0);
 }
 
 export function buildBrigadeProductSheet(report: MonthReport, brigade: BrigadeNumber, texts: ReportTexts): BrigadeProductSheet {
   const index = brigade - 1;
-  const rows: BrigadeProductRow[] = [];
+  const columns = report.allocationItems.length;
   const sections: BrigadeProductRow[][] = [];
   const labels: ProductSection[] = [];
-  let number = 0;
 
   for (const section of report.productSections) {
     const produced = section.rows.filter((r) => (r.byBrigade[index] ?? 0) !== 0).sort(byMarka);
     if (produced.length === 0) continue;
-    sections.push(
-      produced.map((r) => {
-        number += 1;
-        return itemRow(r, r.byBrigade[index] ?? 0, number);
-      }),
-    );
+    sections.push(produced.map((r, i) => itemRow(r, r.byBrigade[index] ?? 0, i + 1)));
     labels.push(section.section);
   }
 
+  const allTons = sections.flat().reduce((acc, r) => acc + r.tons, 0);
+  const spent = allocationTotals(report, index);
+  for (const row of sections.flat()) {
+    row.allocations = spent.map((amount) => (allTons > 0 ? (amount * row.tons) / allTons : 0));
+  }
+
+  const rows: BrigadeProductRow[] = [];
   sections.forEach((items, i) => {
     rows.push(...items);
-    if (sections.length > 1) {
-      rows.push({ kind: 'subtotal', number: null, name: SECTION_TOTAL_LABEL[labels[i]], size: '', density: null, perPack: null, ...sumRows(items) });
-    }
+    if (sections.length > 1) rows.push(totalRow(SECTION_TOTAL_LABEL[labels[i]], 'subtotal', sumRows(items, columns)));
   });
-  if (sections.length > 0) {
-    rows.push({ kind: 'total', number: null, name: 'ХАММАСИ:', size: '', density: null, perPack: null, ...sumRows(sections.flat()) });
-  }
+  if (sections.length > 0) rows.push(totalRow('ХАММАСИ:', 'total', sumRows(sections.flat(), columns)));
 
   return {
     brigade,
-    title: `${texts.lineName} ${report.year}-йил ${MONTHS_CYRILLIC_TITLE[report.month - 1]} ойида ${brigade}-бригада ишлаб чиқарган тайёр маҳсулотлар ҲИСОБОТИ`,
+    title: `${brigade}-бригада ${report.year}-йил ${MONTHS_CYRILLIC_TITLE[report.month - 1]} ойида ишлаб чикарилган тайёр махсулотлар ХИСОБОТИ.`,
     approveWord: texts.productApproveWord,
     approverLine: texts.productApproverLine,
+    approverLineRight: texts.productApproverLineRight,
+    allocationNames: report.allocationItems.map((raw) => raw.name),
     rows,
     signaturesLeft: nonBlank(texts.productSignatures),
     signaturesRight: nonBlank(texts.productSignaturesRight),
@@ -112,98 +142,151 @@ const FONT = 'Times New Roman';
 const THIN = { style: 'thin', color: { argb: 'FF000000' } } as const;
 const BORDERS = { top: THIN, left: THIN, right: THIN, bottom: THIN };
 const YELLOW = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFFF00' } } as const;
-const NAME_CHARS_PER_LINE = 30;
-const COLUMN_WIDTHS = [5, 34, 16, 9, 9, 11, 11, 11, 11];
-const HEADERS = ['№', 'МАҲСУЛОТ НОМИ', 'ЎЛЧАМИ (мм)', 'ЗИЧЛИК', 'ДОНА/ ПАЧКА', 'ПАЧКА', 'тн', 'м²', 'м³'];
-const LAST_COLUMN = COLUMN_WIDTHS.length;
+const NAME_CHARS_PER_LINE = 26;
+/** Left half: № name length width thickness density perPack packs tons m2 m3. */
+const LEFT_WIDTHS = [5, 26, 8, 7, 9, 8, 7, 10, 9, 12, 10];
+const LEFT_COLUMNS = LEFT_WIDTHS.length;
+const NUMBER_WIDTH = 11;
+const HEADER_ROWS = 4;
+const LEFT_HEADERS = ['№', 'МАХСУЛОТ НОМИ ВА ЎЛЧАМЛАРИ', 'узунлик', 'эни', 'қалинлик', 'зичлик'];
+const QUANTITY_HEADERS = ['пачка ичи', 'пачка', 'тн', 'м2', 'м3'];
+
+/** Column letter for 1..26; the sheet is at most 11 + 1 + 9 = 21 columns wide. */
+const columnLetter = (n: number): string => String.fromCharCode(64 + n);
+
+/**
+ * Both halves have the same width, so "fit to 2 pages wide" breaks exactly between them (ExcelJS cannot
+ * write manual column breaks).
+ */
+function rightWidths(count: number): number[] {
+  const columns = Math.max(count, 1);
+  const each = (LEFT_WIDTHS.reduce((a, b) => a + b, 0) - NUMBER_WIDTH) / columns;
+  return [NUMBER_WIDTH, ...Array.from({ length: columns }, () => each)];
+}
+
+function styled(cell: ExcelJS.Cell, value: ExcelJS.CellValue, opts: { bold?: boolean; fill?: boolean; border?: boolean; h?: 'left' | 'center' | 'right'; format?: string; size?: number }): void {
+  cell.value = value;
+  cell.font = { name: FONT, bold: opts.bold ?? false, size: opts.size ?? 11 };
+  if (opts.fill) cell.fill = YELLOW;
+  if (opts.border) cell.border = BORDERS;
+  cell.alignment = { horizontal: opts.h ?? 'center', vertical: 'middle', wrapText: true };
+  if (opts.format && typeof value === 'number') cell.numFmt = opts.format;
+}
+
+function writeHeader(ws: ExcelJS.Worksheet, sheet: BrigadeProductSheet, rightFirst: number, rightLast: number): void {
+  const yellowRows = Array.from({ length: HEADER_ROWS }, (_, i) => i + 1);
+  for (const r of yellowRows) for (let c = 1; c <= rightLast; c += 1) ws.getCell(r, c).fill = YELLOW;
+
+  ws.mergeCells(1, 1, 2, 6);
+  styled(ws.getCell(1, 1), sheet.title, { bold: true, fill: true, h: 'left', size: 12 });
+  ws.mergeCells(1, 7, 1, LEFT_COLUMNS);
+  styled(ws.getCell(1, 7), sheet.approveWord, { bold: true, fill: true });
+  ws.mergeCells(2, 7, 2, LEFT_COLUMNS);
+  styled(ws.getCell(2, 7), sheet.approverLine, { bold: true, fill: true });
+  ws.mergeCells(3, 7, 3, LEFT_COLUMNS);
+  styled(ws.getCell(3, 7), 'МИҚДОРИ', { bold: true, fill: true, border: true });
+
+  LEFT_HEADERS.forEach((text, i) => {
+    ws.mergeCells(3, i + 1, 4, i + 1);
+    styled(ws.getCell(3, i + 1), text, { bold: true, fill: true, border: true });
+  });
+  QUANTITY_HEADERS.forEach((text, i) => styled(ws.getCell(4, 7 + i), text, { bold: true, fill: true, border: true }));
+
+  const mid = rightFirst + 4;
+  ws.mergeCells(1, rightFirst, 2, mid - 1);
+  styled(ws.getCell(1, rightFirst), sheet.title, { bold: true, fill: true, h: 'left', size: 12 });
+  ws.mergeCells(1, mid, 1, rightLast);
+  styled(ws.getCell(1, mid), sheet.approveWord, { bold: true, fill: true });
+  ws.mergeCells(2, mid, 2, rightLast);
+  styled(ws.getCell(2, mid), sheet.approverLineRight, { bold: true, fill: true });
+
+  ws.mergeCells(3, rightFirst, 4, rightFirst);
+  styled(ws.getCell(3, rightFirst), '№', { bold: true, fill: true, border: true });
+  const names = sheet.allocationNames.length > 0 ? sheet.allocationNames : [''];
+  names.forEach((name, i) => {
+    ws.mergeCells(3, rightFirst + 1 + i, 4, rightFirst + 1 + i);
+    styled(ws.getCell(3, rightFirst + 1 + i), name, { bold: true, fill: true, border: true, size: 10 });
+  });
+  ws.getRow(1).height = 24;
+  ws.getRow(2).height = 24;
+  ws.getRow(3).height = 22;
+  ws.getRow(4).height = 70;
+}
+
+function writeRow(ws: ExcelJS.Worksheet, r: number, row: BrigadeProductRow, rightFirst: number, columns: number): void {
+  const item = row.kind === 'item';
+  const style = { bold: !item, fill: !item, border: true };
+  if (item) {
+    const cells: [number | string | null, string | null, 'left' | 'center' | 'right'][] = [
+      [row.number, null, 'center'],
+      [row.name, null, 'center'],
+      [row.length, null, 'center'],
+      [row.width, null, 'center'],
+      [row.thickness, null, 'center'],
+      [row.density, null, 'center'],
+      [row.perPack, null, 'center'],
+    ];
+    cells.forEach(([value, format, h], i) => styled(ws.getCell(r, i + 1), value, { ...style, format: format ?? undefined, h }));
+  } else {
+    ws.mergeCells(r, 1, r, 7);
+    styled(ws.getCell(r, 1), row.name, { ...style, h: 'right' });
+  }
+  styled(ws.getCell(r, 8), row.packs, { ...style, h: 'right', format: '#,##0' });
+  styled(ws.getCell(r, 9), row.tons, { ...style, h: 'right', format: '#,##0.00' });
+  styled(ws.getCell(r, 10), row.m2, { ...style, h: 'right', format: '#,##0.00' });
+  styled(ws.getCell(r, 11), row.m3, { ...style, h: 'right', format: '#,##0.00' });
+
+  const label = row.kind === 'total' ? 'ХАММАСИ' : row.kind === 'subtotal' ? 'ЖАМИ' : row.number;
+  styled(ws.getCell(r, rightFirst), label, style);
+  for (let i = 0; i < Math.max(columns, 1); i += 1) {
+    styled(ws.getCell(r, rightFirst + 1 + i), columns > 0 ? (row.allocations[i] ?? 0) : null, { ...style, h: 'right', format: '#,##0.00' });
+  }
+  ws.getRow(r).height = 20 * Math.max(1, Math.ceil(row.name.length / NAME_CHARS_PER_LINE));
+}
+
+function writeSignatures(ws: ExcelJS.Worksheet, from: number, left: string[], right: string[], rightFirst: number, rightLast: number): number {
+  const count = Math.max(1, left.length, right.length);
+  for (let i = 0; i < count; i += 1) {
+    const r = from + i;
+    ws.mergeCells(r, 1, r, LEFT_COLUMNS);
+    styled(ws.getCell(r, 1), left[i] ?? null, { bold: true, h: 'left' });
+    ws.mergeCells(r, rightFirst, r, rightLast);
+    styled(ws.getCell(r, rightFirst), right[i] ?? null, { bold: true, h: 'left' });
+    ws.getRow(r).height = 22;
+  }
+  return from + count - 1;
+}
 
 export async function buildBrigadeProductWorkbook(sheet: BrigadeProductSheet): Promise<Buffer> {
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet('тайёр маҳсулот', {
     pageSetup: {
       paperSize: 9,
-      orientation: 'portrait',
+      orientation: 'landscape',
       fitToPage: true,
-      fitToWidth: 1,
+      fitToWidth: 2,
       fitToHeight: 1,
       horizontalCentered: true,
       margins: { left: 0.4, right: 0.4, top: 0.5, bottom: 0.5, header: 0.3, footer: 0.3 },
     },
     views: [{ showGridLines: false }],
   });
-  COLUMN_WIDTHS.forEach((width, i) => {
+  const columns = sheet.allocationNames.length;
+  const right = rightWidths(columns);
+  const rightFirst = LEFT_COLUMNS + 1;
+  const rightLast = LEFT_COLUMNS + right.length;
+  [...LEFT_WIDTHS, ...right].forEach((width, i) => {
     ws.getColumn(i + 1).width = width;
   });
 
-  ws.mergeCells('A1:E3');
-  const title = ws.getCell('A1');
-  title.value = sheet.title;
-  title.font = { name: FONT, bold: true, size: 12 };
-  title.alignment = { horizontal: 'left', vertical: 'middle', wrapText: true };
-  [sheet.approveWord, sheet.approverLine].forEach((text, i) => {
-    ws.mergeCells(i + 1, 6, i + 1, LAST_COLUMN);
-    const cell = ws.getCell(i + 1, 6);
-    cell.value = text;
-    cell.font = { name: FONT, bold: true, size: 11 };
-    cell.alignment = { horizontal: 'center', vertical: 'middle' };
-    ws.getRow(i + 1).height = 24;
-  });
-
-  const headerRow = 4;
-  HEADERS.forEach((text, i) => {
-    const cell = ws.getCell(headerRow, i + 1);
-    cell.value = text;
-    cell.font = { name: FONT, bold: true, size: 11 };
-    cell.fill = YELLOW;
-    cell.border = BORDERS;
-    cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
-  });
-  ws.getRow(headerRow).height = 40;
-
-  let rowNo = headerRow;
+  writeHeader(ws, sheet, rightFirst, rightLast);
+  let rowNo = HEADER_ROWS;
   for (const row of sheet.rows) {
     rowNo += 1;
-    const isItem = row.kind === 'item';
-    const cells: [number, string | number | null, string | null][] = [
-      [1, row.number, null],
-      [2, row.name, null],
-      [3, row.size, null],
-      [4, row.density, '#,##0'],
-      [5, row.perPack, '#,##0'],
-      [6, row.packs, '#,##0'],
-      [7, row.tons, '#,##0.000'],
-      [8, row.m2, '#,##0.00'],
-      [9, row.m3, '#,##0.000'],
-    ];
-    for (const [col, value, format] of cells) {
-      const cell = ws.getCell(rowNo, col);
-      cell.value = value;
-      cell.font = { name: FONT, bold: !isItem, size: 11 };
-      cell.border = BORDERS;
-      if (!isItem) cell.fill = YELLOW;
-      cell.alignment = {
-        horizontal: col === 2 ? (isItem ? 'left' : 'center') : col >= 6 ? 'right' : 'center',
-        vertical: 'middle',
-        wrapText: col === 2,
-      };
-      if (format !== null && typeof value === 'number') cell.numFmt = format;
-    }
-    ws.getRow(rowNo).height = 20 * Math.max(1, Math.ceil(row.name.length / NAME_CHARS_PER_LINE));
+    writeRow(ws, rowNo, row, rightFirst, columns);
   }
+  const last = writeSignatures(ws, rowNo + 2, sheet.signaturesLeft, sheet.signaturesRight, rightFirst, rightLast);
 
-  const signatureRows = Math.max(1, sheet.signaturesLeft.length, sheet.signaturesRight.length);
-  for (let i = 0; i < signatureRows; i += 1) {
-    const r = rowNo + 2 + i;
-    ([[1, 4, sheet.signaturesLeft[i]], [5, LAST_COLUMN, sheet.signaturesRight[i]]] as const).forEach(([from, to, text]) => {
-      ws.mergeCells(r, from, r, to);
-      const cell = ws.getCell(r, from);
-      cell.value = text ?? null;
-      cell.font = { name: FONT, bold: true, size: 11 };
-      cell.alignment = { horizontal: 'center', vertical: 'middle' };
-    });
-    ws.getRow(r).height = 22;
-  }
-
-  ws.pageSetup.printArea = `A1:${String.fromCharCode(64 + LAST_COLUMN)}${rowNo + 1 + signatureRows}`;
+  ws.pageSetup.printArea = `A1:${columnLetter(rightLast)}${last}`;
   return Buffer.from(await wb.xlsx.writeBuffer());
 }

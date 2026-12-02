@@ -530,7 +530,7 @@ test('one brigade finished-products sheet lists only what that brigade produced'
   type Sheet = { title: string; rows: { kind: string; name: string; packs: number }[] };
   const sheet = await admin.call<Sheet>('GET', '/reports/2026/9/brigade-product?brigade=2');
   assert.equal(sheet.status, 200);
-  assert.match(sheet.data.title, /2026-йил Сентябрь ойида 2-бригада ишлаб чиқарган тайёр маҳсулотлар/);
+  assert.match(sheet.data.title, /2-бригада 2026-йил Сентябрь ойида ишлаб чикарилган тайёр махсулотлар ХИСОБОТИ/);
   const first = sheet.data.rows[0];
   assert.equal(first.name, product.name);
   assert.ok(first.packs >= 10);
@@ -545,8 +545,8 @@ test('one brigade finished-products sheet lists only what that brigade produced'
   const wb = new ExcelJS.Workbook();
   await wb.xlsx.load(Buffer.from(exported.data) as unknown as ArrayBuffer);
   const ws = wb.worksheets[0];
-  assert.equal(ws.getCell('B4').value, 'МАҲСУЛОТ НОМИ');
+  assert.equal(ws.getCell('B3').value, 'МАХСУЛОТ НОМИ ВА ЎЛЧАМЛАРИ');
   assert.equal(ws.getCell('B5').value, product.name);
-  assert.deepEqual([ws.pageSetup.orientation, ws.pageSetup.fitToWidth, ws.pageSetup.fitToHeight], ['portrait', 1, 1]);
+  assert.deepEqual([ws.pageSetup.orientation, ws.pageSetup.fitToWidth, ws.pageSetup.fitToHeight], ['landscape', 2, 1]);
   assert.equal((await new Client().call('GET', '/reports/2026/9/brigade-product/export?brigade=2')).status, 401);
 });

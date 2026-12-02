@@ -379,13 +379,17 @@ export interface BrigadeProductRow {
   kind: 'item' | 'subtotal' | 'total';
   number: number | null;
   name: string;
-  size: string;
+  length: number | null;
+  width: number | null;
+  thickness: number | null;
   density: number | null;
   perPack: number | null;
   packs: number;
   tons: number;
   m2: number;
   m3: number;
+  /** Raw material spent on this row, one value per allocation column. */
+  allocations: number[];
 }
 
 export interface BrigadeProductSheetDto {
@@ -393,6 +397,8 @@ export interface BrigadeProductSheetDto {
   title: string;
   approveWord: string;
   approverLine: string;
+  approverLineRight: string;
+  allocationNames: string[];
   rows: BrigadeProductRow[];
   signaturesLeft: string[];
   signaturesRight: string[];
