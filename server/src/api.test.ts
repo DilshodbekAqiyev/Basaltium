@@ -477,7 +477,7 @@ test('shift schedule exports to a print-ready workbook', async () => {
   assert.equal(ws.getCell('B2').value, 1);
   assert.equal(ws.getCell('AF2').value, 31);
   assert.equal(ws.getCell('A3').value, '1- Бригада');
-  assert.deepEqual([ws.getCell('B3').value, ws.getCell('B4').value, ws.getCell('B5').value, ws.getCell('B6').value], ['Т', 'Д', 'К', 'Д']);
+  assert.deepEqual([ws.getCell('B3').value, ws.getCell('B4').value, ws.getCell('B5').value, ws.getCell('B6').value], ['К', 'Д', 'Т', 'Д']);
   assert.deepEqual([ws.pageSetup.orientation, ws.pageSetup.fitToWidth], ['landscape', 1]);
   const brig = new Client();
   assert.equal((await brig.call('GET', '/schedule/export?year=2026&month=12')).status, 401);

@@ -4,8 +4,8 @@ import { BRIGADE_NUMBERS, type ScheduleAssignment } from '@/lib/types';
 /** Uzbek Cyrillic month names as written in the schedule title. */
 const MONTHS_UZ_CYRILLIC = ['январ', 'феврал', 'март', 'апрел', 'май', 'июн', 'июл', 'август', 'сентябр', 'октябр', 'ноябр', 'декабр'];
 
-const DAY = 'Т';
-const NIGHT = 'К';
+const DAY = 'К';
+const NIGHT = 'Т';
 const OFF = 'Д';
 
 export function scheduleTitle(companyName: string, { year, month }: YearMonth): string {

@@ -1,5 +1,5 @@
 // Shift schedule workbook ("иш графиги"): one row per core brigade, one column per day.
-// Т = day shift, К = night shift, Д = day off (red). Built to print on one landscape A4 page.
+// К = day shift, Т = night shift, Д = day off (red). Built to print on one landscape A4 page.
 import ExcelJS from 'exceljs';
 import { daysInMonth, isoDate } from '../domain/time.js';
 import { BRIGADE_NUMBERS, type BrigadeNumber, type Shift } from '../domain/types.js';
@@ -17,8 +17,8 @@ export interface ScheduleExportInput {
 /** Uzbek Cyrillic month names as written in the schedule title (without the Russian soft sign). */
 const MONTHS_UZ_CYRILLIC = ['январ', 'феврал', 'март', 'апрел', 'май', 'июн', 'июл', 'август', 'сентябр', 'октябр', 'ноябр', 'декабр'];
 
-const DAY = 'Т';
-const NIGHT = 'К';
+const DAY = 'К';
+const NIGHT = 'Т';
 const OFF = 'Д';
 const RED = 'FFE03C3C';
 const GREEN = 'FF5BA542';
