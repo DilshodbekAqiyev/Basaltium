@@ -3,6 +3,7 @@
 // spent on each, and the two halves print as two A4 landscape pages. One model feeds the Excel file and the
 // in-app print page.
 import ExcelJS from 'exceljs';
+import JSZip from 'jszip';
 import { MONTHS_CYRILLIC_TITLE } from '../domain/defaults.js';
 import type { MonthReport, ProductRow } from '../domain/report.js';
 import type { BrigadeNumber, ProductSection, ReportTexts } from '../domain/types.js';
@@ -146,7 +147,16 @@ const NAME_CHARS_PER_LINE = 26;
 /** Left half: № name length width thickness density perPack packs tons m2 m3. */
 const LEFT_WIDTHS = [5, 26, 8, 7, 9, 8, 7, 10, 9, 12, 10];
 const LEFT_COLUMNS = LEFT_WIDTHS.length;
-const NUMBER_WIDTH = 11;
+const NUMBER_WIDTH = 13;
+const ALLOCATION_WIDTH = 11.5;
+/** A header this long (the emulsion) needs a wide column to stay readable. */
+const LONG_NAME_CHARS = 100;
+const LONG_NAME_WIDTH = 21.44;
+/** Column after which page 2 starts (the manual column break). */
+const PAGE_BREAK_AFTER = LEFT_COLUMNS;
+/** Printable width of A4 landscape between 0.39in margins, in pixels at 96 dpi. */
+const PRINTABLE_PX = (11.69 - 2 * 0.3937) * 96;
+const columnPx = (width: number): number => width * 7 + 5;
 const HEADER_ROWS = 4;
 const LEFT_HEADERS = ['№', 'МАХСУЛОТ НОМИ ВА ЎЛЧАМЛАРИ', 'узунлик', 'эни', 'қалинлик', 'зичлик'];
 const QUANTITY_HEADERS = ['пачка ичи', 'пачка', 'тн', 'м2', 'м3'];
@@ -154,14 +164,31 @@ const QUANTITY_HEADERS = ['пачка ичи', 'пачка', 'тн', 'м2', 'м3
 /** Column letter for 1..26; the sheet is at most 11 + 1 + 9 = 21 columns wide. */
 const columnLetter = (n: number): string => String.fromCharCode(64 + n);
 
-/**
- * Both halves have the same width, so "fit to 2 pages wide" breaks exactly between them (ExcelJS cannot
- * write manual column breaks).
- */
-function rightWidths(count: number): number[] {
-  const columns = Math.max(count, 1);
-  const each = (LEFT_WIDTHS.reduce((a, b) => a + b, 0) - NUMBER_WIDTH) / columns;
-  return [NUMBER_WIDTH, ...Array.from({ length: columns }, () => each)];
+/** Page 2's columns: № and one per allocation raw material, wider for a very long name. */
+function rightWidths(names: string[]): number[] {
+  const widths = names.map((n) => (n.length > LONG_NAME_CHARS ? LONG_NAME_WIDTH : ALLOCATION_WIDTH));
+  return [NUMBER_WIDTH, ...(widths.length > 0 ? widths : [ALLOCATION_WIDTH])];
+}
+
+/** Print scale that fits the wider page on one sheet of paper; 100 when it already fits. */
+function printScale(widths: number[]): number {
+  const pages = [widths.slice(0, LEFT_COLUMNS), widths.slice(LEFT_COLUMNS)];
+  const widest = Math.max(...pages.map((w) => w.reduce((acc, x) => acc + columnPx(x), 0)));
+  return Math.min(100, Math.floor((PRINTABLE_PX / widest) * 100));
+}
+
+/** ExcelJS cannot write column breaks, so the one between the two pages is added to the saved file. */
+async function addPageBreak(buffer: Buffer, afterColumn: number, lastRow: number): Promise<Buffer> {
+  const zip = await JSZip.loadAsync(buffer);
+  const path = 'xl/worksheets/sheet1.xml';
+  const xml = await zip.file(path)?.async('string');
+  if (xml === undefined) throw new Error('worksheet xml missing from the generated workbook');
+  const breaks = `<colBreaks count="1" manualBreakCount="1"><brk id="${afterColumn}" max="${lastRow}" man="1"/></colBreaks>`;
+  // Schema order: pageSetup / headerFooter / rowBreaks come before colBreaks, drawing and the rest after it.
+  const anchor = /<pageSetup[^>]*\/>(?:<headerFooter[\s\S]*?<\/headerFooter>|<headerFooter[^>]*\/>)?(?:<rowBreaks[\s\S]*?<\/rowBreaks>)?/.exec(xml);
+  if (anchor === null) throw new Error('pageSetup not found in the generated worksheet');
+  zip.file(path, xml.replace(anchor[0], anchor[0] + breaks));
+  return Buffer.from(await zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' }));
 }
 
 function styled(cell: ExcelJS.Cell, value: ExcelJS.CellValue, opts: { bold?: boolean; fill?: boolean; border?: boolean; h?: 'left' | 'center' | 'right'; format?: string; size?: number }): void {
@@ -177,12 +204,12 @@ function writeHeader(ws: ExcelJS.Worksheet, sheet: BrigadeProductSheet, rightFir
   const yellowRows = Array.from({ length: HEADER_ROWS }, (_, i) => i + 1);
   for (const r of yellowRows) for (let c = 1; c <= rightLast; c += 1) ws.getCell(r, c).fill = YELLOW;
 
-  ws.mergeCells(1, 1, 2, 6);
-  styled(ws.getCell(1, 1), sheet.title, { bold: true, fill: true, h: 'left', size: 12 });
-  ws.mergeCells(1, 7, 1, LEFT_COLUMNS);
-  styled(ws.getCell(1, 7), sheet.approveWord, { bold: true, fill: true });
-  ws.mergeCells(2, 7, 2, LEFT_COLUMNS);
-  styled(ws.getCell(2, 7), sheet.approverLine, { bold: true, fill: true });
+  ws.mergeCells(1, 1, 2, 5);
+  styled(ws.getCell(1, 1), sheet.title, { bold: true, fill: true, size: 12 });
+  ws.mergeCells(1, 6, 1, LEFT_COLUMNS);
+  styled(ws.getCell(1, 6), sheet.approveWord, { bold: true, fill: true });
+  ws.mergeCells(2, 6, 2, LEFT_COLUMNS);
+  styled(ws.getCell(2, 6), sheet.approverLine, { bold: true, fill: true });
   ws.mergeCells(3, 7, 3, LEFT_COLUMNS);
   styled(ws.getCell(3, 7), 'МИҚДОРИ', { bold: true, fill: true, border: true });
 
@@ -192,9 +219,10 @@ function writeHeader(ws: ExcelJS.Worksheet, sheet: BrigadeProductSheet, rightFir
   });
   QUANTITY_HEADERS.forEach((text, i) => styled(ws.getCell(4, 7 + i), text, { bold: true, fill: true, border: true }));
 
-  const mid = rightFirst + 4;
+  // Title takes the first four columns of page 2 when there are that many; fewer raw materials shrink it.
+  const mid = rightFirst + Math.max(1, Math.min(4, rightLast - rightFirst - 1));
   ws.mergeCells(1, rightFirst, 2, mid - 1);
-  styled(ws.getCell(1, rightFirst), sheet.title, { bold: true, fill: true, h: 'left', size: 12 });
+  styled(ws.getCell(1, rightFirst), sheet.title, { bold: true, fill: true, size: 12 });
   ws.mergeCells(1, mid, 1, rightLast);
   styled(ws.getCell(1, mid), sheet.approveWord, { bold: true, fill: true });
   ws.mergeCells(2, mid, 2, rightLast);
@@ -249,9 +277,9 @@ function writeSignatures(ws: ExcelJS.Worksheet, from: number, left: string[], ri
   for (let i = 0; i < count; i += 1) {
     const r = from + i;
     ws.mergeCells(r, 1, r, LEFT_COLUMNS);
-    styled(ws.getCell(r, 1), left[i] ?? null, { bold: true, h: 'left' });
+    styled(ws.getCell(r, 1), left[i] ?? null, { bold: true });
     ws.mergeCells(r, rightFirst, r, rightLast);
-    styled(ws.getCell(r, rightFirst), right[i] ?? null, { bold: true, h: 'left' });
+    styled(ws.getCell(r, rightFirst), right[i] ?? null, { bold: true });
     ws.getRow(r).height = 22;
   }
   return from + count - 1;
@@ -263,16 +291,14 @@ export async function buildBrigadeProductWorkbook(sheet: BrigadeProductSheet): P
     pageSetup: {
       paperSize: 9,
       orientation: 'landscape',
-      fitToPage: true,
-      fitToWidth: 2,
-      fitToHeight: 1,
+      fitToPage: false,
       horizontalCentered: true,
       margins: { left: 0.4, right: 0.4, top: 0.5, bottom: 0.5, header: 0.3, footer: 0.3 },
     },
-    views: [{ showGridLines: false }],
+    views: [{ showGridLines: false, style: 'pageBreakPreview', zoomScale: 60, zoomScaleNormal: 79 }],
   });
   const columns = sheet.allocationNames.length;
-  const right = rightWidths(columns);
+  const right = rightWidths(sheet.allocationNames);
   const rightFirst = LEFT_COLUMNS + 1;
   const rightLast = LEFT_COLUMNS + right.length;
   [...LEFT_WIDTHS, ...right].forEach((width, i) => {
@@ -288,5 +314,6 @@ export async function buildBrigadeProductWorkbook(sheet: BrigadeProductSheet): P
   const last = writeSignatures(ws, rowNo + 2, sheet.signaturesLeft, sheet.signaturesRight, rightFirst, rightLast);
 
   ws.pageSetup.printArea = `A1:${columnLetter(rightLast)}${last}`;
-  return Buffer.from(await wb.xlsx.writeBuffer());
+  ws.pageSetup.scale = printScale([...LEFT_WIDTHS, ...right]);
+  return addPageBreak(Buffer.from(await wb.xlsx.writeBuffer()), PAGE_BREAK_AFTER, last);
 }

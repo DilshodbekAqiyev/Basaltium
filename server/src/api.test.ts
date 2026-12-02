@@ -547,6 +547,9 @@ test('one brigade finished-products sheet lists only what that brigade produced'
   const ws = wb.worksheets[0];
   assert.equal(ws.getCell('B3').value, 'МАХСУЛОТ НОМИ ВА ЎЛЧАМЛАРИ');
   assert.equal(ws.getCell('B5').value, product.name);
-  assert.deepEqual([ws.pageSetup.orientation, ws.pageSetup.fitToWidth, ws.pageSetup.fitToHeight], ['landscape', 2, 1]);
+  assert.deepEqual([ws.pageSetup.orientation, ws.pageSetup.scale], ['landscape', 100]);
+  const { default: JSZip } = await import('jszip');
+  const sheetXml = await (await JSZip.loadAsync(Buffer.from(exported.data))).file('xl/worksheets/sheet1.xml')!.async('string');
+  assert.match(sheetXml, /<colBreaks count="1" manualBreakCount="1"><brk id="11" max="\d+" man="1"\/><\/colBreaks>/);
   assert.equal((await new Client().call('GET', '/reports/2026/9/brigade-product/export?brigade=2')).status, 401);
 });

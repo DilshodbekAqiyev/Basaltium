@@ -51,7 +51,7 @@ body { font-family: 'Times New Roman', serif; margin: 0; font-size: 10.5pt; }
 .page { page-break-after: always; }
 .page:last-child { page-break-after: auto; }
 .top { display: flex; justify-content: space-between; gap: 16px; margin-bottom: 6px; background: #ff0; padding: 6px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-.top h1 { font-size: 12pt; margin: 0; flex: 1; }
+.top h1 { font-size: 12pt; margin: 0; flex: 1; text-align: center; }
 .approve { text-align: center; min-width: 250px; font-weight: bold; }
 .approve p { margin: 2px 0; }
 table { border-collapse: collapse; width: 100%; table-layout: fixed; }
@@ -61,7 +61,7 @@ td.c { text-align: center; }
 td.r { text-align: right; }
 td.num { text-align: right; }
 tr.sub td { background: #ff0; font-weight: bold; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-.sign { margin-top: 14px; font-weight: bold; text-align: left; }
+.sign { margin-top: 14px; font-weight: bold; text-align: center; }
 .sign p { margin: 6px 0; }
 </style></head><body>
 <div class="page">${top(sheet.approverLine)}
