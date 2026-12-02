@@ -40,6 +40,18 @@ function itemRow(row: ProductRow): GridRow {
   };
 }
 
+/** A grade with no balance, production or sales this month is left out instead of shown as a row of zeros. */
+const hasActivity = (row: ProductRow): boolean =>
+  [row.opening, row.produced, row.sales, row.closing, row.packs, ...row.byBrigade].some((v) => v !== 0);
+
+/** Grades produced this month first, then those that only carry stock; marka ascending inside each group. */
+function visibleRows(rows: ProductRow[]): ProductRow[] {
+  const byMarka = (a: ProductRow, b: ProductRow) =>
+    a.item.density - b.item.density || a.item.thickness - b.item.thickness || a.item.length - b.item.length || a.item.width - b.item.width;
+  const active = rows.filter(hasActivity);
+  return [...active.filter((r) => r.produced !== 0).sort(byMarka), ...active.filter((r) => r.produced === 0).sort(byMarka)];
+}
+
 function buildColumns(report: MonthReportDto, brigadeCodes: string[]): GridColumn[] {
   return [
     { key: 'packs', header: 'Pachka', title: 'Qoldiq, pachka', decimals: 0, emphasis: true },
@@ -63,9 +75,10 @@ function buildColumns(report: MonthReportDto, brigadeCodes: string[]): GridColum
 function buildRows(report: MonthReportDto): GridRow[] {
   const rows: GridRow[] = [];
   for (const section of report.productSections) {
-    if (section.rows.length === 0) continue;
+    const shown = visibleRows(section.rows);
+    if (shown.length === 0) continue;
     rows.push({ key: `sec-${section.section}`, variant: 'section', label: PRODUCT_SECTION_LABELS[section.section], cells: [], days: null });
-    rows.push(...section.rows.map(itemRow));
+    rows.push(...shown.map(itemRow));
     rows.push({
       key: `sub-${section.section}`,
       variant: 'subtotal',
