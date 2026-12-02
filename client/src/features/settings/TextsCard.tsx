@@ -47,8 +47,7 @@ const TEXT_FIELDS: { key: TextKey; label: string; help: string }[] = [
 
 const LIST_FIELDS: { key: ListKey; label: string; help: string }[] = [
   { key: 'rawSignatures', label: 'Xom ashyo: imzo qatorlari', help: "Varaq oxiridagi imzolar, yuqoridan pastga" },
-  { key: 'productSignatures', label: 'Mahsulot: imzolar (chap)', help: "Varaq oxiridagi chap ustun" },
-  { key: 'productSignaturesRight', label: "Mahsulot: imzolar (o'ng)", help: "Varaq oxiridagi o'ng ustun" },
+  { key: 'productSignatures', label: 'Mahsulot: imzolar', help: "Varaq oxiridagi chap va o'ng ustun uchun bir xil" },
 ];
 
 export function TextsCard({ value, onChange, brigades, onBrigadesChange }: Props) {
@@ -120,7 +119,7 @@ export function TextsCard({ value, onChange, brigades, onBrigadesChange }: Props
               label={f.label}
               help={f.help}
               values={shown[f.key]}
-              onChange={(next) => change({ ...shown, [f.key]: next })}
+              onChange={(next) => change({ ...shown, [f.key]: next, ...(f.key === 'productSignatures' ? { productSignaturesRight: next } : {}) })}
             />
           ))}
         </div>
