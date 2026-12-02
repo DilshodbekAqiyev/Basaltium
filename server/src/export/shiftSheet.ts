@@ -146,14 +146,17 @@ export function buildShiftSheet(input: ShiftSheetInput): ShiftSheet {
 const FONT = 'Calibri';
 const THIN = { style: 'thin', color: { argb: 'FF000000' } } as const;
 const BORDERS = { top: THIN, left: THIN, right: THIN, bottom: THIN };
+/** The light cream of the paper form: the title, the quantity column and the product block. */
+const CREAM = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFF2CC' } } as const;
 
-type CellStyle = { bold?: boolean; border?: boolean; h?: 'left' | 'center' | 'right'; format?: string; size?: number };
+type CellStyle = { bold?: boolean; border?: boolean; h?: 'left' | 'center' | 'right'; format?: string; size?: number; fill?: boolean };
 
 function put(ws: ExcelJS.Worksheet, row: number, col: number, value: ExcelJS.CellValue, style: CellStyle = {}): void {
   const cell = ws.getCell(row, col);
   cell.value = value;
   cell.font = { name: FONT, bold: style.bold ?? false, size: style.size ?? 11 };
   if (style.border) cell.border = BORDERS;
+  if (style.fill) cell.fill = CREAM;
   cell.alignment = { horizontal: style.h ?? 'center', vertical: 'middle', wrapText: true };
   if (style.format && typeof value === 'number') cell.numFmt = style.format;
 }
@@ -236,7 +239,7 @@ function writeChiefSheet(wb: ExcelJS.Workbook, sheet: ShiftSheet): void {
   });
   merged(ws, 1, 6, 14, `${sheet.approverLine.trim()}  ${sheet.approveWord}`, { bold: true, size: 14 });
   ws.getRow(1).height = 19;
-  merged(ws, 2, 1, 14, sheet.chiefTitle, { bold: true, size: 16 });
+  merged(ws, 2, 1, 14, sheet.chiefTitle, { bold: true, size: 16, fill: true });
   ws.getRow(2).height = 44;
 
   const left = ['№', 'Номи', 'Ўлчови', '1тн у-н Норма', '1-тн у-н Сарф', 'Миқдори'];
@@ -253,6 +256,9 @@ function writeChiefSheet(wb: ExcelJS.Workbook, sheet: ShiftSheet): void {
     for (let c = 1; c <= 6; c += 1) ws.getCell(r, c).border = BORDERS;
     for (let c = 8; c <= 14; c += 1) ws.getCell(r, c).border = BORDERS;
     const raw = sheet.raws[i];
+    // Quantity column and product block are cream (the subtotal rows and the products' total row stay white).
+    if (raw?.kind !== 'subtotal') ws.getCell(r, 6).fill = CREAM;
+    if (i !== rows - 1) for (let c = 9; c <= 14; c += 1) ws.getCell(r, c).fill = CREAM;
     if (raw) {
       const sub = raw.kind === 'subtotal';
       put(ws, r, 1, raw.number, { border: true, bold: sub });

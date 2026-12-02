@@ -50,13 +50,14 @@ function rawRowHtml(row: ShiftSheetRaw): string {
   return `<tr class="${sub ? 'tot' : ''}"><td class="c">${row.number ?? ''}</td><td class="${sub ? 'r' : 'l'}">${escapeHtml(row.name)}</td><td class="c">${escapeHtml(row.unit)}</td><td class="num">${num(row.norm, 2)}</td><td class="num">${num(row.perTon, 2)}</td><td class="num b">${num(row.amount, 2)}</td></tr>`;
 }
 
-const blankRow = (cells: number): string => `<tr>${'<td>&nbsp;</td>'.repeat(cells)}</tr>`;
+const blankRow = (cells: number, lastClass = ''): string =>
+  `<tr>${'<td>&nbsp;</td>'.repeat(cells - 1)}<td class="${lastClass}">&nbsp;</td></tr>`;
 
 function chiefPage(sheet: ShiftSheetDto): string {
   const signatures = sheet.chiefSignatures.map((s) => `<p>${escapeHtml(s)}</p>`).join('');
   // Both blocks run to the same last row; the shorter one is padded with empty ruled rows.
   const rows = Math.max(sheet.raws.length, sheet.products.length + 1);
-  const rawBody = sheet.raws.map(rawRowHtml).join('') + blankRow(6).repeat(rows - sheet.raws.length);
+  const rawBody = sheet.raws.map(rawRowHtml).join('') + blankRow(6, 'b').repeat(rows - sheet.raws.length);
   const productBody = productRows(sheet) + blankRow(7).repeat(rows - sheet.products.length - 1);
   return `<div class="chief"><p class="approve">${escapeHtml(sheet.approverLine.trim())}  ${escapeHtml(sheet.approveWord)}</p><h2 class="big">${escapeHtml(sheet.chiefTitle)}</h2>
 <div class="two">
@@ -90,6 +91,10 @@ td.r { text-align: right; }
 td.num { text-align: right; }
 td.b { font-weight: bold; }
 tr.tot td { font-weight: bold; }
+table td, table th, h2.big { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+h2.big { background: #fff2cc; padding: 6px; }
+.two tr:not(.tot) td.b { background: #fff2cc; }
+.two table:last-child tbody tr:not(.tot) td:not(:first-child) { background: #fff2cc; }
 .tons { border: 1px solid #000; text-align: center; font-weight: bold; font-size: 12pt; margin: 6px 0 0; padding: 4px; }
 .sign { margin-top: 10px; font-weight: bold; }
 .sign p { margin: 8px 0; }
