@@ -482,3 +482,39 @@ test('shift schedule exports to a print-ready workbook', async () => {
   const brig = new Client();
   assert.equal((await brig.call('GET', '/schedule/export?year=2026&month=12')).status, 401);
 });
+
+test('one brigade raw-material sheet exports with its own quantities and print-ready layout', async () => {
+  const admin = new Client();
+  assert.equal((await admin.call('POST', '/auth/login', { username: 'admin', password: 'admin-pass-123' })).status, 200);
+  const catalog = await admin.call<{ raws: { id: string; name: string }[]; products: { id: string }[] }>('GET', '/catalog');
+  const rawId = catalog.data.raws[0].id;
+  const productId = catalog.data.products[0].id;
+  const saved = await admin.call('PUT', '/shift-reports', { date: '2026-09-10', shift: 'day', brigade: 2, raw_use: { [rawId]: 1000 }, product_out: { [productId]: 10 } });
+  assert.equal(saved.status, 200, JSON.stringify(saved.error));
+
+  const sheet = await admin.call<{ title: string; rows: { kind: string; name: string; amount: number | string | null; perTon: number | string | null }[] }>(
+    'GET',
+    '/reports/2026/9/brigade-raw?brigade=2',
+  );
+  assert.equal(sheet.status, 200);
+  assert.match(sheet.data.title, /2026-йил СЕНТЯБРЬ ойида ишлаб чиқариш учун сарфланган хом ашё миқдори/);
+  const first = sheet.data.rows[0];
+  assert.equal(first.name, catalog.data.raws[0].name);
+  assert.equal(first.amount, 1000);
+  assert.equal(typeof first.perTon, 'number');
+  assert.ok(sheet.data.rows.some((r) => r.kind === 'subtotal'));
+  const other = await admin.call<{ rows: { amount: unknown }[] }>('GET', '/reports/2026/9/brigade-raw?brigade=3');
+  assert.equal(other.data.rows[0].amount, '-');
+  assert.equal((await admin.call('GET', '/reports/2026/9/brigade-raw?brigade=7')).status, 400);
+
+  const exported = await admin.call<ArrayBuffer>('GET', '/reports/2026/9/brigade-raw/export?brigade=2');
+  assert.equal(exported.status, 200);
+  const { default: ExcelJS } = await import('exceljs');
+  const wb = new ExcelJS.Workbook();
+  await wb.xlsx.load(Buffer.from(exported.data) as unknown as ArrayBuffer);
+  const ws = wb.worksheets[0];
+  assert.equal(ws.getCell('B4').value, 'ХОМ АШЁ НОМИ');
+  assert.equal(ws.getCell('F5').value, 1000);
+  assert.deepEqual([ws.pageSetup.orientation, ws.pageSetup.fitToWidth, ws.pageSetup.fitToHeight], ['portrait', 1, 1]);
+  assert.equal((await new Client().call('GET', '/reports/2026/9/brigade-raw/export?brigade=2')).status, 401);
+});

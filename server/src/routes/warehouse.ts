@@ -12,6 +12,7 @@ import { canWriteWarehouse } from '../services/permissions.js';
 import { getSettings, textsForBrigade, withCoreBrigades } from '../services/settings.js';
 import { loadExtraBrigades } from '../services/extraBrigades.js';
 import { audit } from '../services/audit.js';
+import { buildBrigadeRawSheet, buildBrigadeRawWorkbook } from '../export/brigadeRawSheet.js';
 import { buildMonthWorkbook, exportFileName } from '../export/exporter.js';
 import { dateSchema, openingRecordSchema, qtyRecordSchema, yearMonthSchema } from './schemas.js';
 import { assertItemsExist, entryOps, writeEntries } from './shifts.js';
@@ -135,6 +136,31 @@ reportsRouter.get('/reports/:year/:month/export', async (req, res) => {
     'Content-Disposition',
     `attachment; filename="hisobot_${year}_${String(month).padStart(2, '0')}.xlsx"; filename*=UTF-8''${encodeURIComponent(fileName)}`,
   );
+  res.setHeader('Cache-Control', 'no-store');
+  res.send(buffer);
+});
+
+const brigadeRawQuery = z.object({ brigade: z.coerce.number().int().min(1).max(4) });
+
+async function loadBrigadeRawSheet(year: number, month: number, brigade: number) {
+  const [data, settings] = await Promise.all([new ReportLoader().month(year, month), getSettings()]);
+  return buildBrigadeRawSheet(data.report, brigade, textsForBrigade(settings, brigade));
+}
+
+// One brigade's raw-material sheet as data (the in-app print page) and as a print-ready workbook.
+reportsRouter.get('/reports/:year/:month/brigade-raw', async (req, res) => {
+  const { year, month } = parse(yearMonthSchema, req.params);
+  const { brigade } = parse(brigadeRawQuery, req.query);
+  ok(res, await loadBrigadeRawSheet(year, month, brigade));
+});
+
+reportsRouter.get('/reports/:year/:month/brigade-raw/export', async (req, res) => {
+  const { year, month } = parse(yearMonthSchema, req.params);
+  const { brigade } = parse(brigadeRawQuery, req.query);
+  const buffer = await buildBrigadeRawWorkbook(await loadBrigadeRawSheet(year, month, brigade));
+  await audit(currentUser(req), 'export', 'report', { year, month, brigade, sheet: 'raw' });
+  res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  res.setHeader('Content-Disposition', `attachment; filename="xom_ashyo_${brigade}_brigada_${year}_${String(month).padStart(2, '0')}.xlsx"`);
   res.setHeader('Cache-Control', 'no-store');
   res.send(buffer);
 });

@@ -348,3 +348,29 @@ export type UserPatchInput = Partial<{
   active: boolean;
   password: string;
 }>;
+
+/** One brigade raw-material consumption sheet, as printed (GET /reports/:y/:m/brigade-raw). */
+export type SheetValue = number | '-' | null;
+
+export interface BrigadeRawRow {
+  kind: 'item' | 'subtotal';
+  number: number | null;
+  name: string;
+  unit: string;
+  norm: SheetValue;
+  /** Rows the norm cell spans downward; 0 where a span above covers it. */
+  normSpan: number;
+  normDecimals: 0 | 2;
+  perTon: SheetValue;
+  amount: SheetValue;
+}
+
+export interface BrigadeRawSheetDto {
+  brigade: number;
+  title: string;
+  approvalDate: string;
+  approveWord: string;
+  approverLine: string;
+  rows: BrigadeRawRow[];
+  signatures: string[];
+}

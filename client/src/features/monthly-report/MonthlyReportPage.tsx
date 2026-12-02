@@ -11,6 +11,7 @@ import { currentYearMonth, monthLabel } from '@/lib/dates';
 import { formatTons } from '@/lib/format';
 import { useMonthReport, usePeriod } from './api';
 import { hideCoreBrigades } from './hideBrigades';
+import { BrigadeRawActions } from './BrigadeRawActions';
 import { ExportButton } from './ExportButton';
 import { ExtraBrigadesReport } from './ExtraBrigadesReport';
 import { LockControl } from './LockControl';
@@ -74,6 +75,7 @@ export default function MonthlyReportPage() {
             </TabsTrigger>
           </TabsList>
           <TabsContent value="raw">
+            <BrigadeRawActions ym={ym} />
             <RawReport report={data} warehouseCode={rawCode} brigadeCodes={brigadeCodes} />
           </TabsContent>
           <TabsContent value="product">
