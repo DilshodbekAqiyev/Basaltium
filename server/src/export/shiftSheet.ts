@@ -265,7 +265,7 @@ function writeChiefSheet(wb: ExcelJS.Workbook, sheet: ShiftSheet): void {
     const product = sheet.products[i];
     if (product) {
       put(ws, r, 8, product.number, { border: true });
-      put(ws, r, 9, product.name, { border: true, h: 'left' });
+      put(ws, r, 9, product.name, { border: true });
       put(ws, r, 10, product.perPack, { border: true });
       put(ws, r, 11, product.packs, { border: true, format: '#,##0' });
       put(ws, r, 12, product.m2, { border: true, format: '#,##0.00', h: 'right' });
