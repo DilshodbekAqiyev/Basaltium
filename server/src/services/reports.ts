@@ -1,5 +1,6 @@
 // Loads month data from MongoDB and runs the pure report calculation.
-// Opening balances: explicit values stored on the Period win; otherwise the previous month's closing.
+// Opening balances: explicit values stored on the Period win. The previous month's closing is only offered as the
+// warehouse's suggested opening (`auto`); the monthly report itself never carries it over.
 // The carry is computed forward from the earliest month with data, using one aggregate and one
 // Period query for the whole range (no recursion, no depth limit).
 import { Entry } from '../models/Entry.js';
@@ -110,17 +111,25 @@ export class ReportLoader {
       const { year: y, month: m } = fromIndex(index);
       const period = periodByMonth.get(index);
       const explicit: Openings = { raw: mapToRecord(period?.rawOpening), product: mapToRecord(period?.productOpening) };
-      const report = computeMonthReport({
+      const quantities = quantitiesByMonth.get(index) ?? new Map();
+      // The warehouse stock keeps rolling forward month to month ...
+      const stockReport = computeMonthReport({
         year: y,
         month: m,
         raws,
         products,
-        quantities: quantitiesByMonth.get(index) ?? new Map(),
+        quantities,
         rawOpening: { ...carried.raw, ...explicit.raw },
         productOpening: { ...carried.product, ...explicit.product },
       });
+      // ... but the monthly report is the brigadiers' own: it starts from the opening balances set for that
+      // month and never inherits the previous month's leftovers.
+      const report =
+        index === target
+          ? computeMonthReport({ year: y, month: m, raws, products, quantities, rawOpening: explicit.raw, productOpening: explicit.product })
+          : stockReport;
       result = { report, locked: Boolean(period?.locked), explicit, auto: carried };
-      carried = closingBalances(report);
+      carried = closingBalances(stockReport);
     }
     return result!;
   }

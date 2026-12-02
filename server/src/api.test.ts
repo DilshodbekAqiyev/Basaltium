@@ -96,6 +96,9 @@ test('auth, roles, brigade isolation, warehouse, lock and export', async () => {
   // December opening is carried from November closing.
   const dec = await admin.call<{ rawOpeningAuto: Record<string, number> }>('GET', '/periods/2026/12');
   assert.equal(dec.data.rawOpeningAuto[rawId], 3600);
+  // ... as the warehouse's suggestion only: the December report itself does not inherit November's leftovers.
+  const decReport = await admin.call<{ rawSections: { rows: { item: { id: string }; closing: number }[] }[] }>('GET', '/reports/2026/12');
+  assert.equal(decReport.data.rawSections.flatMap((x) => x.rows).find((r) => r.item.id === rawId)?.closing, 0);
 
   const generated = await admin.call<{ assignments: unknown[] }>('POST', '/schedule/generate', { year: 2026, month: 11, pattern: '2-2-4', anchorDate: '2026-11-01', order: [1, 2, 3, 4] });
   assert.equal(generated.data.assignments.length, 60);
