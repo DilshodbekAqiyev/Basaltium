@@ -122,6 +122,19 @@ test('auth, roles, brigade isolation, warehouse, lock and export', async () => {
   assert.equal(renamed.status, 200);
   assert.deepEqual([renamed.data.name, renamed.data.norm, renamed.data.allocate], ['Базальт (янги)', 1250, true]);
 
+  // Bulk norm edit: superadmin only, norms change, everything else stays.
+  const chemical = catalog.data.raws[1] as unknown as { id: string; norm: number | null };
+  const bulk = [{ id: allocated.id, norm: 1300 }, { id: chemical.id, norm: null }];
+  assert.equal((await b1.call('PUT', '/catalog/raws/norms', { norms: bulk })).status, 403);
+  const normed = await admin.call<{ id: string; norm: number | null; allocate: boolean }[]>('PUT', '/catalog/raws/norms', { norms: bulk });
+  assert.equal(normed.status, 200);
+  const afterBasalt = normed.data.find((r) => r.id === allocated.id)!;
+  assert.deepEqual([afterBasalt.norm, afterBasalt.allocate], [1300, true]);
+  assert.equal(normed.data.find((r) => r.id === chemical.id)!.norm, null);
+  assert.equal((await admin.call('PUT', '/catalog/raws/norms', { norms: [{ id: allocated.id, norm: -1 }] })).status, 400);
+  assert.equal((await admin.call('PUT', '/catalog/raws/norms', { norms: [bulk[0], bulk[0]] })).status, 400);
+  assert.equal((await admin.call('PUT', '/catalog/raws/norms', { norms: [{ id: '0'.repeat(24), norm: 1 }] })).status, 404);
+
   // A password reset by the superadmin revokes the brigadier's existing session.
   const users = await admin.call<{ id: string; username: string }[]>('GET', '/users');
   const brig1 = users.data.find((u) => u.username === 'brig1')!;

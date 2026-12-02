@@ -6,6 +6,7 @@ import {
   FileSpreadsheet,
   History,
   LayoutDashboard,
+  Scale,
   ScrollText,
   Settings,
   UserRound,
@@ -47,6 +48,7 @@ export const NAV_GROUPS: NavGroup[] = [
     label: 'Boshqaruv',
     items: [
       { to: '/catalog', label: "Ma'lumotnomalar", icon: BookOpen, roles: ADMIN },
+      { to: '/norms', label: "Me'yorlar", icon: Scale, roles: ADMIN },
       { to: '/users', label: 'Foydalanuvchilar', icon: Users, roles: ADMIN },
       { to: '/settings', label: 'Sozlamalar', icon: Settings, roles: ADMIN },
       { to: '/audit', label: 'Audit', icon: ScrollText, roles: ADMIN },

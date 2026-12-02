@@ -7,6 +7,7 @@ import {
   DashboardPage,
   LoginPage,
   MonthlyReportPage,
+  NormsPage,
   ProfilePage,
   SchedulePage,
   SettingsPage,
@@ -48,6 +49,7 @@ export const router = createBrowserRouter([
         children: [
           { path: 'warehouse', element: <WarehousePage /> },
           { path: 'catalog', element: <CatalogPage /> },
+          { path: 'norms', element: <NormsPage /> },
           { path: 'users', element: <UsersPage /> },
           { path: 'settings', element: <SettingsPage /> },
           { path: 'audit', element: <AuditPage /> },

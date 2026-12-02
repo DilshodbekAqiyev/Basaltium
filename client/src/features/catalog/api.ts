@@ -35,6 +35,10 @@ export function useUpdateItem<K extends CatalogKind>(kind: K) {
   );
 }
 
+export function useUpdateNorms() {
+  return useCatalogMutation((norms: { id: string; norm: number | null }[]) => api.put<RawMaterialDto[]>('/catalog/raws/norms', { norms }));
+}
+
 export function useDeleteItem(kind: CatalogKind) {
   return useCatalogMutation((id: string) => api.delete<Record<string, never>>(`/catalog/${kind}/${id}`));
 }

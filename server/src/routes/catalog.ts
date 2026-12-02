@@ -134,6 +134,21 @@ catalogRouter.put('/raws/reorder', requireSuperadmin, async (req, res) => {
   ok(res, await listRaws());
 });
 
+// Bulk norm edit ("Me'yorlar" page): only the norm changes, display modes and flags stay untouched.
+const normsSchema = z.object({
+  norms: z.array(z.object({ id: objectIdSchema, norm: positive.nullable() })).min(1).max(500),
+});
+
+catalogRouter.put('/raws/norms', requireSuperadmin, async (req, res) => {
+  const { norms } = parse(normsSchema, req.body);
+  if (new Set(norms.map((n) => n.id)).size !== norms.length) throw new AppError('VALIDATION', 'Xom ashyo takrorlandi');
+  const found = await RawMaterial.countDocuments({ _id: { $in: norms.map((n) => n.id) } });
+  if (found !== norms.length) throw notFound('Xom ashyo');
+  await RawMaterial.bulkWrite(norms.map(({ id, norm }) => ({ updateOne: { filter: { _id: id }, update: { $set: { norm } } } })));
+  await audit(currentUser(req), 'update_norms', 'raw_material', { norms });
+  ok(res, await listRaws());
+});
+
 // ---- products ----
 // Any signed-in user may add a grade; an existing active one with the same dimensions is
 // returned instead (200) so the shared catalog never gets duplicates.
