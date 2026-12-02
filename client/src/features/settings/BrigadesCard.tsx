@@ -1,9 +1,11 @@
 import { Eye, EyeOff, Plus, Trash2, Users } from 'lucide-react';
+import { useState } from 'react';
 import { Field } from '@/components/common/Field';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { addedBrigadeNote, brigadeStyle } from '@/lib/labels';
 import type { BrigadeSettings } from '@/lib/types';
@@ -21,17 +23,23 @@ function nextBrigadeNumber(brigades: BrigadeSettings[]): number {
 }
 
 export function BrigadesCard({ brigades, onChange }: Props) {
+  const [selected, setSelected] = useState<number>(brigades[0]?.number ?? 1);
+  const current = brigades.find((b) => b.number === selected) ?? brigades[0];
   const patch = (number: number, next: Partial<BrigadeSettings>) =>
     onChange(brigades.map((b) => (b.number === number ? { ...b, ...next } : b)));
 
   // New brigades start hidden: the superadmin decides when their figures appear in reports.
   const addBrigade = () => {
     const number = nextBrigadeNumber(brigades);
+    setSelected(number);
     onChange([...brigades, { number, name: `${number}-brigada`, brigadierName: '', code: 'Т', active: true, showInReports: false, showInDashboard: false, test: true }]);
   };
 
   // The server refuses to remove a brigade that has entries or users; it can be deactivated instead.
-  const remove = (number: number) => onChange(brigades.filter((b) => b.number !== number));
+  const remove = (number: number) => {
+    setSelected(brigades.find((b) => b.number !== number)?.number ?? 1);
+    onChange(brigades.filter((b) => b.number !== number));
+  };
 
   return (
     <Card>
@@ -47,8 +55,27 @@ export function BrigadesCard({ brigades, onChange }: Props) {
         </CardDescription>
       </CardHeader>
       <CardContent className="grid gap-4 md:grid-cols-2">
-        {brigades.map((b) => (
-          <fieldset key={b.number} className={cn('grid gap-3 rounded-xl border p-3', b.test && 'border-dashed', b.test && !b.active && 'opacity-70')}>
+        <div className="flex flex-wrap items-center gap-2 md:col-span-2">
+          <Select value={String(current?.number ?? '')} onValueChange={(v) => setSelected(Number(v))}>
+            <SelectTrigger aria-label="Brigadani tanlang" className="h-10 w-full sm:w-80">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {brigades.map((b) => (
+                <SelectItem key={b.number} value={String(b.number)}>
+                  {b.name || `${b.number}-brigada`}
+                  {b.test ? " (qo'shimcha)" : ''}
+                  {b.active ? '' : ' · nofaol'}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Button type="button" variant="outline" className="h-10" onClick={addBrigade}>
+            <Plus aria-hidden /> Qo'lda qo'shish
+          </Button>
+        </div>
+        {[current].filter((b): b is BrigadeSettings => Boolean(b)).map((b) => (
+          <fieldset key={b.number} className={cn('grid gap-3 rounded-xl border p-3 md:col-span-2', b.test && 'border-dashed', b.test && !b.active && 'opacity-70')}>
             <legend className="flex flex-wrap items-center gap-2 px-1 text-sm font-semibold">
               <span className={cn('size-2.5 rounded-full', brigadeStyle(b.number).dot)} aria-hidden />
               {b.number}-brigada
@@ -103,11 +130,6 @@ export function BrigadesCard({ brigades, onChange }: Props) {
             )}
           </fieldset>
         ))}
-        <div className="md:col-span-2">
-          <Button type="button" variant="outline" className="h-10" onClick={addBrigade}>
-            <Plus aria-hidden /> Brigada qo'shish
-          </Button>
-        </div>
       </CardContent>
     </Card>
   );
