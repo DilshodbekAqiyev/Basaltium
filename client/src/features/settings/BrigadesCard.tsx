@@ -7,6 +7,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
+import { useUsers } from '@/features/users/api';
 import { addedBrigadeNote, brigadeStyle } from '@/lib/labels';
 import type { BrigadeSettings } from '@/lib/types';
 import { cn } from '@/lib/utils';
@@ -24,9 +25,15 @@ function nextBrigadeNumber(brigades: BrigadeSettings[]): number {
 
 export function BrigadesCard({ brigades, onChange }: Props) {
   const [selected, setSelected] = useState<number>(brigades[0]?.number ?? 1);
+  const users = useUsers();
   const current = brigades.find((b) => b.number === selected) ?? brigades[0];
   const patch = (number: number, next: Partial<BrigadeSettings>) =>
     onChange(brigades.map((b) => (b.number === number ? { ...b, ...next } : b)));
+
+  // Active brigadier accounts of a brigade: their full name can be taken as the brigadier's name.
+  const brigadiersOf = (number: number) => (users.data ?? []).filter((u) => u.role === 'brigadier' && u.brigade === number && u.active);
+  const takeName = (b: BrigadeSettings, fullName: string) =>
+    patch(b.number, { brigadierName: fullName, code: nextCode(b.brigadierName, fullName, b.code) });
 
   // New brigades start hidden: the superadmin decides when their figures appear in reports.
   const addBrigade = () => {
@@ -88,6 +95,25 @@ export function BrigadesCard({ brigades, onChange }: Props) {
             <Field id={`b${b.number}-name`} label="Nomi">
               <Input id={`b${b.number}-name`} className="h-10" value={b.name} onChange={(e) => patch(b.number, { name: e.target.value })} />
             </Field>
+            {brigadiersOf(b.number).length > 0 && (
+              <Field id={`b${b.number}-user`} label="Brigadir foydalanuvchisi" help="Tanlansa, uning F.I.Sh. brigadir nomiga o'tadi">
+                <Select value={brigadiersOf(b.number).find((u) => u.fullName === b.brigadierName)?.id ?? ''} onValueChange={(id) => {
+                  const user = brigadiersOf(b.number).find((u) => u.id === id);
+                  if (user) takeName(b, user.fullName);
+                }}>
+                  <SelectTrigger id={`b${b.number}-user`} className="h-10 w-full">
+                    <SelectValue placeholder="Foydalanuvchini tanlang" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {brigadiersOf(b.number).map((u) => (
+                      <SelectItem key={u.id} value={u.id}>
+                        {u.fullName} (@{u.username})
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </Field>
+            )}
             <div className="grid grid-cols-[1fr_5rem] gap-3">
               <Field id={`b${b.number}-brigadier`} label="Brigadir F.I.Sh.">
                 <Input
