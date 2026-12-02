@@ -131,6 +131,9 @@ test('auth, roles, brigade isolation, warehouse, lock and export', async () => {
   const afterBasalt = normed.data.find((r) => r.id === allocated.id)!;
   assert.deepEqual([afterBasalt.norm, afterBasalt.allocate], [1300, true]);
   assert.equal(normed.data.find((r) => r.id === chemical.id)!.norm, null);
+  const united = await admin.call<{ id: string; unit: string; norm: number | null }[]>('PUT', '/catalog/raws/norms', { norms: [{ id: allocated.id, norm: 1300, unit: 'т' }] });
+  assert.equal(united.data.find((r) => r.id === allocated.id)!.unit, 'т');
+  assert.equal((await admin.call('PUT', '/catalog/raws/norms', { norms: [{ id: allocated.id, norm: 1300, unit: '  ' }] })).status, 400);
   assert.equal((await admin.call('PUT', '/catalog/raws/norms', { norms: [{ id: allocated.id, norm: -1 }] })).status, 400);
   assert.equal((await admin.call('PUT', '/catalog/raws/norms', { norms: [bulk[0], bulk[0]] })).status, 400);
   assert.equal((await admin.call('PUT', '/catalog/raws/norms', { norms: [{ id: '0'.repeat(24), norm: 1 }] })).status, 404);
