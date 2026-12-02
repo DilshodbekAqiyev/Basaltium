@@ -92,6 +92,8 @@ export interface BrigadeSettings {
   showInReports: boolean;
   /** Same choice for the dashboard. Core brigades may be hidden from either place (display only: totals stay). */
   showInDashboard: boolean;
+  /** Report texts this brigade overrides; a missing or empty field falls back to the common texts. */
+  texts?: Partial<ReportTexts>;
   /** Derived (number > 4): test brigades never reach common totals. Ignored on input. */
   test: boolean;
 }

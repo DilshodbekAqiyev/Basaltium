@@ -9,7 +9,7 @@ import { config } from '../config.js';
 import { currentShift, parseIsoDate } from '../domain/time.js';
 import { ReportLoader, isMonthLocked } from '../services/reports.js';
 import { canWriteWarehouse } from '../services/permissions.js';
-import { getSettings, withCoreBrigades } from '../services/settings.js';
+import { getSettings, textsForBrigade, withCoreBrigades } from '../services/settings.js';
 import { loadExtraBrigades } from '../services/extraBrigades.js';
 import { audit } from '../services/audit.js';
 import { buildMonthWorkbook, exportFileName } from '../export/exporter.js';
@@ -123,9 +123,10 @@ reportsRouter.get('/reports/:year/:month', async (req, res) => {
 
 reportsRouter.get('/reports/:year/:month/export', async (req, res) => {
   const { year, month } = parse(yearMonthSchema, req.params);
+  const { brigade } = parse(z.object({ brigade: z.coerce.number().int().optional() }), req.query);
   const [data, allSettings] = await Promise.all([new ReportLoader().month(year, month), getSettings()]);
-  // The template has exactly four brigade columns.
-  const settings = withCoreBrigades(allSettings);
+  // The template has exactly four brigade columns; the chosen brigade only decides which texts it carries.
+  const settings = { ...withCoreBrigades(allSettings), texts: textsForBrigade(allSettings, brigade) };
   const buffer = await buildMonthWorkbook(data.report, settings);
   const fileName = exportFileName(data.report, settings.texts.lineName);
   await audit(currentUser(req), 'export', 'report', { year, month });

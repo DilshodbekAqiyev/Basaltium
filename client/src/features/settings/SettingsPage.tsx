@@ -52,7 +52,12 @@ function SettingsForm({ initial, refetch }: { initial: SettingsDto; refetch: () 
     <div className="grid gap-4">
       <BrigadesCard brigades={form.brigades} onChange={(brigades) => setForm((prev) => ({ ...prev, brigades }))} />
       <WarehouseCard value={form.warehouse} onChange={(warehouse) => setForm((prev) => ({ ...prev, warehouse }))} />
-      <TextsCard value={form.texts} onChange={(texts) => setForm((prev) => ({ ...prev, texts }))} />
+      <TextsCard
+        value={form.texts}
+        onChange={(texts) => setForm((prev) => ({ ...prev, texts }))}
+        brigades={form.brigades}
+        onBrigadesChange={(brigades) => setForm((prev) => ({ ...prev, brigades }))}
+      />
       <SaveBar
         isDirty={isDirty}
         isSaving={save.isPending}

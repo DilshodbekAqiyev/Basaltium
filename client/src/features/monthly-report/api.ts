@@ -26,10 +26,10 @@ async function exportErrorMessage(response: Response): Promise<string> {
 }
 
 /** Fetches the month's .xlsx with the session cookie and saves it; 401 ends the session like any API call. */
-export async function downloadMonthExport(ym: YearMonth): Promise<void> {
+export async function downloadMonthExport(ym: YearMonth, textsBrigade?: number): Promise<void> {
   let response: Response;
   try {
-    response = await fetch(buildUrl(`/reports/${ym.year}/${ym.month}/export`), { credentials: 'include' });
+    response = await fetch(buildUrl(`/reports/${ym.year}/${ym.month}/export${textsBrigade ? `?brigade=${textsBrigade}` : ''}`), { credentials: 'include' });
   } catch {
     throw new ApiError("Server bilan aloqa yo'q. Internetni tekshiring.", 0, 'NETWORK');
   }

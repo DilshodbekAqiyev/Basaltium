@@ -14,6 +14,19 @@ export const brigadeNumberSchema = z.number().int().min(1, "Noto'g'ri brigada").
 /** The schedule and its rotation cover the four core brigades only. */
 export const coreBrigadeSchema = z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]);
 
+const textsSchema = z.object({
+  lineName: text.min(1),
+  rawApprovalDateLine: text,
+  rawApproveWord: text,
+  rawApproverLine: text,
+  rawSignatures: z.array(text).max(2),
+  productApproveWord: text,
+  productApproverLine: text,
+  productApproverLineRight: text,
+  productSignatures: z.array(text).max(3),
+  productSignaturesRight: z.array(text).max(3),
+});
+
 const brigadeSchema = z.object({
   number: brigadeNumberSchema,
   name: text.min(1),
@@ -25,6 +38,8 @@ const brigadeSchema = z.object({
   // (an older client): the stored value is kept, so a stale bundle cannot silently hide a brigade.
   showInReports: z.boolean().optional(),
   showInDashboard: z.boolean().optional(),
+  // Per-brigade report texts; absent (an older client): the stored overrides are kept.
+  texts: textsSchema.partial().optional(),
 });
 
 export const settingsSchema = z.object({
@@ -46,18 +61,7 @@ export const settingsSchema = z.object({
     productHeader: text,
     productCode: code,
   }),
-  texts: z.object({
-    lineName: text.min(1),
-    rawApprovalDateLine: text,
-    rawApproveWord: text,
-    rawApproverLine: text,
-    rawSignatures: z.array(text).max(2),
-    productApproveWord: text,
-    productApproverLine: text,
-    productApproverLineRight: text,
-    productSignatures: z.array(text).max(3),
-    productSignaturesRight: z.array(text).max(3),
-  }),
+  texts: textsSchema,
 });
 
 export type SettingsInput = z.infer<typeof settingsSchema>;
@@ -109,6 +113,16 @@ export async function isSandboxedBrigadier(user: { role: string; brigade: number
   return !openBrigades(await getSettings()).has(user.brigade ?? 0);
 }
 
+/** The common texts with one brigade's overrides on top; empty overrides fall back to the common ones. */
+export function textsForBrigade(settings: SettingsDto, brigade: number | undefined): SettingsDto['texts'] {
+  const overrides = settings.brigades.find((b) => b.number === brigade)?.texts ?? {};
+  const merged: Record<string, string | string[]> = { ...settings.texts };
+  for (const [key, value] of Object.entries(overrides)) {
+    if (typeof value === 'string' ? value.trim() !== '' : Array.isArray(value) && value.some((v) => v.trim() !== '')) merged[key] = value;
+  }
+  return merged as unknown as SettingsDto['texts'];
+}
+
 export type ExtraSection = 'report' | 'dashboard';
 
 /** Added brigades the superadmin chose to show in the in-app report or dashboard (never in Excel). */
@@ -140,6 +154,7 @@ export async function saveSettings(input: SettingsInput): Promise<SettingsDto> {
       ...b,
       showInReports: b.showInReports ?? storedFlag(b.number, 'showInReports'),
       showInDashboard: b.showInDashboard ?? storedFlag(b.number, 'showInDashboard'),
+      texts: b.texts ?? current.brigades.find((c) => c.number === b.number)?.texts ?? {},
     }));
   // Before the write: a failure here leaves the brigade hidden rather than shown with test-only grades.
   await promoteGradesOfShownBrigades(current, brigades);

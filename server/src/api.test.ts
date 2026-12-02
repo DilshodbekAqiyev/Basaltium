@@ -222,7 +222,7 @@ test('hidden added brigades: added by superadmin, usable by their brigadier, exc
   const test5 = { number: 5, name: 'Test brigada', brigadierName: '', code: 'Т', active: true };
   const added = await admin.call<Settings>('PUT', '/settings', { ...settings, brigades: [...settings.brigades, test5] });
   assert.equal(added.status, 200, JSON.stringify(added.error));
-  assert.deepEqual(added.data.brigades.at(-1), { ...test5, showInReports: false, showInDashboard: false, test: true });
+  assert.deepEqual(added.data.brigades.at(-1), { ...test5, showInReports: false, showInDashboard: false, texts: {}, test: true });
 
   // Core brigades can be neither removed nor deactivated; brigadiers cannot change settings.
   assert.equal((await admin.call('PUT', '/settings', { ...added.data, brigades: added.data.brigades.slice(1) })).status, 400);
@@ -436,4 +436,23 @@ test('added brigades show in the in-app report and dashboard only when the super
   assert.equal(splitDash.producedTons, baseline.producedTons);
   assert.deepEqual((await admin.call<Report>('GET', '/reports/2026/10')).data.extraBrigades.brigades, []);
   assert.equal((await b5.call('GET', '/dashboard?year=2026&month=10')).status, 200, 'shown on the dashboard alone opens the common pages');
+
+  // Report texts: a brigade overrides only some fields; the export carries them when asked for that brigade.
+  const withTexts = await admin.call<Settings>('PUT', '/settings', {
+    ...splitSave.data,
+    brigades: splitSave.data.brigades.map((b) => (b.number === 1 ? { ...b, texts: { lineName: 'LINE-OF-BRIGADE-ONE' } } : b)),
+  });
+  assert.equal(withTexts.status, 200, JSON.stringify(withTexts.error));
+  const commonExcel = JSON.stringify(await workbookValues((await admin.call<ArrayBuffer>('GET', '/reports/2026/10/export')).data));
+  const oneExcel = JSON.stringify(await workbookValues((await admin.call<ArrayBuffer>('GET', '/reports/2026/10/export?brigade=1')).data));
+  const twoExcel = JSON.stringify(await workbookValues((await admin.call<ArrayBuffer>('GET', '/reports/2026/10/export?brigade=2')).data));
+  assert.ok(oneExcel.includes('LINE-OF-BRIGADE-ONE') && !commonExcel.includes('LINE-OF-BRIGADE-ONE'));
+  assert.equal(twoExcel, commonExcel, 'a brigade without overrides exports the common texts');
+  // An older client that omits `texts` keeps the stored overrides.
+  const omitted = await admin.call<Settings>('PUT', '/settings', {
+    ...withTexts.data,
+    brigades: withTexts.data.brigades.map(({ texts: _texts, ...b }: Brigade & { texts?: unknown }) => b),
+  });
+  assert.equal(omitted.status, 200, JSON.stringify(omitted.error));
+  assert.ok(JSON.stringify(await workbookValues((await admin.call<ArrayBuffer>('GET', '/reports/2026/10/export?brigade=1')).data)).includes('LINE-OF-BRIGADE-ONE'));
 });
