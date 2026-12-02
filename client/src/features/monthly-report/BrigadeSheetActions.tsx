@@ -6,10 +6,17 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { useBrigades } from '@/hooks/useReference';
 import { ApiError, errorMessage } from '@/lib/api';
 import type { YearMonth } from '@/lib/dates';
-import { downloadBrigadeRaw, printBrigadeRaw } from './brigadeRawSheet';
 
-/** Excel download and printing of one brigade's raw-material sheet; its sign-off texts are edited in Settings. */
-export function BrigadeRawActions({ ym }: { ym: YearMonth }) {
+type Props = {
+  ym: YearMonth;
+  title: string;
+  download: (ym: YearMonth, brigade: number) => Promise<void>;
+  /** Resolves false when the browser blocked the print window. */
+  print: (ym: YearMonth, brigade: number) => Promise<boolean>;
+};
+
+/** Excel download and printing of one brigade's sheet; its sign-off texts are edited in Settings. */
+export function BrigadeSheetActions({ ym, title, download, print }: Props) {
   const { coreBrigades } = useBrigades();
   const [brigade, setBrigade] = useState('1');
   const [busy, setBusy] = useState<'excel' | 'print' | null>(null);
@@ -17,8 +24,8 @@ export function BrigadeRawActions({ ym }: { ym: YearMonth }) {
   const run = async (kind: 'excel' | 'print') => {
     setBusy(kind);
     try {
-      if (kind === 'excel') await downloadBrigadeRaw(ym, Number(brigade));
-      else if (!(await printBrigadeRaw(ym, Number(brigade)))) toast.error("Chop oynasi ochilmadi. Brauzerda qalqib chiquvchi oynalarga ruxsat bering.");
+      if (kind === 'excel') await download(ym, Number(brigade));
+      else if (!(await print(ym, Number(brigade)))) toast.error("Chop oynasi ochilmadi. Brauzerda qalqib chiquvchi oynalarga ruxsat bering.");
     } catch (error) {
       if (!(error instanceof ApiError && error.isUnauthenticated)) toast.error(errorMessage(error));
     } finally {
@@ -28,7 +35,7 @@ export function BrigadeRawActions({ ym }: { ym: YearMonth }) {
 
   return (
     <div className="mb-3 flex flex-wrap items-center gap-2 rounded-lg border bg-card p-3">
-      <span className="text-sm font-medium">Brigada varag'i (imzo uchun)</span>
+      <span className="text-sm font-medium">{title}</span>
       <Select value={brigade} onValueChange={setBrigade}>
         <SelectTrigger aria-label="Brigada" className="h-10 w-44">
           <SelectValue />

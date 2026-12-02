@@ -518,3 +518,35 @@ test('one brigade raw-material sheet exports with its own quantities and print-r
   assert.deepEqual([ws.pageSetup.orientation, ws.pageSetup.fitToWidth, ws.pageSetup.fitToHeight], ['portrait', 1, 1]);
   assert.equal((await new Client().call('GET', '/reports/2026/9/brigade-raw/export?brigade=2')).status, 401);
 });
+
+test('one brigade finished-products sheet lists only what that brigade produced', async () => {
+  const admin = new Client();
+  assert.equal((await admin.call('POST', '/auth/login', { username: 'admin', password: 'admin-pass-123' })).status, 200);
+  const catalog = await admin.call<{ products: { id: string; name: string }[] }>('GET', '/catalog');
+  const product = catalog.data.products[0];
+  const saved = await admin.call('PUT', '/shift-reports', { date: '2026-09-11', shift: 'day', brigade: 2, raw_use: {}, product_out: { [product.id]: 10 } });
+  assert.equal(saved.status, 200, JSON.stringify(saved.error));
+
+  type Sheet = { title: string; rows: { kind: string; name: string; packs: number }[] };
+  const sheet = await admin.call<Sheet>('GET', '/reports/2026/9/brigade-product?brigade=2');
+  assert.equal(sheet.status, 200);
+  assert.match(sheet.data.title, /2026-йил Сентябрь ойида 2-бригада ишлаб чиқарган тайёр маҳсулотлар/);
+  const first = sheet.data.rows[0];
+  assert.equal(first.name, product.name);
+  assert.ok(first.packs >= 10);
+  assert.equal(sheet.data.rows[sheet.data.rows.length - 1].kind, 'total');
+  const other = await admin.call<Sheet>('GET', '/reports/2026/9/brigade-product?brigade=4');
+  assert.ok(other.data.rows.every((r) => r.name !== product.name));
+  assert.equal((await admin.call('GET', '/reports/2026/9/brigade-product?brigade=7')).status, 400);
+
+  const exported = await admin.call<ArrayBuffer>('GET', '/reports/2026/9/brigade-product/export?brigade=2');
+  assert.equal(exported.status, 200);
+  const { default: ExcelJS } = await import('exceljs');
+  const wb = new ExcelJS.Workbook();
+  await wb.xlsx.load(Buffer.from(exported.data) as unknown as ArrayBuffer);
+  const ws = wb.worksheets[0];
+  assert.equal(ws.getCell('B4').value, 'МАҲСУЛОТ НОМИ');
+  assert.equal(ws.getCell('B5').value, product.name);
+  assert.deepEqual([ws.pageSetup.orientation, ws.pageSetup.fitToWidth, ws.pageSetup.fitToHeight], ['portrait', 1, 1]);
+  assert.equal((await new Client().call('GET', '/reports/2026/9/brigade-product/export?brigade=2')).status, 401);
+});

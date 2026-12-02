@@ -374,3 +374,26 @@ export interface BrigadeRawSheetDto {
   rows: BrigadeRawRow[];
   signatures: string[];
 }
+
+export interface BrigadeProductRow {
+  kind: 'item' | 'subtotal' | 'total';
+  number: number | null;
+  name: string;
+  size: string;
+  density: number | null;
+  perPack: number | null;
+  packs: number;
+  tons: number;
+  m2: number;
+  m3: number;
+}
+
+export interface BrigadeProductSheetDto {
+  brigade: number;
+  title: string;
+  approveWord: string;
+  approverLine: string;
+  rows: BrigadeProductRow[];
+  signaturesLeft: string[];
+  signaturesRight: string[];
+}

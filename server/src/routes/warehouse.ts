@@ -12,6 +12,7 @@ import { canWriteWarehouse } from '../services/permissions.js';
 import { getSettings, textsForBrigade, withCoreBrigades } from '../services/settings.js';
 import { loadExtraBrigades } from '../services/extraBrigades.js';
 import { audit } from '../services/audit.js';
+import { buildBrigadeProductSheet, buildBrigadeProductWorkbook } from '../export/brigadeProductSheet.js';
 import { buildBrigadeRawSheet, buildBrigadeRawWorkbook } from '../export/brigadeRawSheet.js';
 import { buildMonthWorkbook, exportFileName } from '../export/exporter.js';
 import { dateSchema, openingRecordSchema, qtyRecordSchema, yearMonthSchema } from './schemas.js';
@@ -161,6 +162,29 @@ reportsRouter.get('/reports/:year/:month/brigade-raw/export', async (req, res) =
   await audit(currentUser(req), 'export', 'report', { year, month, brigade, sheet: 'raw' });
   res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
   res.setHeader('Content-Disposition', `attachment; filename="xom_ashyo_${brigade}_brigada_${year}_${String(month).padStart(2, '0')}.xlsx"`);
+  res.setHeader('Cache-Control', 'no-store');
+  res.send(buffer);
+});
+
+async function loadBrigadeProductSheet(year: number, month: number, brigade: number) {
+  const [data, settings] = await Promise.all([new ReportLoader().month(year, month), getSettings()]);
+  return buildBrigadeProductSheet(data.report, brigade, textsForBrigade(settings, brigade));
+}
+
+// One brigade's finished-products sheet, same two shapes as the raw-material one.
+reportsRouter.get('/reports/:year/:month/brigade-product', async (req, res) => {
+  const { year, month } = parse(yearMonthSchema, req.params);
+  const { brigade } = parse(brigadeRawQuery, req.query);
+  ok(res, await loadBrigadeProductSheet(year, month, brigade));
+});
+
+reportsRouter.get('/reports/:year/:month/brigade-product/export', async (req, res) => {
+  const { year, month } = parse(yearMonthSchema, req.params);
+  const { brigade } = parse(brigadeRawQuery, req.query);
+  const buffer = await buildBrigadeProductWorkbook(await loadBrigadeProductSheet(year, month, brigade));
+  await audit(currentUser(req), 'export', 'report', { year, month, brigade, sheet: 'product' });
+  res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  res.setHeader('Content-Disposition', `attachment; filename="tayyor_mahsulot_${brigade}_brigada_${year}_${String(month).padStart(2, '0')}.xlsx"`);
   res.setHeader('Cache-Control', 'no-store');
   res.send(buffer);
 });

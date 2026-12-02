@@ -11,7 +11,9 @@ import { currentYearMonth, monthLabel } from '@/lib/dates';
 import { formatTons } from '@/lib/format';
 import { useMonthReport, usePeriod } from './api';
 import { hideCoreBrigades } from './hideBrigades';
-import { BrigadeRawActions } from './BrigadeRawActions';
+import { BrigadeSheetActions } from './BrigadeSheetActions';
+import { downloadBrigadeProduct, printBrigadeProduct } from './brigadeProductSheet';
+import { downloadBrigadeRaw, printBrigadeRaw } from './brigadeRawSheet';
 import { ExportButton } from './ExportButton';
 import { ExtraBrigadesReport } from './ExtraBrigadesReport';
 import { LockControl } from './LockControl';
@@ -75,10 +77,11 @@ export default function MonthlyReportPage() {
             </TabsTrigger>
           </TabsList>
           <TabsContent value="raw">
-            <BrigadeRawActions ym={ym} />
+            <BrigadeSheetActions ym={ym} title="Brigada varag'i (imzo uchun)" download={downloadBrigadeRaw} print={printBrigadeRaw} />
             <RawReport report={data} warehouseCode={rawCode} brigadeCodes={brigadeCodes} />
           </TabsContent>
           <TabsContent value="product">
+            <BrigadeSheetActions ym={ym} title="Brigada varag'i (imzo uchun)" download={downloadBrigadeProduct} print={printBrigadeProduct} />
             <ProductReport report={data} warehouseCode={productCode} brigadeCodes={brigadeCodes} />
           </TabsContent>
           <p className="mt-2 text-xs text-muted-foreground">
