@@ -24,7 +24,7 @@ function rowHtml(row: BrigadeRawRow): string {
   const sub = row.kind === 'subtotal';
   const span = row.normSpan > 1 ? ` rowspan="${row.normSpan}"` : '';
   const norm = row.normSpan === 0 ? '' : `<td class="num"${span}>${show(row.norm, row.normDecimals)}</td>`;
-  return `<tr class="${sub ? 'sub' : ''}"><td class="c">${row.number ?? ''}</td><td class="${sub ? 'c' : 'l'}">${escapeHtml(row.name)}</td><td class="c">${escapeHtml(row.unit)}</td>${norm}<td class="num">${show(row.perTon, 0)}</td><td class="num">${show(row.amount, 2)}</td></tr>`;
+  return `<tr class="${sub ? 'sub' : ''}"><td class="c">${row.number ?? ''}</td><td class="${sub ? 'c' : 'l'}">${escapeHtml(row.name)}</td><td class="c">${escapeHtml(row.unit)}</td>${norm}<td class="num">${show(row.perTon, 2)}</td><td class="num">${show(row.amount, 2)}</td></tr>`;
 }
 
 /** Print page laid out like the Excel file: A4 portrait, one page. */

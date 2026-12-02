@@ -150,7 +150,7 @@ export async function buildBrigadeRawWorkbook(sheet: BrigadeRawSheet): Promise<B
       [2, row.name, null],
       [3, row.unit, null],
       [4, row.norm, row.normDecimals],
-      [5, row.perTon, 0],
+      [5, row.perTon, 2],
       [6, row.amount, 2],
     ];
     for (const [col, value, decimals] of cells) {
