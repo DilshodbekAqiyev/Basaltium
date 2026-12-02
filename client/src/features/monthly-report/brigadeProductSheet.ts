@@ -50,7 +50,7 @@ export function brigadeProductHtml(sheet: BrigadeProductSheetDto): string {
 body { font-family: 'Times New Roman', serif; margin: 0; font-size: 10.5pt; }
 .page { page-break-after: always; }
 .page:last-child { page-break-after: auto; }
-.top { display: flex; justify-content: space-between; gap: 16px; margin-bottom: 6px; background: #ff0; padding: 6px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.top { display: flex; justify-content: space-between; gap: 16px; margin-bottom: 6px; padding: 6px; }
 .top h1 { font-size: 12pt; margin: 0; flex: 1; text-align: center; }
 .approve { text-align: center; min-width: 250px; font-weight: bold; }
 .approve p { margin: 2px 0; }

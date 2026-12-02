@@ -201,15 +201,15 @@ function styled(cell: ExcelJS.Cell, value: ExcelJS.CellValue, opts: { bold?: boo
 }
 
 function writeHeader(ws: ExcelJS.Worksheet, sheet: BrigadeProductSheet, rightFirst: number, rightLast: number): void {
-  const yellowRows = Array.from({ length: HEADER_ROWS }, (_, i) => i + 1);
-  for (const r of yellowRows) for (let c = 1; c <= rightLast; c += 1) ws.getCell(r, c).fill = YELLOW;
+  // Title and approval rows stay white; only the column headers are yellow.
+  for (const r of [3, 4]) for (let c = 1; c <= rightLast; c += 1) ws.getCell(r, c).fill = YELLOW;
 
   ws.mergeCells(1, 1, 2, 5);
-  styled(ws.getCell(1, 1), sheet.title, { bold: true, fill: true, size: 12 });
+  styled(ws.getCell(1, 1), sheet.title, { bold: true, size: 12 });
   ws.mergeCells(1, 6, 1, LEFT_COLUMNS);
-  styled(ws.getCell(1, 6), sheet.approveWord, { bold: true, fill: true });
+  styled(ws.getCell(1, 6), sheet.approveWord, { bold: true });
   ws.mergeCells(2, 6, 2, LEFT_COLUMNS);
-  styled(ws.getCell(2, 6), sheet.approverLine, { bold: true, fill: true });
+  styled(ws.getCell(2, 6), sheet.approverLine, { bold: true });
   ws.mergeCells(3, 7, 3, LEFT_COLUMNS);
   styled(ws.getCell(3, 7), 'МИҚДОРИ', { bold: true, fill: true, border: true });
 
@@ -222,11 +222,11 @@ function writeHeader(ws: ExcelJS.Worksheet, sheet: BrigadeProductSheet, rightFir
   // Title takes the first four columns of page 2 when there are that many; fewer raw materials shrink it.
   const mid = rightFirst + Math.max(1, Math.min(4, rightLast - rightFirst - 1));
   ws.mergeCells(1, rightFirst, 2, mid - 1);
-  styled(ws.getCell(1, rightFirst), sheet.title, { bold: true, fill: true, size: 12 });
+  styled(ws.getCell(1, rightFirst), sheet.title, { bold: true, size: 12 });
   ws.mergeCells(1, mid, 1, rightLast);
-  styled(ws.getCell(1, mid), sheet.approveWord, { bold: true, fill: true });
+  styled(ws.getCell(1, mid), sheet.approveWord, { bold: true });
   ws.mergeCells(2, mid, 2, rightLast);
-  styled(ws.getCell(2, mid), sheet.approverLineRight, { bold: true, fill: true });
+  styled(ws.getCell(2, mid), sheet.approverLineRight, { bold: true });
 
   ws.mergeCells(3, rightFirst, 4, rightFirst);
   styled(ws.getCell(3, rightFirst), '№', { bold: true, fill: true, border: true });
