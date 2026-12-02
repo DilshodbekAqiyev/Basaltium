@@ -3,10 +3,21 @@ import { BrigadeChip } from '@/components/common/BrigadeChip';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { formatNumber, formatPacks, formatTons } from '@/lib/format';
 import { BRIGADE_CHART_COLORS } from '@/lib/labels';
-import type { DashboardDto } from '@/lib/types';
+import { isCoreBrigade, type DashboardDto } from '@/lib/types';
 import { ChartTooltip } from './ChartTooltip';
 
-export function BrigadeComparison({ brigades }: { brigades: DashboardDto['brigades'] }) {
+type Props = {
+  brigades: DashboardDto['brigades'];
+  /** Added brigades shown in reports: listed after the core ones, outside every total. */
+  extraBrigades: DashboardDto['extraBrigades'];
+};
+
+/** Added brigades have no series colour of their own. */
+const EXTRA_BRIGADE_COLOR = 'var(--muted-foreground)';
+const colorOf = (n: number): string => (isCoreBrigade(n) ? BRIGADE_CHART_COLORS[n] : EXTRA_BRIGADE_COLOR);
+
+export function BrigadeComparison({ brigades: core, extraBrigades }: Props) {
+  const brigades = [...core, ...extraBrigades];
   const data = brigades.map((b) => ({ ...b, label: b.name || `${b.number}-brigada` }));
   const maxTons = Math.max(...brigades.map((b) => b.tons), 0);
 
@@ -32,7 +43,7 @@ export function BrigadeComparison({ brigades }: { brigades: DashboardDto['brigad
               <Tooltip cursor={{ fill: 'var(--muted)' }} content={<ChartTooltip unit="tn" decimals={3} />} />
               <Bar dataKey="tons" name="tn" radius={[6, 6, 0, 0]} maxBarSize={56}>
                 {data.map((b) => (
-                  <Cell key={b.number} fill={BRIGADE_CHART_COLORS[b.number]} />
+                  <Cell key={b.number} fill={colorOf(b.number)} />
                 ))}
               </Bar>
             </BarChart>
@@ -54,7 +65,7 @@ export function BrigadeComparison({ brigades }: { brigades: DashboardDto['brigad
                   className="h-full rounded-full"
                   style={{
                     width: `${maxTons > 0 ? (b.tons / maxTons) * 100 : 0}%`,
-                    background: BRIGADE_CHART_COLORS[b.number],
+                    background: colorOf(b.number),
                   }}
                 />
               </div>

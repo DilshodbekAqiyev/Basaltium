@@ -33,12 +33,13 @@ export function canWriteShift(f: ShiftWriteFacts): Decision {
 }
 
 /**
- * Core brigadiers may view each other's shifts (read-only). Test brigades are sandboxed both ways:
- * their brigadier sees only their own shifts, and core brigadiers do not see test data.
+ * Brigadiers of open brigades (core ones and added ones shown in reports) may view each other's
+ * shifts read-only. A hidden added brigade is sandboxed both ways: its brigadier sees only its own
+ * shifts, and nobody else but the superadmin sees them.
  */
-export function canReadShift(user: Pick<SessionUser, 'role' | 'brigade'>, brigade: BrigadeNumber): boolean {
+export function canReadShift(user: Pick<SessionUser, 'role' | 'brigade'>, brigade: BrigadeNumber, open: ReadonlySet<number>): boolean {
   if (user.role === 'superadmin' || user.brigade === brigade) return true;
-  return isCoreBrigade(user.brigade) && isCoreBrigade(brigade);
+  return open.has(user.brigade ?? 0) && open.has(brigade);
 }
 
 export function canWriteWarehouse(user: Pick<SessionUser, 'role'>, monthLocked: boolean): Decision {

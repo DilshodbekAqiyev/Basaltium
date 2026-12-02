@@ -37,7 +37,7 @@ export default function DashboardPage() {
         <div className={isPlaceholderData ? 'space-y-4 opacity-60 transition-opacity' : 'space-y-4 transition-opacity'}>
           <KpiCards data={data} />
           <div className="grid gap-4 xl:grid-cols-[1fr_1.4fr]">
-            <BrigadeComparison brigades={data.brigades} />
+            <BrigadeComparison brigades={data.brigades} extraBrigades={data.extraBrigades ?? []} />
             <DailyProduction daily={data.daily} />
           </div>
           <NormsTable norms={data.norms} />

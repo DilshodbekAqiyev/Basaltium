@@ -23,7 +23,11 @@ export interface MonthData {
 const monthIndex = (year: number, month: number): number => year * 12 + (month - 1);
 const fromIndex = (index: number): { year: number; month: number } => ({ year: Math.floor(index / 12), month: (index % 12) + 1 });
 
-/** Warehouse rows (no brigade) and core brigades only: test brigades never move stock or totals. */
+/**
+ * Warehouse rows (no brigade) and core brigades only. Added brigades never move stock, totals or
+ * carried openings, even when shown in the app (showInReports): the in-app warehouse and closing
+ * figures must always match the Excel export. Their own figures come from services/extraBrigades.ts.
+ */
 const COUNTED_ENTRIES = { brigade: { $in: [null, ...BRIGADE_NUMBERS] } };
 
 interface AggregatedRow {

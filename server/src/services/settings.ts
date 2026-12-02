@@ -3,6 +3,7 @@ import { DEFAULT_SETTINGS } from '../domain/defaults.js';
 import { BRIGADE_NUMBERS, MAX_BRIGADE_NUMBER, isCoreBrigade, type BrigadeSettings, type SettingsDto } from '../domain/types.js';
 import { AppError } from '../lib/http.js';
 import { Entry } from '../models/Entry.js';
+import { Product } from '../models/Catalog.js';
 import { SettingsModel } from '../models/Period.js';
 import { User } from '../models/User.js';
 
@@ -20,6 +21,9 @@ const brigadeSchema = z.object({
   code,
   // Older clients and stored documents have no flag: a brigade is active unless said otherwise.
   active: z.boolean().default(true),
+  // Added brigades stay out of the in-app report and dashboard until the superadmin opts in. Absent
+  // (an older client): the stored value is kept, so a stale bundle cannot silently hide a brigade.
+  showInReports: z.boolean().optional(),
 });
 
 export const settingsSchema = z.object({
@@ -56,11 +60,12 @@ export const settingsSchema = z.object({
 });
 
 export type SettingsInput = z.infer<typeof settingsSchema>;
-type StoredBrigade = Omit<BrigadeSettings, 'active' | 'test'> & { active?: boolean };
+type StoredBrigade = Omit<BrigadeSettings, 'active' | 'showInReports' | 'test'> & { active?: boolean; showInReports?: boolean };
 
 function normalizeBrigade(b: StoredBrigade): BrigadeSettings {
   const core = isCoreBrigade(b.number);
-  return { ...b, active: core || b.active !== false, test: !core };
+  // Documents saved before the flag existed have no `showInReports`: added brigades stay hidden.
+  return { ...b, active: core || b.active !== false, showInReports: core || b.showInReports === true, test: !core };
 }
 
 /**
@@ -81,6 +86,26 @@ export async function getSettings(): Promise<SettingsDto> {
   };
 }
 
+/**
+ * Brigades whose figures are public inside the app: the core four plus added brigades shown in
+ * reports. Their brigadiers see common pages and each other's shifts (read-only); a hidden added
+ * brigade is sandboxed both ways.
+ */
+export function openBrigades(settings: SettingsDto): Set<number> {
+  return new Set(settings.brigades.filter((b) => isCoreBrigade(b.number) || b.showInReports).map((b) => b.number));
+}
+
+/** A brigadier of a hidden added brigade: no common pages, own shifts only, new grades test-only. */
+export async function isSandboxedBrigadier(user: { role: string; brigade: number | null }): Promise<boolean> {
+  if (user.role !== 'brigadier' || isCoreBrigade(user.brigade)) return false;
+  return !openBrigades(await getSettings()).has(user.brigade ?? 0);
+}
+
+/** Added brigades the superadmin chose to show in the in-app report and dashboard (never in Excel). */
+export function visibleExtraBrigades(settings: SettingsDto): BrigadeSettings[] {
+  return settings.brigades.filter((b) => !isCoreBrigade(b.number) && b.showInReports);
+}
+
 /** The same settings with only the core brigades: what every common report and total is built from. */
 export function withCoreBrigades(settings: SettingsDto): SettingsDto {
   return { ...settings, brigades: settings.brigades.filter((b) => isCoreBrigade(b.number)) };
@@ -97,7 +122,12 @@ export async function saveSettings(input: SettingsInput): Promise<SettingsDto> {
     }
   }
   const { revision, ...data } = input;
-  const brigades = [...data.brigades].sort((a, b) => a.number - b.number);
+  const stored = (n: number) => current.brigades.find((b) => b.number === n)?.showInReports ?? false;
+  const brigades = [...data.brigades]
+    .sort((a, b) => a.number - b.number)
+    .map((b) => ({ ...b, showInReports: b.showInReports ?? stored(b.number) }));
+  // Before the write: a failure here leaves the brigade hidden rather than shown with test-only grades.
+  await promoteGradesOfShownBrigades(current, brigades);
   // Matches only the revision the admin edited (a missing field counts as 0), so a concurrent
   // save in between makes this one fail instead of silently overwriting it.
   const filter = revision === 0 ? { key: 'main', revision: { $in: [0, null] } } : { key: 'main', revision };
@@ -110,6 +140,18 @@ export async function saveSettings(input: SettingsInput): Promise<SettingsDto> {
     throw err;
   }
   return getSettings();
+}
+
+/**
+ * A brigade switched from hidden to shown makes its test-only grades ordinary, so the grades its
+ * entries use appear for everyone. Switching back hides the brigade's figures but not the grades.
+ */
+async function promoteGradesOfShownBrigades(before: SettingsDto, after: { number: number; showInReports: boolean }[]): Promise<void> {
+  const wasShown = new Set(before.brigades.filter((b) => b.showInReports).map((b) => b.number));
+  const nowShown = after.filter((b) => !isCoreBrigade(b.number) && b.showInReports && !wasShown.has(b.number)).map((b) => b.number);
+  if (nowShown.length === 0) return;
+  const itemIds = await Entry.distinct('item', { kind: 'product_out', brigade: { $in: nowShown } });
+  if (itemIds.length) await Product.updateMany({ _id: { $in: itemIds }, testOnly: true }, { $set: { testOnly: false } });
 }
 
 function staleSettings(): AppError {

@@ -11,6 +11,7 @@ import { currentYearMonth, monthLabel } from '@/lib/dates';
 import { formatTons } from '@/lib/format';
 import { useMonthReport, usePeriod } from './api';
 import { ExportButton } from './ExportButton';
+import { ExtraBrigadesReport } from './ExtraBrigadesReport';
 import { LockControl } from './LockControl';
 import { ProductReport } from './ProductReport';
 import { RawReport } from './RawReport';
@@ -80,6 +81,7 @@ export default function MonthlyReportPage() {
           </p>
         </Tabs>
       )}
+      {data?.extraBrigades && <ExtraBrigadesReport extras={data.extraBrigades} coreTons={data.producedTons} />}
     </div>
   );
 }

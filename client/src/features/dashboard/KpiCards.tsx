@@ -64,7 +64,17 @@ export function KpiCards({ data }: { data: DashboardDto }) {
   const shifts = data.brigades.reduce((acc, b) => acc + b.shifts, 0);
   return (
     <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-      <Kpi label="Ishlab chiqarildi" value={formatTons(data.producedTons)} unit="tn" icon={Weight} hint={`${shifts} ta smena`} />
+      <Kpi
+        label="Ishlab chiqarildi"
+        value={formatTons(data.producedTons)}
+        unit="tn"
+        icon={Weight}
+        hint={
+          data.extraBrigades?.length
+            ? `${shifts} ta smena · qo'shimcha brigadalar bilan ${formatTons(data.producedTonsWithExtras)} tn`
+            : `${shifts} ta smena`
+        }
+      />
       <Kpi label="Hajm" value={formatNumber(data.producedM3, 2)} unit="m³" icon={Box} />
       <Kpi label="Pachkalar" value={formatPacks(data.producedPacks)} unit="pachka" icon={Package} />
       <CurrentShiftCard current={data.current} />

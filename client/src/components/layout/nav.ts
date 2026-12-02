@@ -12,7 +12,7 @@ import {
   Users,
   Warehouse,
 } from 'lucide-react';
-import { isTestBrigadier, type Role } from '@/lib/types';
+import type { Role } from '@/lib/types';
 
 export interface NavItem {
   to: string;
@@ -55,8 +55,8 @@ export const NAV_GROUPS: NavGroup[] = [
   },
 ];
 
-export function navForUser(user: { role: Role; brigade: number | null }): NavGroup[] {
-  const sandboxed = isTestBrigadier(user);
+/** `sandboxed`: the user is a hidden added brigade's brigadier (see useIsSandboxed). */
+export function navForUser(user: { role: Role; brigade: number | null }, sandboxed: boolean): NavGroup[] {
   const visible = (item: NavItem): boolean => item.roles.includes(user.role) && !(sandboxed && item.commonData);
   return NAV_GROUPS.map((group) => ({ ...group, items: group.items.filter(visible) })).filter((group) => group.items.length > 0);
 }

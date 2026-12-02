@@ -6,7 +6,7 @@ import { Entry } from '../models/Entry.js';
 import { AppError, notFound, ok, parse } from '../lib/http.js';
 import { currentUser, requireSuperadmin } from '../lib/auth.js';
 import { MAX_ALLOCATION_COLUMNS, NORM_DISPLAYS, PRODUCT_SECTIONS, RAW_SECTIONS } from '../domain/types.js';
-import { isTestBrigadier } from '../lib/auth.js';
+import { isSandboxedBrigadier } from '../services/settings.js';
 import { listProducts, listRaws, productToDto, rawToDto } from '../services/catalog.js';
 import { audit } from '../services/audit.js';
 import { isOnlyDuplicateKeyError } from '../services/catalogSeed.js';
@@ -87,8 +87,10 @@ const productPatchSchema = productBase.partial();
 catalogRouter.get('/', async (req, res) => {
   const user = currentUser(req);
   const [raws, products] = await Promise.all([listRaws(), listProducts()]);
-  // Core brigadiers never pick test-only grades; superadmin sees them (badged) to manage them.
-  const visible = user.role === 'brigadier' && !isTestBrigadier(user) ? products.filter((p) => !p.testOnly) : products;
+  // Test-only grades belong to hidden added brigades: other brigadiers never pick them; superadmin
+  // sees them (badged) to manage them.
+  const hideTestOnly = user.role === 'brigadier' && !(await isSandboxedBrigadier(user));
+  const visible = hideTestOnly ? products.filter((p) => !p.testOnly) : products;
   ok(res, { raws, products: visible });
 });
 
@@ -140,7 +142,7 @@ catalogRouter.post('/products', async (req, res) => {
   // Placement and visibility stay superadmin decisions: a brigadier's grade is appended, active.
   const user = currentUser(req);
   const body = user.role === 'superadmin' ? parsed : { ...parsed, order: undefined, active: true };
-  const testOnly = isTestBrigadier(user);
+  const testOnly = await isSandboxedBrigadier(user);
   const existing = await findActiveProduct(body);
   if (existing) {
     ok(res, productToDto(await promoteIfNeeded(existing, testOnly, req)));

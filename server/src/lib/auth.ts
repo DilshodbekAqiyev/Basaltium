@@ -3,7 +3,8 @@ import jwt from 'jsonwebtoken';
 import bcrypt from 'bcryptjs';
 import { config } from '../config.js';
 import { LoginAttempt, User } from '../models/User.js';
-import { isCoreBrigade, type BrigadeNumber, type Role } from '../domain/types.js';
+import type { BrigadeNumber, Role } from '../domain/types.js';
+import { isSandboxedBrigadier } from '../services/settings.js';
 import { AppError } from './http.js';
 
 export interface SessionUser {
@@ -77,14 +78,11 @@ export async function requireAuth(req: Request, _res: Response, next: NextFuncti
   next();
 }
 
-/** A brigadier of a test brigade (number > 4): sandboxed away from every common figure. */
-export function isTestBrigadier(user: Pick<SessionUser, 'role' | 'brigade'>): boolean {
-  return user.role === 'brigadier' && !isCoreBrigade(user.brigade);
-}
-
-/** Common data (monthly report, export, dashboard, periods, warehouse) is closed to test brigadiers. */
-export function denyTestBrigadier(req: Request, _res: Response, next: NextFunction): void {
-  if (req.user && isTestBrigadier(req.user)) throw new AppError('FORBIDDEN', "Test brigadasi umumiy hisobotlarni ko'ra olmaydi");
+/** Common data (monthly report, export, dashboard, periods, warehouse) is closed to hidden added brigades. */
+export async function denySandboxedBrigadier(req: Request, _res: Response, next: NextFunction): Promise<void> {
+  if (req.user && (await isSandboxedBrigadier(req.user))) {
+    throw new AppError('FORBIDDEN', "Brigadangiz umumiy hisobotlarda ko'rsatilmagan");
+  }
   next();
 }
 

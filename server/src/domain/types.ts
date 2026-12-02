@@ -85,6 +85,11 @@ export interface BrigadeSettings {
   code: string;
   /** Inactive brigades keep their data but accept no new entries or users. Core ones are always active. */
   active: boolean;
+  /**
+   * Added brigades only (core ones are always true): show this brigade's figures as extra columns in
+   * the in-app monthly report and dashboard. Never affects Excel, core totals or warehouse stock.
+   */
+  showInReports: boolean;
   /** Derived (number > 4): test brigades never reach common totals. Ignored on input. */
   test: boolean;
 }

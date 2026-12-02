@@ -106,10 +106,10 @@ export const DEFAULT_PRODUCTS: ProductSeed[] = [
 export const DEFAULT_SETTINGS: SettingsDto = {
   revision: 0,
   brigades: [
-    { number: 1, name: '1-бригада', brigadierName: '', code: 'Д', active: true, test: false },
-    { number: 2, name: '2-бригада', brigadierName: '', code: 'Ж', active: true, test: false },
-    { number: 3, name: '3-бригада', brigadierName: '', code: 'У', active: true, test: false },
-    { number: 4, name: '4-бригада', brigadierName: '', code: 'О', active: true, test: false },
+    { number: 1, name: '1-бригада', brigadierName: '', code: 'Д', active: true, showInReports: true, test: false },
+    { number: 2, name: '2-бригада', brigadierName: '', code: 'Ж', active: true, showInReports: true, test: false },
+    { number: 3, name: '3-бригада', brigadierName: '', code: 'У', active: true, showInReports: true, test: false },
+    { number: 4, name: '4-бригада', brigadierName: '', code: 'О', active: true, showInReports: true, test: false },
   ],
   warehouse: {
     rawManagerName: 'Махмуд',

@@ -10,7 +10,7 @@ import { currentShift, parseIsoDate } from '../domain/time.js';
 import { ReportLoader, isMonthLocked } from '../services/reports.js';
 import { canWriteWarehouse } from '../services/permissions.js';
 import { getSettings, withCoreBrigades } from '../services/settings.js';
-import { BRIGADE_NUMBERS } from '../domain/types.js';
+import { loadExtraBrigades } from '../services/extraBrigades.js';
 import { audit } from '../services/audit.js';
 import { buildMonthWorkbook, exportFileName } from '../export/exporter.js';
 import { dateSchema, openingRecordSchema, qtyRecordSchema, yearMonthSchema } from './schemas.js';
@@ -116,8 +116,9 @@ export const reportsRouter = Router();
 
 reportsRouter.get('/reports/:year/:month', async (req, res) => {
   const { year, month } = parse(yearMonthSchema, req.params);
-  const data = await new ReportLoader().month(year, month);
-  ok(res, { ...data.report, locked: data.locked });
+  const [data, settings] = await Promise.all([new ReportLoader().month(year, month), getSettings()]);
+  // Extras sit beside the core report; the exporter below only ever gets `data.report`.
+  ok(res, { ...data.report, locked: data.locked, extraBrigades: await loadExtraBrigades(year, month, settings) });
 });
 
 reportsRouter.get('/reports/:year/:month/export', async (req, res) => {
@@ -139,14 +140,16 @@ reportsRouter.get('/reports/:year/:month/export', async (req, res) => {
 
 reportsRouter.get('/dashboard', async (req, res) => {
   const { year, month } = parse(yearMonthSchema, req.query);
-  const [data, settings, shiftCounts] = await Promise.all([
+  const settings = await getSettings();
+  const [data, shiftCounts, extras] = await Promise.all([
     new ReportLoader().month(year, month),
-    getSettings(),
+    // Shift counts per brigade; only core and visible extra brigades are reported below.
     Entry.aggregate<{ _id: number; shifts: number }>([
-      { $match: { year, month, kind: { $in: ['raw_use', 'product_out'] }, brigade: { $in: [...BRIGADE_NUMBERS] } } },
+      { $match: { year, month, kind: { $in: ['raw_use', 'product_out'] } } },
       { $group: { _id: { brigade: '$brigade', date: '$date', shift: '$shift' } } },
       { $group: { _id: '$_id.brigade', shifts: { $sum: 1 } } },
     ]),
+    loadExtraBrigades(year, month, settings),
   ]);
   const { report } = data;
   const productRows = report.productSections.flatMap((s) => s.rows);
@@ -154,10 +157,15 @@ reportsRouter.get('/dashboard', async (req, res) => {
     ((row.item.length * row.item.width * row.item.thickness * row.item.perPack) / 1e9) * (row.item.density / 1000);
   const daily = Array.from({ length: report.days }, (_, dayIndex) => {
     const byBrigade = [1, 2, 3, 4].map((b) => productRows.reduce((acc, row) => acc + (row.days[dayIndex][b] ?? 0) * tonsPerPack(row), 0));
+    const extraByBrigade = extras.brigades.map((_, j) =>
+      extras.products.reduce((acc, row) => acc + (row.days[dayIndex][j] ?? 0) * (row.produced > 0 ? row.tons / row.produced : 0), 0),
+    );
     return {
       date: `${year}-${String(month).padStart(2, '0')}-${String(dayIndex + 1).padStart(2, '0')}`,
+      // Core only, like every KPI; visible extra brigades are reported beside it.
       tons: byBrigade.reduce((a, b) => a + b, 0),
       byBrigade,
+      extraByBrigade,
     };
   });
   const producedTons = report.brigadeProductionTons.reduce((a, b) => a + b, 0);
@@ -178,6 +186,13 @@ reportsRouter.get('/dashboard', async (req, res) => {
       tons: report.brigadeProductionTons[i],
       shifts: shiftCounts.find((s) => s._id === b.number)?.shifts ?? 0,
     })),
+    extraBrigades: extras.brigades.map((b, j) => ({
+      ...b,
+      packs: extras.productTotals.byBrigade[j],
+      tons: extras.brigadeProductionTons[j],
+      shifts: shiftCounts.find((s) => s._id === b.number)?.shifts ?? 0,
+    })),
+    producedTonsWithExtras: producedTons + extras.productTotals.tons,
     daily,
     norms: report.rawSections.flatMap((s) =>
       s.rows.map((r) => ({

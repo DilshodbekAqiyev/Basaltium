@@ -8,9 +8,16 @@ export type BrigadeNumber = number;
 /** Upper bound the server accepts for a brigade number. */
 export const MAX_BRIGADE_NUMBER = 99;
 
-/** A brigadier of a test brigade: kept away from common reports (the server answers 403). */
-export function isTestBrigadier(user: { role: Role; brigade: number | null }): boolean {
-  return user.role === 'brigadier' && !isCoreBrigade(user.brigade);
+/**
+ * A brigadier of a hidden added brigade (not shown in reports): kept away from common pages (the
+ * server answers 403).
+ */
+export function isSandboxedBrigadier(
+  user: { role: Role; brigade: number | null },
+  brigades: readonly Pick<BrigadeSettings, 'number' | 'showInReports'>[],
+): boolean {
+  if (user.role !== 'brigadier' || isCoreBrigade(user.brigade)) return false;
+  return !brigades.some((b) => b.number === user.brigade && b.showInReports);
 }
 
 /** Test brigades (number > 4) store data normally but never reach common totals. */
@@ -93,6 +100,8 @@ export interface BrigadeSettings {
   code: string;
   /** Inactive (test) brigades keep their data but accept no entries or new users. */
   active: boolean;
+  /** Added brigades: shown as extra columns in the in-app report and dashboard (never in Excel). Core: always true. */
+  showInReports: boolean;
   /** Set by the server for number > 4; ignored on save. */
   test: boolean;
 }
@@ -278,6 +287,18 @@ export interface MonthReportDto {
   allocationItems: RawMaterialDto[];
   brigadeProductionTons: number[];
   locked: boolean;
+  /** Added brigades shown in reports; never part of the totals above or of the Excel export. */
+  extraBrigades: ExtraBrigadesReport;
+}
+
+type ExtraDayCells = (number | null)[][];
+
+export interface ExtraBrigadesReport {
+  brigades: { number: BrigadeNumber; name: string; code: string }[];
+  raws: { item: RawMaterialDto; days: ExtraDayCells; byBrigade: number[]; total: number }[];
+  products: { item: ProductDto; days: ExtraDayCells; byBrigade: number[]; produced: number; tons: number; m2: number; m3: number }[];
+  productTotals: { byBrigade: number[]; produced: number; tons: number; m2: number; m3: number };
+  brigadeProductionTons: number[];
 }
 
 export interface DashboardDto {
@@ -288,7 +309,10 @@ export interface DashboardDto {
   producedM3: number;
   /** Core brigades only: test brigades never reach the dashboard. */
   brigades: { number: CoreBrigadeNumber; name: string; code: string; packs: number; tons: number; shifts: number }[];
-  daily: { date: string; tons: number; byBrigade: number[] }[];
+  /** Added brigades shown in reports, beside the core figures (not in producedTons). */
+  extraBrigades: { number: BrigadeNumber; name: string; code: string; packs: number; tons: number; shifts: number }[];
+  producedTonsWithExtras: number;
+  daily: { date: string; tons: number; byBrigade: number[]; extraByBrigade: number[] }[];
   norms: { id: string; name: string; unit: string; norm: number | null; actual: number | null }[];
   current: { date: string; shift: Shift; brigade: BrigadeNumber | null };
   locked: boolean;

@@ -1,5 +1,6 @@
 import { NavLink } from 'react-router-dom';
 import { useAuth } from '@/features/auth/useAuth';
+import { useIsSandboxed } from '@/hooks/useReference';
 import { cn } from '@/lib/utils';
 import { navForUser } from './nav';
 
@@ -9,7 +10,7 @@ type Props = {
 
 export function SidebarNav({ onNavigate }: Props) {
   const { user } = useAuth();
-  const groups = navForUser(user);
+  const groups = navForUser(user, useIsSandboxed(user));
 
   return (
     <nav aria-label="Asosiy menyu" className="flex flex-col gap-6">

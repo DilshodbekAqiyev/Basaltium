@@ -74,7 +74,14 @@ export function brigadeStyle(brigade: BrigadeNumber): BrigadeStyle {
   return isCoreBrigade(brigade) ? CORE_BRIGADE_STYLES[brigade] : TEST_BRIGADE_STYLE;
 }
 
-export const TEST_BRIGADE_NOTE = 'Test — umumiy hisobotga kirmaydi';
+/** A hidden added brigade: its figures stay out of every common page. */
+export const TEST_BRIGADE_NOTE = 'Yashirin — umumiy hisobotga kirmaydi';
+/** An added brigade shown in reports: in-app report and dashboard only, never Excel or core totals. */
+export const EXTRA_BRIGADE_NOTE = "Qo'shimcha — Excel va jamiga kirmaydi";
+
+export function addedBrigadeNote(shown: boolean): string {
+  return shown ? EXTRA_BRIGADE_NOTE : TEST_BRIGADE_NOTE;
+}
 
 /** Dashboard series exist for core brigades only. */
 export const BRIGADE_CHART_COLORS: Record<CoreBrigadeNumber, string> = {

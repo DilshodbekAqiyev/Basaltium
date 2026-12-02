@@ -10,9 +10,9 @@ import { User } from '../models/User.js';
 import { AppError, ok, parse } from '../lib/http.js';
 import { currentUser, requireSuperadmin, type SessionUser } from '../lib/auth.js';
 import { currentShift, daysInMonth, generateRotation, isoDate, parseIsoDate, type ShiftRef } from '../domain/time.js';
-import { BRIGADE_NUMBERS, isCoreBrigade, type BrigadeNumber, type EntryKind, type Shift } from '../domain/types.js';
+import { type BrigadeNumber, type EntryKind, type Shift } from '../domain/types.js';
 import { canReadShift, canWriteShift } from '../services/permissions.js';
-import { assertBrigade } from '../services/settings.js';
+import { assertBrigade, getSettings, openBrigades } from '../services/settings.js';
 import { isMonthLocked } from '../services/reports.js';
 import { audit } from '../services/audit.js';
 import { brigadeNumberSchema, coreBrigadeSchema, dateSchema, qtyRecordSchema, shiftSchema, yearMonthSchema } from './schemas.js';
@@ -129,7 +129,9 @@ shiftsRouter.get('/shift-reports', async (req, res) => {
   const ref = parse(shiftRefSchema, req.query);
   const user = currentUser(req);
   await assertBrigade(ref.brigade, { forWrite: false });
-  if (!canReadShift(user, ref.brigade)) throw new AppError('FORBIDDEN', "Bu brigadaning ma'lumotlarini ko'ra olmaysiz");
+  if (!canReadShift(user, ref.brigade, openBrigades(await getSettings()))) {
+    throw new AppError('FORBIDDEN', "Bu brigadaning ma'lumotlarini ko'ra olmaysiz");
+  }
   ok(res, await buildShiftReport(user, ref));
 });
 
@@ -144,7 +146,9 @@ shiftsRouter.put('/shift-reports', async (req, res) => {
   const decision = canWriteShift({ user, target: body, scheduledBrigade: scheduled, monthLocked: locked, now: currentShift(new Date(), config.timeZone) });
   if (!decision.allowed) throw new AppError(locked ? 'LOCKED' : 'FORBIDDEN', decision.reason ?? 'Ruxsat yo‘q');
 
-  await assertItemsExist(Object.keys(body.raw_use), Object.keys(body.product_out), { allowTestOnly: !isCoreBrigade(body.brigade) });
+  // Test-only grades only on hidden added brigades' shifts: open brigades' figures are seen by others.
+  const allowTestOnly = !openBrigades(await getSettings()).has(body.brigade);
+  await assertItemsExist(Object.keys(body.raw_use), Object.keys(body.product_out), { allowTestOnly });
   const ops = [
     ...entryOps(body, 'raw_use', body.raw_use, user, year, month),
     ...entryOps(body, 'product_out', body.product_out, user, year, month),
@@ -214,12 +218,13 @@ shiftsRouter.get('/shift-reports/list', async (req, res) => {
   const { year, month, brigade } = parse(listQuery, req.query);
   const user = currentUser(req);
   const match: Record<string, unknown> = { year, month, kind: { $in: BRIGADE_ENTRY_KINDS } };
+  const open = openBrigades(await getSettings());
   if (brigade) {
-    if (!canReadShift(user, brigade)) throw new AppError('FORBIDDEN', "Bu brigadaning ma'lumotlarini ko'ra olmaysiz");
+    if (!canReadShift(user, brigade, open)) throw new AppError('FORBIDDEN', "Bu brigadaning ma'lumotlarini ko'ra olmaysiz");
     match.brigade = brigade;
   } else if (user.role !== 'superadmin') {
-    // Same visibility as single shifts: a test brigadier sees only their own, core ones only core.
-    match.brigade = isCoreBrigade(user.brigade) ? { $in: [...BRIGADE_NUMBERS] } : user.brigade;
+    // Same visibility as single shifts: open brigades see each other, a hidden one only itself.
+    match.brigade = open.has(user.brigade ?? 0) ? { $in: [...open] } : user.brigade;
   }
   const [entries, products, users] = await Promise.all([
     Entry.find(match).lean(),

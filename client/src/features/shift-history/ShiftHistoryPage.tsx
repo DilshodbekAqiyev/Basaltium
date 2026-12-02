@@ -10,11 +10,11 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useShiftList } from '@/features/shift-entry/api';
 import { useAuth } from '@/features/auth/useAuth';
-import { useBrigades } from '@/hooks/useReference';
+import { useBrigades, useIsSandboxed } from '@/hooks/useReference';
 import { currentYearMonth, formatDateLong, formatDateTime } from '@/lib/dates';
 import { formatPacks, formatTons } from '@/lib/format';
 import { SHIFT_SHORT } from '@/lib/labels';
-import { isCoreBrigade, isTestBrigadier, type BrigadeNumber, type ShiftSummaryDto } from '@/lib/types';
+import { isCoreBrigade, type BrigadeNumber, type ShiftSummaryDto } from '@/lib/types';
 
 const ALL = 'all';
 
@@ -30,17 +30,15 @@ export default function ShiftHistoryPage() {
   const [ym, setYm] = useState(currentYearMonth);
   const [brigade, setBrigade] = useState<BrigadeNumber | null>(null);
   const { user, isSuperadmin } = useAuth();
-  const { brigades: allBrigades, coreBrigades } = useBrigades();
+  const { brigades: allBrigades } = useBrigades();
   // Mirrors the server's visibility: a test brigadier sees only their own brigade, core brigadiers the core ones.
-  const brigades = isSuperadmin
-    ? allBrigades
-    : isCoreBrigade(user.brigade)
-      ? coreBrigades
-      : allBrigades.filter((b) => b.number === user.brigade);
+  const sandboxed = useIsSandboxed(user);
+  // Open brigades (core and shown added ones) see each other read-only; a hidden one sees itself only.
+  const brigades = isSuperadmin ? allBrigades : sandboxed ? allBrigades.filter((b) => b.number === user.brigade) : allBrigades.filter((b) => b.shown);
   const { data, isLoading, error, refetch } = useShiftList(ym.year, ym.month, brigade);
   const rows = [...(data ?? [])].sort((a, b) => (a.date === b.date ? (a.shift === 'day' ? -1 : 1) : a.date < b.date ? 1 : -1));
-  // Totals follow the common report (core brigades); a test brigadier's own list is all test rows.
-  const countedRows = isTestBrigadier(user) ? rows : rows.filter((r) => isCoreBrigade(r.brigade));
+  // Totals follow the common report (core brigades); a hidden brigade's own list is all its rows.
+  const countedRows = sandboxed ? rows : rows.filter((r) => isCoreBrigade(r.brigade));
   const hasExcluded = countedRows.length < rows.length;
   const totals = countedRows.reduce((acc, r) => ({ packs: acc.packs + r.packs, tons: acc.tons + r.tons }), { packs: 0, tons: 0 });
 

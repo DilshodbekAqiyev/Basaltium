@@ -195,7 +195,7 @@ async function workbookValues(data: ArrayBuffer): Promise<unknown[]> {
   });
 }
 
-test('test brigades: added by superadmin, usable by their brigadier, excluded from every common total', async () => {
+test('hidden added brigades: added by superadmin, usable by their brigadier, excluded from every common total', async () => {
   const admin = new Client();
   assert.equal((await admin.call('POST', '/auth/login', { username: 'admin', password: 'admin-pass-123' })).status, 200);
   type Brigade = { number: number; name: string; brigadierName: string; code: string; active: boolean; test: boolean };
@@ -206,7 +206,7 @@ test('test brigades: added by superadmin, usable by their brigadier, excluded fr
   const test5 = { number: 5, name: 'Test brigada', brigadierName: '', code: 'Т', active: true };
   const added = await admin.call<Settings>('PUT', '/settings', { ...settings, brigades: [...settings.brigades, test5] });
   assert.equal(added.status, 200, JSON.stringify(added.error));
-  assert.deepEqual(added.data.brigades.at(-1), { ...test5, test: true });
+  assert.deepEqual(added.data.brigades.at(-1), { ...test5, showInReports: false, test: true });
 
   // Core brigades can be neither removed nor deactivated; brigadiers cannot change settings.
   assert.equal((await admin.call('PUT', '/settings', { ...added.data, brigades: added.data.brigades.slice(1) })).status, 400);
@@ -305,4 +305,103 @@ test('settings save is refused when another admin saved in between', async () =>
   assert.equal(stale.status, 409);
   assert.equal((await admin.call<Settings>('GET', '/settings')).data.texts.lineName, 'Birinchi');
   assert.equal((await admin.call('PUT', '/settings', { ...first.data, texts: { ...first.data.texts, lineName: 'Ikkinchi' } })).status, 200);
+});
+
+test('added brigades show in the in-app report and dashboard only when the superadmin opts in', async () => {
+  const admin = new Client();
+  assert.equal((await admin.call('POST', '/auth/login', { username: 'admin', password: 'admin-pass-123' })).status, 200);
+  type Brigade = { number: number; showInReports: boolean };
+  type Settings = { revision: number; brigades: Brigade[] };
+  // Settings saved before the flag existed: an added brigade without `showInReports` stays hidden.
+  const { SettingsModel } = await import('./models/Period.js');
+  await SettingsModel.updateOne({ key: 'main' }, { $unset: { 'data.brigades.$[b].showInReports': '' } }, { arrayFilters: [{ 'b.number': 5 }] });
+  const migrated = (await admin.call<Settings>('GET', '/settings')).data;
+  assert.deepEqual(migrated.brigades.map((b) => [b.number, b.showInReports]), [[1, true], [2, true], [3, true], [4, true], [5, false]]);
+
+  // Re-open brigade 5 (deactivated earlier), still hidden: its brigadier stays sandboxed.
+  const reopened = await admin.call<Settings>('PUT', '/settings', { ...migrated, brigades: migrated.brigades.map((b) => (b.number === 5 ? { ...b, active: true } : b)) });
+  assert.equal(reopened.status, 200, JSON.stringify(reopened.error));
+  const settings = reopened.data;
+  const b5 = new Client();
+  assert.equal((await b5.call('POST', '/auth/login', { username: 'brig5', password: 'secret12' })).status, 200);
+  const productId = (await admin.call<{ products: { id: string }[] }>('GET', '/catalog')).data.products[1].id;
+  const saved = await b5.call('PUT', '/shift-reports', { date: '2026-10-11', shift: 'day', brigade: 5, raw_use: {}, product_out: { [productId]: 2 } });
+  assert.equal(saved.status, 200, JSON.stringify(saved.error));
+  const b2 = new Client();
+  assert.equal((await b2.call('POST', '/auth/login', { username: 'brig2', password: 'secret12' })).status, 200);
+  assert.equal((await b5.call('GET', '/reports/2026/10')).status, 403);
+  assert.equal((await b5.call('GET', '/shift-reports?date=2026-10-10&shift=day&brigade=1')).status, 403);
+  assert.equal((await b2.call('GET', '/shift-reports?date=2026-10-11&shift=day&brigade=5')).status, 403);
+
+  type Report = Record<string, unknown> & { extraBrigades: { brigades: { number: number }[]; products: { item: { id: string }; produced: number }[]; raws: { total: number }[] } };
+  type Dashboard = Record<string, unknown> & {
+    extraBrigades: { number: number; packs: number; tons: number }[];
+    producedTons: number;
+    producedTonsWithExtras: number;
+    daily: { extraByBrigade: number[] }[];
+  };
+  const core = <T extends Record<string, unknown>>(value: T, keys: string[]) => Object.fromEntries(Object.entries(value).filter(([k]) => !keys.includes(k)));
+  const hiddenReport = (await admin.call<Report>('GET', '/reports/2026/10')).data;
+  const hiddenDashboard = (await admin.call<Dashboard>('GET', '/dashboard?year=2026&month=10')).data;
+  const hiddenExcel = await workbookValues((await admin.call<ArrayBuffer>('GET', '/reports/2026/10/export')).data);
+  assert.deepEqual(hiddenReport.extraBrigades.brigades, []);
+  assert.deepEqual(hiddenDashboard.extraBrigades, []);
+  assert.equal(hiddenDashboard.producedTonsWithExtras, hiddenDashboard.producedTons);
+
+  // Only the superadmin toggles it, and only from the current revision.
+  const show = settings.brigades.map((b) => (b.number === 5 ? { ...b, showInReports: true } : b));
+  assert.equal((await b2.call('PUT', '/settings', { ...settings, brigades: show })).status, 403);
+  assert.equal((await admin.call('PUT', '/settings', { ...settings, revision: settings.revision - 1, brigades: show })).status, 409);
+  const shown = await admin.call<Settings>('PUT', '/settings', { ...settings, brigades: show });
+  assert.equal(shown.status, 200, JSON.stringify(shown.error));
+
+  // Brigade 5 saved 7 + 3 packs and 900 of the first raw on 2026-10-10 (earlier test), 2 packs on 2026-10-11.
+  const visibleReport = (await admin.call<Report>('GET', '/reports/2026/10')).data;
+  assert.deepEqual(visibleReport.extraBrigades.brigades.map((b) => b.number), [5]);
+  assert.deepEqual(visibleReport.extraBrigades.products.map((p) => p.produced).sort(), [2, 3, 7]);
+  assert.deepEqual(visibleReport.extraBrigades.raws.map((r) => r.total), [900]);
+  const visibleDashboard = (await admin.call<Dashboard>('GET', '/dashboard?year=2026&month=10')).data;
+  assert.deepEqual(visibleDashboard.extraBrigades.map((b) => [b.number, b.packs]), [[5, 12]]);
+  assert.ok(visibleDashboard.producedTonsWithExtras > visibleDashboard.producedTons);
+  assert.ok(visibleDashboard.daily[9].extraByBrigade[0] > 0);
+
+  // Core figures and Excel are identical whatever the flag says.
+  assert.deepEqual(core(visibleReport, ['extraBrigades']), core(hiddenReport, ['extraBrigades']));
+  const dashKeys = ['extraBrigades', 'producedTonsWithExtras', 'daily', 'current'];
+  assert.deepEqual(core(visibleDashboard, dashKeys), core(hiddenDashboard, dashKeys));
+  assert.deepEqual(
+    visibleDashboard.daily.map((d) => core(d as Record<string, unknown>, ['extraByBrigade'])),
+    hiddenDashboard.daily.map((d) => core(d as Record<string, unknown>, ['extraByBrigade'])),
+  );
+  assert.deepEqual(await workbookValues((await admin.call<ArrayBuffer>('GET', '/reports/2026/10/export')).data), hiddenExcel);
+
+  // Shown: the brigade reads like a core one both ways, and its new grades are ordinary.
+  assert.equal((await b5.call('GET', '/reports/2026/10')).status, 200);
+  assert.equal((await b5.call('GET', '/dashboard?year=2026&month=10')).status, 200);
+  assert.equal((await b5.call('GET', '/shift-reports?date=2026-10-10&shift=day&brigade=1')).status, 200);
+  assert.equal((await b2.call('GET', '/shift-reports?date=2026-10-11&shift=day&brigade=5')).status, 200);
+  const b5History = await b5.call<{ brigade: number }[]>('GET', '/shift-reports/list?year=2026&month=11');
+  assert.ok(b5History.data.some((s) => s.brigade !== 5), 'a shown brigade lists open brigades');
+  const shownGrade = await b5.call<{ testOnly: boolean }>('POST', '/catalog/products', { density: 46, length: 1200, width: 600, thickness: 50, perPack: 8 });
+  assert.deepEqual([shownGrade.status, shownGrade.data.testOnly], [201, false]);
+
+  // Hidden again: sandboxed and excluded once more, but promoted grades stay ordinary.
+  const hide = await admin.call<Settings>('PUT', '/settings', { ...shown.data, brigades: shown.data.brigades.map((b) => (b.number === 5 ? { ...b, showInReports: false } : b)) });
+  assert.equal(hide.status, 200, JSON.stringify(hide.error));
+  assert.equal((await b5.call('GET', '/reports/2026/10')).status, 403);
+  assert.equal((await b2.call('GET', '/shift-reports?date=2026-10-11&shift=day&brigade=5')).status, 403);
+  assert.deepEqual((await admin.call<Report>('GET', '/reports/2026/10')).data.extraBrigades.brigades, []);
+
+  // A test-only grade used by a hidden brigade becomes ordinary when the brigade is shown, and stays so.
+  const ids = async (c: Client) => (await c.call<{ products: { id: string }[] }>('GET', '/catalog')).data.products.map((p) => p.id);
+  const hiddenGrade = await b5.call<{ id: string; testOnly: boolean }>('POST', '/catalog/products', { density: 45, length: 1200, width: 600, thickness: 50, perPack: 8 });
+  assert.deepEqual([hiddenGrade.status, hiddenGrade.data.testOnly], [201, true]);
+  assert.equal((await b5.call('PUT', '/shift-reports', { date: '2026-10-12', shift: 'day', brigade: 5, raw_use: {}, product_out: { [hiddenGrade.data.id]: 1 } })).status, 200);
+  assert.ok(!(await ids(b2)).includes(hiddenGrade.data.id));
+  const reshow = await admin.call<Settings>('PUT', '/settings', { ...hide.data, brigades: hide.data.brigades.map((b) => (b.number === 5 ? { ...b, showInReports: true } : b)) });
+  assert.equal(reshow.status, 200);
+  assert.ok((await ids(b2)).includes(hiddenGrade.data.id));
+  const rehide = await admin.call('PUT', '/settings', { ...reshow.data, brigades: reshow.data.brigades.map((b) => (b.number === 5 ? { ...b, showInReports: false } : b)) });
+  assert.equal(rehide.status, 200);
+  assert.ok((await ids(b2)).includes(hiddenGrade.data.id), 'hiding the brigade again does not hide the grade');
 });

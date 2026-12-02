@@ -1,7 +1,7 @@
 // Shared, rarely-changing reference data used across many pages.
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
-import { BRIGADE_NUMBERS, isCoreBrigade, type BrigadeNumber, type BrigadeSettings, type CatalogDto, type CurrentShiftDto, type SettingsDto } from '@/lib/types';
+import { BRIGADE_NUMBERS, isCoreBrigade, isSandboxedBrigadier, type BrigadeNumber, type Role, type BrigadeSettings, type CatalogDto, type CurrentShiftDto, type SettingsDto } from '@/lib/types';
 
 export const settingsKey = ['settings'] as const;
 export const catalogKey = ['catalog'] as const;
@@ -11,7 +11,8 @@ export function useSettings() {
   return useQuery({
     queryKey: settingsKey,
     queryFn: ({ signal }) => api.get<SettingsDto>('/settings', undefined, signal),
-    staleTime: 10 * 60_000,
+    // Short: brigade visibility (showInReports) decides a brigadier's nav and access.
+    staleTime: 60_000,
   });
 }
 
@@ -38,7 +39,10 @@ export interface BrigadeInfo {
   code: string;
   brigadierName: string;
   active: boolean;
+  /** Added brigade (number > 4). */
   test: boolean;
+  /** Figures public in the app: core brigades, or an added one the superadmin shows in reports. */
+  shown: boolean;
 }
 
 function toInfo(n: BrigadeNumber, found: BrigadeSettings | undefined): BrigadeInfo {
@@ -49,6 +53,7 @@ function toInfo(n: BrigadeNumber, found: BrigadeSettings | undefined): BrigadeIn
     brigadierName: found?.brigadierName ?? '',
     active: found?.active ?? true,
     test: !isCoreBrigade(n),
+    shown: isCoreBrigade(n) || found?.showInReports === true,
   };
 }
 
@@ -72,4 +77,11 @@ export function useBrigades(): Brigades {
     coreBrigades,
     byNumber: (n) => brigades.find((b) => b.number === n) ?? toInfo(n, undefined),
   };
+}
+
+/** A brigadier of a hidden added brigade: common pages are closed (the server answers 403). */
+export function useIsSandboxed(user: { role: Role; brigade: number | null } | null | undefined): boolean {
+  const { data } = useSettings();
+  // Unknown while settings load: the server still answers 403, so no page is redirected on a guess.
+  return user && data ? isSandboxedBrigadier(user, data.brigades) : false;
 }

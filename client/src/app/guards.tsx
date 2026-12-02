@@ -3,7 +3,8 @@ import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { ErrorState } from '@/components/common/States';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useMe } from '@/features/auth/api';
-import { isTestBrigadier, type Role } from '@/lib/types';
+import { useIsSandboxed } from '@/hooks/useReference';
+import type { Role } from '@/lib/types';
 
 function FullScreenLoader() {
   return (
@@ -40,10 +41,11 @@ export function HomeRoute({ children }: { children: ReactNode }) {
   return <>{children}</>;
 }
 
-/** Common-figures pages: a test-brigade brigadier is sent to shift entry instead of an error. */
+/** Common-figures pages: a hidden added brigade's brigadier is sent to shift entry instead of an error. */
 export function RequireCommonAccess() {
   const { data: user } = useMe();
-  if (user && isTestBrigadier(user)) return <Navigate to="/shift" replace />;
+  const sandboxed = useIsSandboxed(user);
+  if (sandboxed) return <Navigate to="/shift" replace />;
   return <Outlet />;
 }
 

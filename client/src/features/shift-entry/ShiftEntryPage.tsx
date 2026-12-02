@@ -5,9 +5,9 @@ import { EmptyState, ErrorState } from '@/components/common/States';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { useAuth } from '@/features/auth/useAuth';
-import { useCatalog } from '@/hooks/useReference';
+import { useBrigades, useCatalog } from '@/hooks/useReference';
 import { formatDateTime } from '@/lib/dates';
-import { TEST_BRIGADE_NOTE } from '@/lib/labels';
+import { addedBrigadeNote } from '@/lib/labels';
 import { isCoreBrigade, type ShiftReportDto } from '@/lib/types';
 import { useShiftReport } from './api';
 import { ShiftForm } from './ShiftForm';
@@ -16,6 +16,7 @@ import { ShiftSelector } from './ShiftSelector';
 import { useShiftParams } from './useShiftParams';
 
 function ReportStatus({ report }: { report: ShiftReportDto }) {
+  const { byNumber } = useBrigades();
   return (
     <div className="mb-4 flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
@@ -29,7 +30,7 @@ function ReportStatus({ report }: { report: ShiftReportDto }) {
             ? `Oxirgi o'zgarish: ${formatDateTime(report.updatedAt)}${report.updatedBy ? ` · ${report.updatedBy}` : ''}`
             : 'Hali kiritilmagan'}
         </span>
-        {!isCoreBrigade(report.brigade) && <Badge variant="outline">{TEST_BRIGADE_NOTE}</Badge>}
+        {!isCoreBrigade(report.brigade) && <Badge variant="outline">{addedBrigadeNote(byNumber(report.brigade).shown)}</Badge>}
         {report.locked && (
           <Badge variant="secondary">
             <Lock /> Oy yopilgan

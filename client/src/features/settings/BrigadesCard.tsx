@@ -1,11 +1,11 @@
-import { FlaskConical, Plus, Trash2, Users } from 'lucide-react';
+import { Eye, EyeOff, Plus, Trash2, Users } from 'lucide-react';
 import { Field } from '@/components/common/Field';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
-import { TEST_BRIGADE_NOTE, brigadeStyle } from '@/lib/labels';
+import { addedBrigadeNote, brigadeStyle } from '@/lib/labels';
 import type { BrigadeSettings } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { nextCode } from './codeLetter';
@@ -15,7 +15,7 @@ type Props = {
   onChange: (brigades: BrigadeSettings[]) => void;
 };
 
-/** Next unused number after every brigade ever shown here (test brigades start at 5). */
+/** Next unused number after every brigade ever shown here (added brigades start at 5). */
 function nextBrigadeNumber(brigades: BrigadeSettings[]): number {
   return Math.max(4, ...brigades.map((b) => b.number)) + 1;
 }
@@ -24,9 +24,10 @@ export function BrigadesCard({ brigades, onChange }: Props) {
   const patch = (number: number, next: Partial<BrigadeSettings>) =>
     onChange(brigades.map((b) => (b.number === number ? { ...b, ...next } : b)));
 
-  const addTestBrigade = () => {
+  // New brigades start hidden: the superadmin decides when their figures appear in reports.
+  const addBrigade = () => {
     const number = nextBrigadeNumber(brigades);
-    onChange([...brigades, { number, name: `${number}-test brigada`, brigadierName: '', code: 'Т', active: true, test: true }]);
+    onChange([...brigades, { number, name: `${number}-brigada`, brigadierName: '', code: 'Т', active: true, showInReports: false, test: true }]);
   };
 
   // The server refuses to remove a brigade that has entries or users; it can be deactivated instead.
@@ -40,8 +41,9 @@ export function BrigadesCard({ brigades, onChange }: Props) {
         </CardTitle>
         <CardDescription>
           Harf brigadir ismining birinchi harfidan avtomatik olinadi va Excel hisobotida brigada ustunlari sarlavhasi bo'ladi (masalan Д, Ж,
-          У, О). Kerak bo'lsa qo'lda o'zgartiring. Qo'shilgan brigadalar test uchun: ularning ma'lumotlari saqlanadi, lekin umumiy hisobot,
-          ombor qoldig'i va dashboardga kirmaydi.
+          У, О). Kerak bo'lsa qo'lda o'zgartiring. Qo'shilgan brigadalar Excel hisobotiga, ombor qoldig'iga va asosiy jamiga hech qachon
+          kirmaydi. "Hisobotda ko'rsatish" yoqilsa, ular saytdagi oylik hisobot va dashboardda alohida ko'rinadi; o'chiq bo'lsa, yashirin
+          (test) brigada bo'lib qoladi.
         </CardDescription>
       </CardHeader>
       <CardContent className="grid gap-4 md:grid-cols-2">
@@ -52,7 +54,7 @@ export function BrigadesCard({ brigades, onChange }: Props) {
               {b.number}-brigada
               {b.test && (
                 <Badge variant="outline" className="font-normal">
-                  <FlaskConical aria-hidden /> {TEST_BRIGADE_NOTE}
+                  {b.showInReports ? <Eye aria-hidden /> : <EyeOff aria-hidden />} {addedBrigadeNote(b.showInReports)}
                 </Badge>
               )}
             </legend>
@@ -79,6 +81,12 @@ export function BrigadesCard({ brigades, onChange }: Props) {
               </Field>
             </div>
             {b.test && (
+              <label htmlFor={`b${b.number}-show`} className="flex items-center gap-2 text-sm">
+                <Switch id={`b${b.number}-show`} checked={b.showInReports} onCheckedChange={(showInReports) => patch(b.number, { showInReports })} />
+                {b.showInReports ? "Hisobot va dashboardda ko'rsatiladi" : "Yashirin (faqat o'zi ko'radi)"}
+              </label>
+            )}
+            {b.test && (
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <label htmlFor={`b${b.number}-active`} className="flex items-center gap-2 text-sm">
                   <Switch id={`b${b.number}-active`} checked={b.active} onCheckedChange={(active) => patch(b.number, { active })} />
@@ -92,8 +100,8 @@ export function BrigadesCard({ brigades, onChange }: Props) {
           </fieldset>
         ))}
         <div className="md:col-span-2">
-          <Button type="button" variant="outline" className="h-10" onClick={addTestBrigade}>
-            <Plus aria-hidden /> Test brigada qo'shish
+          <Button type="button" variant="outline" className="h-10" onClick={addBrigade}>
+            <Plus aria-hidden /> Brigada qo'shish
           </Button>
         </div>
       </CardContent>
