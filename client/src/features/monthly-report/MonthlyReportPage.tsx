@@ -11,7 +11,7 @@ import { currentYearMonth, monthLabel } from '@/lib/dates';
 import { formatTons } from '@/lib/format';
 import { useMonthReport, usePeriod } from './api';
 import { hideCoreBrigades } from './hideBrigades';
-import { BrigadeSheetActions } from './BrigadeSheetActions';
+import { ALL_BRIGADES, BrigadeSheetActions } from './BrigadeSheetActions';
 import { downloadBrigadeProduct, printBrigadeProduct } from './brigadeProductSheet';
 import { downloadBrigadeRaw, printBrigadeRaw } from './brigadeRawSheet';
 import { ExportButton } from './ExportButton';
@@ -25,6 +25,8 @@ const DEFAULT_WAREHOUSE_CODE = 'С';
 export default function MonthlyReportPage() {
   const { isSuperadmin } = useAuth();
   const [ym, setYm] = useState(currentYearMonth);
+  const [rawBrigade, setRawBrigade] = useState('1');
+  const [productBrigade, setProductBrigade] = useState(ALL_BRIGADES);
   const report = useMonthReport(ym);
   const period = usePeriod(ym);
   const settings = useSettings();
@@ -77,12 +79,17 @@ export default function MonthlyReportPage() {
             </TabsTrigger>
           </TabsList>
           <TabsContent value="raw">
-            <BrigadeSheetActions ym={ym} title="Brigada varag'i (imzo uchun)" download={downloadBrigadeRaw} print={printBrigadeRaw} />
+            <BrigadeSheetActions ym={ym} title="Brigada varag'i (imzo uchun)" brigade={rawBrigade} onBrigadeChange={setRawBrigade} download={downloadBrigadeRaw} print={printBrigadeRaw} />
             <RawReport report={data} warehouseCode={rawCode} brigadeCodes={brigadeCodes} />
           </TabsContent>
           <TabsContent value="product">
-            <BrigadeSheetActions ym={ym} title="Brigada varag'i (imzo uchun)" download={downloadBrigadeProduct} print={printBrigadeProduct} />
-            <ProductReport report={data} warehouseCode={productCode} brigadeCodes={brigadeCodes} />
+            <BrigadeSheetActions ym={ym} title="Brigada varag'i (imzo uchun)" brigade={productBrigade} onBrigadeChange={setProductBrigade} allowAll download={downloadBrigadeProduct} print={printBrigadeProduct} />
+            <ProductReport
+              report={data}
+              warehouseCode={productCode}
+              brigadeCodes={brigadeCodes}
+              brigade={productBrigade === ALL_BRIGADES ? null : Number(productBrigade)}
+            />
           </TabsContent>
           <p className="mt-2 text-xs text-muted-foreground">
             Har kun ustunlari: <b>{rawCode}</b> — ombor (kirim/sotuv), {brigadeCodes.join(', ')} — brigadalar. Jadvalni gorizontal aylantiring.
