@@ -25,7 +25,7 @@ const DEFAULT_WAREHOUSE_CODE = 'С';
 export default function MonthlyReportPage() {
   const { isSuperadmin } = useAuth();
   const [ym, setYm] = useState(currentYearMonth);
-  const [rawBrigade, setRawBrigade] = useState('1');
+  const [rawBrigade, setRawBrigade] = useState(ALL_BRIGADES);
   const [productBrigade, setProductBrigade] = useState(ALL_BRIGADES);
   const report = useMonthReport(ym);
   const period = usePeriod(ym);
@@ -79,8 +79,13 @@ export default function MonthlyReportPage() {
             </TabsTrigger>
           </TabsList>
           <TabsContent value="raw">
-            <BrigadeSheetActions ym={ym} title="Brigada varag'i (imzo uchun)" brigade={rawBrigade} onBrigadeChange={setRawBrigade} download={downloadBrigadeRaw} print={printBrigadeRaw} />
-            <RawReport report={data} warehouseCode={rawCode} brigadeCodes={brigadeCodes} />
+            <BrigadeSheetActions ym={ym} title="Brigada varag'i (imzo uchun)" brigade={rawBrigade} onBrigadeChange={setRawBrigade} allowAll download={downloadBrigadeRaw} print={printBrigadeRaw} />
+            <RawReport
+              report={data}
+              warehouseCode={rawCode}
+              brigadeCodes={brigadeCodes}
+              brigade={rawBrigade === ALL_BRIGADES ? null : Number(rawBrigade)}
+            />
           </TabsContent>
           <TabsContent value="product">
             <BrigadeSheetActions ym={ym} title="Brigada varag'i (imzo uchun)" brigade={productBrigade} onBrigadeChange={setProductBrigade} allowAll download={downloadBrigadeProduct} print={printBrigadeProduct} />

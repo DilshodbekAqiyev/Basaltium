@@ -9,7 +9,17 @@ type Props = {
   report: MonthReportDto;
   warehouseCode: string;
   brigadeCodes: string[];
+  /** 1-based brigade whose consumption only is listed; null lists every raw material. */
+  brigade: number | null;
 };
+
+/** What a one-brigade view needs: its index in the per-brigade arrays and the tons it produced. */
+interface BrigadeView {
+  index: number;
+  tons: number;
+}
+
+const perTonOf = (amount: number, view: BrigadeView): number | null => (view.tons > 0 ? amount / view.tons : null);
 
 function displayed(value: number | null, mode: NormDisplay): GridValue {
   if (mode === 'dash') return '—';
@@ -27,9 +37,11 @@ function perTonCell(perTon: number | null, norm: number | null, mode: NormDispla
   return { value, className: 'text-success-ink' };
 }
 
-function itemRow(row: RawRow): GridRow {
+function itemRow(row: RawRow, view: BrigadeView | null): GridRow {
   const { item } = row;
   const stock = item.trackStock;
+  const amount = view ? (row.byBrigade[view.index] ?? 0) : row.total;
+  const perTon = view ? perTonOf(amount, view) : row.perTon;
   return {
     key: item.id,
     variant: 'item',
@@ -38,11 +50,11 @@ function itemRow(row: RawRow): GridRow {
     days: row.days,
     cells: [
       displayed(item.norm, item.normDisplay),
-      perTonCell(row.perTon, item.norm, item.perTonDisplay),
+      perTonCell(perTon, item.norm, item.perTonDisplay),
       stock ? row.opening : '',
       stock ? row.incoming : '',
       ...row.byBrigade,
-      row.total,
+      amount,
       stock ? row.closing : '',
     ],
   };
@@ -70,20 +82,41 @@ function buildColumns(brigadeCodes: string[]): GridColumn[] {
   ];
 }
 
-function buildRows(report: MonthReportDto): GridRow[] {
+/** A subtotal of just the listed raw materials, for one brigade's own view. */
+function brigadeSubtotal(sub: RawSubtotal, shown: RawRow[], view: BrigadeView): RawSubtotal {
+  const sum = (pick: (r: RawRow) => number): number => shown.reduce((acc, r) => acc + pick(r), 0);
+  const total = sum((r) => r.byBrigade[view.index] ?? 0);
+  const byBrigade = sub.byBrigade.map((_, i) => sum((r) => r.byBrigade[i] ?? 0));
+  return {
+    ...sub,
+    byBrigade,
+    total,
+    perTon: perTonOf(total, view),
+    opening: sum((r) => (r.item.trackStock ? r.opening : 0)),
+    incoming: sum((r) => (r.item.trackStock ? r.incoming : 0)),
+    closing: sum((r) => (r.item.trackStock ? r.closing : 0)),
+  };
+}
+
+function buildRows(report: MonthReportDto, brigade: number | null): GridRow[] {
+  const view: BrigadeView | null = brigade === null ? null : { index: brigade - 1, tons: report.brigadeProductionTons[brigade - 1] ?? 0 };
   const rows: GridRow[] = [];
   for (const section of report.rawSections) {
-    if (section.rows.length === 0) continue;
+    const shown = view ? section.rows.filter((r) => (r.byBrigade[view.index] ?? 0) !== 0) : section.rows;
+    if (shown.length === 0) continue;
     rows.push({ key: `sec-${section.section}`, variant: 'section', label: RAW_SECTION_LABELS[section.section], cells: [], days: null });
-    rows.push(...section.rows.map(itemRow));
-    if (section.subtotal) rows.push(subtotalRow(section.subtotal, `Jami: ${RAW_SECTION_LABELS[section.section].toLowerCase()}`));
+    rows.push(...shown.map((r) => itemRow(r, view)));
+    if (section.subtotal) {
+      const sub = view ? brigadeSubtotal(section.subtotal, shown, view) : section.subtotal;
+      rows.push(subtotalRow(sub, `Jami: ${RAW_SECTION_LABELS[section.section].toLowerCase()}`));
+    }
   }
   return rows;
 }
 
-function RawReportImpl({ report, warehouseCode, brigadeCodes }: Props) {
+function RawReportImpl({ report, warehouseCode, brigadeCodes, brigade }: Props) {
   const columns = useMemo(() => buildColumns(brigadeCodes), [brigadeCodes]);
-  const rows = useMemo(() => buildRows(report), [report]);
+  const rows = useMemo(() => buildRows(report, brigade), [report, brigade]);
   const dayCodes = useMemo(() => [warehouseCode, ...brigadeCodes], [warehouseCode, brigadeCodes]);
 
   return (
