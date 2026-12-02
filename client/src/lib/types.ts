@@ -14,10 +14,10 @@ export const MAX_BRIGADE_NUMBER = 99;
  */
 export function isSandboxedBrigadier(
   user: { role: Role; brigade: number | null },
-  brigades: readonly Pick<BrigadeSettings, 'number' | 'showInReports'>[],
+  brigades: readonly Pick<BrigadeSettings, 'number' | 'showInReports' | 'showInDashboard'>[],
 ): boolean {
   if (user.role !== 'brigadier' || isCoreBrigade(user.brigade)) return false;
-  return !brigades.some((b) => b.number === user.brigade && b.showInReports);
+  return !brigades.some((b) => b.number === user.brigade && (b.showInReports || b.showInDashboard));
 }
 
 /** Test brigades (number > 4) store data normally but never reach common totals. */
@@ -102,6 +102,8 @@ export interface BrigadeSettings {
   active: boolean;
   /** Added brigades: shown as extra columns in the in-app report and dashboard (never in Excel). Core: always true. */
   showInReports: boolean;
+  /** Same for the dashboard. Core brigades may be hidden from either place (display only: totals stay). */
+  showInDashboard: boolean;
   /** Set by the server for number > 4; ignored on save. */
   test: boolean;
 }
@@ -308,7 +310,7 @@ export interface DashboardDto {
   producedPacks: number;
   producedM3: number;
   /** Core brigades only: test brigades never reach the dashboard. */
-  brigades: { number: CoreBrigadeNumber; name: string; code: string; packs: number; tons: number; shifts: number }[];
+  brigades: { number: CoreBrigadeNumber; name: string; code: string; packs: number; tons: number; shifts: number; shown: boolean }[];
   /** Added brigades shown in reports, beside the core figures (not in producedTons). */
   extraBrigades: { number: BrigadeNumber; name: string; code: string; packs: number; tons: number; shifts: number }[];
   producedTonsWithExtras: number;

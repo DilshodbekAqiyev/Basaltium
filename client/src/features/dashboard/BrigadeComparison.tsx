@@ -17,7 +17,7 @@ const EXTRA_BRIGADE_COLOR = 'var(--muted-foreground)';
 const colorOf = (n: number): string => (isCoreBrigade(n) ? BRIGADE_CHART_COLORS[n] : EXTRA_BRIGADE_COLOR);
 
 export function BrigadeComparison({ brigades: core, extraBrigades }: Props) {
-  const brigades = [...core, ...extraBrigades];
+  const brigades = [...core.filter((b) => b.shown), ...extraBrigades];
   const data = brigades.map((b) => ({ ...b, label: b.name || `${b.number}-brigada` }));
   const maxTons = Math.max(...brigades.map((b) => b.tons), 0);
 

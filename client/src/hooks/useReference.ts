@@ -41,8 +41,12 @@ export interface BrigadeInfo {
   active: boolean;
   /** Added brigade (number > 4). */
   test: boolean;
-  /** Figures public in the app: core brigades, or an added one the superadmin shows in reports. */
+  /** Figures public in the app: core brigades, or an added one the superadmin shows somewhere. */
   shown: boolean;
+  /** The superadmin's choice for the in-app monthly report. */
+  inReport: boolean;
+  /** The superadmin's choice for the dashboard. */
+  inDashboard: boolean;
 }
 
 function toInfo(n: BrigadeNumber, found: BrigadeSettings | undefined): BrigadeInfo {
@@ -53,7 +57,9 @@ function toInfo(n: BrigadeNumber, found: BrigadeSettings | undefined): BrigadeIn
     brigadierName: found?.brigadierName ?? '',
     active: found?.active ?? true,
     test: !isCoreBrigade(n),
-    shown: isCoreBrigade(n) || found?.showInReports === true,
+    shown: isCoreBrigade(n) || found?.showInReports === true || found?.showInDashboard === true,
+    inReport: found ? found.showInReports : isCoreBrigade(n),
+    inDashboard: found ? found.showInDashboard : isCoreBrigade(n),
   };
 }
 

@@ -5,7 +5,7 @@ import { Entry } from '../models/Entry.js';
 import { daysInMonth } from '../domain/time.js';
 import type { BrigadeSettings, ProductDto, RawMaterialDto, SettingsDto } from '../domain/types.js';
 import { listProducts, listRaws } from './catalog.js';
-import { visibleExtraBrigades } from './settings.js';
+import { visibleExtraBrigades, type ExtraSection } from './settings.js';
 
 /** day index 0..days-1 → one value per visible extra brigade (same order as `brigades`). */
 type ExtraDayCells = (number | null)[][];
@@ -82,8 +82,8 @@ export function emptyExtraReport(): ExtraBrigadesReport {
   return { brigades: [], raws: [], products: [], productTotals: { byBrigade: [], produced: 0, tons: 0, m2: 0, m3: 0 }, brigadeProductionTons: [] };
 }
 
-export async function loadExtraBrigades(year: number, month: number, settings: SettingsDto): Promise<ExtraBrigadesReport> {
-  const visible = visibleExtraBrigades(settings);
+export async function loadExtraBrigades(year: number, month: number, settings: SettingsDto, section: ExtraSection): Promise<ExtraBrigadesReport> {
+  const visible = visibleExtraBrigades(settings, section);
   if (visible.length === 0) return emptyExtraReport();
   const brigadeIndex = new Map(visible.map((b, i) => [b.number, i]));
   const days = daysInMonth(year, month);

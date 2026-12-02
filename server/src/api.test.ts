@@ -222,7 +222,7 @@ test('hidden added brigades: added by superadmin, usable by their brigadier, exc
   const test5 = { number: 5, name: 'Test brigada', brigadierName: '', code: 'Т', active: true };
   const added = await admin.call<Settings>('PUT', '/settings', { ...settings, brigades: [...settings.brigades, test5] });
   assert.equal(added.status, 200, JSON.stringify(added.error));
-  assert.deepEqual(added.data.brigades.at(-1), { ...test5, showInReports: false, test: true });
+  assert.deepEqual(added.data.brigades.at(-1), { ...test5, showInReports: false, showInDashboard: false, test: true });
 
   // Core brigades can be neither removed nor deactivated; brigadiers cannot change settings.
   assert.equal((await admin.call('PUT', '/settings', { ...added.data, brigades: added.data.brigades.slice(1) })).status, 400);
@@ -365,7 +365,7 @@ test('added brigades show in the in-app report and dashboard only when the super
   assert.equal(hiddenDashboard.producedTonsWithExtras, hiddenDashboard.producedTons);
 
   // Only the superadmin toggles it, and only from the current revision.
-  const show = settings.brigades.map((b) => (b.number === 5 ? { ...b, showInReports: true } : b));
+  const show = settings.brigades.map((b) => (b.number === 5 ? { ...b, showInReports: true, showInDashboard: true } : b));
   assert.equal((await b2.call('PUT', '/settings', { ...settings, brigades: show })).status, 403);
   assert.equal((await admin.call('PUT', '/settings', { ...settings, revision: settings.revision - 1, brigades: show })).status, 409);
   const shown = await admin.call<Settings>('PUT', '/settings', { ...settings, brigades: show });
@@ -402,7 +402,7 @@ test('added brigades show in the in-app report and dashboard only when the super
   assert.deepEqual([shownGrade.status, shownGrade.data.testOnly], [201, false]);
 
   // Hidden again: sandboxed and excluded once more, but promoted grades stay ordinary.
-  const hide = await admin.call<Settings>('PUT', '/settings', { ...shown.data, brigades: shown.data.brigades.map((b) => (b.number === 5 ? { ...b, showInReports: false } : b)) });
+  const hide = await admin.call<Settings>('PUT', '/settings', { ...shown.data, brigades: shown.data.brigades.map((b) => (b.number === 5 ? { ...b, showInReports: false, showInDashboard: false } : b)) });
   assert.equal(hide.status, 200, JSON.stringify(hide.error));
   assert.equal((await b5.call('GET', '/reports/2026/10')).status, 403);
   assert.equal((await b2.call('GET', '/shift-reports?date=2026-10-11&shift=day&brigade=5')).status, 403);
@@ -414,10 +414,26 @@ test('added brigades show in the in-app report and dashboard only when the super
   assert.deepEqual([hiddenGrade.status, hiddenGrade.data.testOnly], [201, true]);
   assert.equal((await b5.call('PUT', '/shift-reports', { date: '2026-10-12', shift: 'day', brigade: 5, raw_use: {}, product_out: { [hiddenGrade.data.id]: 1 } })).status, 200);
   assert.ok(!(await ids(b2)).includes(hiddenGrade.data.id));
-  const reshow = await admin.call<Settings>('PUT', '/settings', { ...hide.data, brigades: hide.data.brigades.map((b) => (b.number === 5 ? { ...b, showInReports: true } : b)) });
+  const reshow = await admin.call<Settings>('PUT', '/settings', { ...hide.data, brigades: hide.data.brigades.map((b) => (b.number === 5 ? { ...b, showInReports: true, showInDashboard: true } : b)) });
   assert.equal(reshow.status, 200);
   assert.ok((await ids(b2)).includes(hiddenGrade.data.id));
-  const rehide = await admin.call('PUT', '/settings', { ...reshow.data, brigades: reshow.data.brigades.map((b) => (b.number === 5 ? { ...b, showInReports: false } : b)) });
+  const rehide = await admin.call('PUT', '/settings', { ...reshow.data, brigades: reshow.data.brigades.map((b) => (b.number === 5 ? { ...b, showInReports: false, showInDashboard: false } : b)) });
   assert.equal(rehide.status, 200);
   assert.ok((await ids(b2)).includes(hiddenGrade.data.id), 'hiding the brigade again does not hide the grade');
+
+  // Report and dashboard are separate choices, for core brigades too; totals never change.
+  type Dash = { producedTons: number; brigades: { number: number; shown: boolean }[]; extraBrigades: { number: number }[] };
+  const baseline = (await admin.call<Dash>('GET', '/dashboard?year=2026&month=10')).data;
+  const split = rehide.data as Settings & { brigades: (Brigade & { showInDashboard: boolean })[] };
+  const splitSave = await admin.call<Settings>('PUT', '/settings', {
+    ...split,
+    brigades: split.brigades.map((b) => (b.number === 5 ? { ...b, showInDashboard: true } : b.number === 2 ? { ...b, showInDashboard: false } : b)),
+  });
+  assert.equal(splitSave.status, 200, JSON.stringify(splitSave.error));
+  const splitDash = (await admin.call<Dash>('GET', '/dashboard?year=2026&month=10')).data;
+  assert.deepEqual(splitDash.extraBrigades.map((b) => b.number), [5]);
+  assert.deepEqual(splitDash.brigades.map((b) => [b.number, b.shown]), [[1, true], [2, false], [3, true], [4, true]]);
+  assert.equal(splitDash.producedTons, baseline.producedTons);
+  assert.deepEqual((await admin.call<Report>('GET', '/reports/2026/10')).data.extraBrigades.brigades, []);
+  assert.equal((await b5.call('GET', '/dashboard?year=2026&month=10')).status, 200, 'shown on the dashboard alone opens the common pages');
 });

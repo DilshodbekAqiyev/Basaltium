@@ -118,7 +118,7 @@ reportsRouter.get('/reports/:year/:month', async (req, res) => {
   const { year, month } = parse(yearMonthSchema, req.params);
   const [data, settings] = await Promise.all([new ReportLoader().month(year, month), getSettings()]);
   // Extras sit beside the core report; the exporter below only ever gets `data.report`.
-  ok(res, { ...data.report, locked: data.locked, extraBrigades: await loadExtraBrigades(year, month, settings) });
+  ok(res, { ...data.report, locked: data.locked, extraBrigades: await loadExtraBrigades(year, month, settings, 'report') });
 });
 
 reportsRouter.get('/reports/:year/:month/export', async (req, res) => {
@@ -149,7 +149,7 @@ reportsRouter.get('/dashboard', async (req, res) => {
       { $group: { _id: { brigade: '$brigade', date: '$date', shift: '$shift' } } },
       { $group: { _id: '$_id.brigade', shifts: { $sum: 1 } } },
     ]),
-    loadExtraBrigades(year, month, settings),
+    loadExtraBrigades(year, month, settings, 'dashboard'),
   ]);
   const { report } = data;
   const productRows = report.productSections.flatMap((s) => s.rows);
@@ -185,6 +185,8 @@ reportsRouter.get('/dashboard', async (req, res) => {
       packs: productRows.reduce((acc, r) => acc + r.byBrigade[i], 0),
       tons: report.brigadeProductionTons[i],
       shifts: shiftCounts.find((s) => s._id === b.number)?.shifts ?? 0,
+      // Display only: the totals above still include a core brigade the superadmin hid here.
+      shown: b.showInDashboard,
     })),
     extraBrigades: extras.brigades.map((b, j) => ({
       ...b,

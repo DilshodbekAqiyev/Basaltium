@@ -90,6 +90,8 @@ export interface BrigadeSettings {
    * the in-app monthly report and dashboard. Never affects Excel, core totals or warehouse stock.
    */
   showInReports: boolean;
+  /** Same choice for the dashboard. Core brigades may be hidden from either place (display only: totals stay). */
+  showInDashboard: boolean;
   /** Derived (number > 4): test brigades never reach common totals. Ignored on input. */
   test: boolean;
 }

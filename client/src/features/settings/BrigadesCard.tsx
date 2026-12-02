@@ -27,7 +27,7 @@ export function BrigadesCard({ brigades, onChange }: Props) {
   // New brigades start hidden: the superadmin decides when their figures appear in reports.
   const addBrigade = () => {
     const number = nextBrigadeNumber(brigades);
-    onChange([...brigades, { number, name: `${number}-brigada`, brigadierName: '', code: 'Т', active: true, showInReports: false, test: true }]);
+    onChange([...brigades, { number, name: `${number}-brigada`, brigadierName: '', code: 'Т', active: true, showInReports: false, showInDashboard: false, test: true }]);
   };
 
   // The server refuses to remove a brigade that has entries or users; it can be deactivated instead.
@@ -42,8 +42,8 @@ export function BrigadesCard({ brigades, onChange }: Props) {
         <CardDescription>
           Harf brigadir ismining birinchi harfidan avtomatik olinadi va Excel hisobotida brigada ustunlari sarlavhasi bo'ladi (masalan Д, Ж,
           У, О). Kerak bo'lsa qo'lda o'zgartiring. Qo'shilgan brigadalar Excel hisobotiga, ombor qoldig'iga va asosiy jamiga hech qachon
-          kirmaydi. "Hisobotda ko'rsatish" yoqilsa, ular saytdagi oylik hisobot va dashboardda alohida ko'rinadi; o'chiq bo'lsa, yashirin
-          (test) brigada bo'lib qoladi.
+          kirmaydi. Har bir brigada uchun oylik hisobot va dashboardda ko'rinishini alohida tanlang. 1–4 brigadani yashirsangiz, faqat
+          ustun va kartalar yashiriladi: jami, ombor va Excel o'zgarmaydi.
         </CardDescription>
       </CardHeader>
       <CardContent className="grid gap-4 md:grid-cols-2">
@@ -80,12 +80,16 @@ export function BrigadesCard({ brigades, onChange }: Props) {
                 />
               </Field>
             </div>
-            {b.test && (
+            <div className="grid gap-2">
               <label htmlFor={`b${b.number}-show`} className="flex items-center gap-2 text-sm">
                 <Switch id={`b${b.number}-show`} checked={b.showInReports} onCheckedChange={(showInReports) => patch(b.number, { showInReports })} />
-                {b.showInReports ? "Hisobot va dashboardda ko'rsatiladi" : "Yashirin (faqat o'zi ko'radi)"}
+                {b.showInReports ? "Oylik hisobotda ko'rsatiladi" : "Oylik hisobotda yashirin"}
               </label>
-            )}
+              <label htmlFor={`b${b.number}-dash`} className="flex items-center gap-2 text-sm">
+                <Switch id={`b${b.number}-dash`} checked={b.showInDashboard} onCheckedChange={(showInDashboard) => patch(b.number, { showInDashboard })} />
+                {b.showInDashboard ? "Dashboardda ko'rsatiladi" : 'Dashboardda yashirin'}
+              </label>
+            </div>
             {b.test && (
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <label htmlFor={`b${b.number}-active`} className="flex items-center gap-2 text-sm">

@@ -13,7 +13,7 @@ export function DailyProduction({ daily }: { daily: DashboardDto['daily'] }) {
   const data = daily.map((d) => {
     const row: Record<string, number | string> = { date: d.date, day: parseYmd(d.date).day };
     BRIGADE_NUMBERS.forEach((n, i) => {
-      row[`b${n}`] = d.byBrigade[i] ?? 0;
+      if (byNumber(n).inDashboard) row[`b${n}`] = d.byBrigade[i] ?? 0;
     });
     return row;
   });
@@ -53,7 +53,7 @@ export function DailyProduction({ daily }: { daily: DashboardDto['daily'] }) {
                   }
                 />
                 <Legend iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 12 }} />
-                {BRIGADE_NUMBERS.map((n) => (
+                {BRIGADE_NUMBERS.filter((n) => byNumber(n).inDashboard).map((n) => (
                   <Bar key={n} dataKey={`b${n}`} name={byNumber(n).name} stackId="t" fill={BRIGADE_CHART_COLORS[n]} maxBarSize={22} />
                 ))}
               </BarChart>

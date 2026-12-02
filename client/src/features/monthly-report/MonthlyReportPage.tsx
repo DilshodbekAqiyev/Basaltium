@@ -10,6 +10,7 @@ import { useBrigades, useSettings } from '@/hooks/useReference';
 import { currentYearMonth, monthLabel } from '@/lib/dates';
 import { formatTons } from '@/lib/format';
 import { useMonthReport, usePeriod } from './api';
+import { hideCoreBrigades } from './hideBrigades';
 import { ExportButton } from './ExportButton';
 import { ExtraBrigadesReport } from './ExtraBrigadesReport';
 import { LockControl } from './LockControl';
@@ -26,11 +27,13 @@ export default function MonthlyReportPage() {
   const settings = useSettings();
   const { coreBrigades: brigades } = useBrigades();
   // Stable identity so the memoized report grids skip re-rendering when nothing they show changed.
-  const codesKey = brigades.map((b) => b.code).join('');
-  const brigadeCodes = useMemo(() => codesKey.split(''), [codesKey]);
+  const visibleKey = brigades.map((b) => (b.inReport ? '1' : '0')).join('');
+  const codesKey = JSON.stringify(brigades.filter((b) => b.inReport).map((b) => b.code));
+  const brigadeCodes = useMemo(() => JSON.parse(codesKey) as string[], [codesKey]);
   const rawCode = settings.data?.warehouse.rawCode || DEFAULT_WAREHOUSE_CODE;
   const productCode = settings.data?.warehouse.productCode || DEFAULT_WAREHOUSE_CODE;
-  const data = report.data;
+  const rawData = report.data;
+  const data = useMemo(() => rawData && hideCoreBrigades(rawData, [...visibleKey].map((c) => c === '1')), [rawData, visibleKey]);
   const locked = period.data?.locked ?? data?.locked ?? false;
   const isEmpty = data !== undefined && data.rawSections.every((s) => s.rows.length === 0) && data.productSections.every((s) => s.rows.length === 0);
 
