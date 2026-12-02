@@ -13,6 +13,7 @@ import { currentShift, daysInMonth, generateRotation, isoDate, parseIsoDate, typ
 import { type BrigadeNumber, type EntryKind, type Shift } from '../domain/types.js';
 import { canReadShift, canWriteShift } from '../services/permissions.js';
 import { assertBrigade, getSettings, openBrigades } from '../services/settings.js';
+import { buildScheduleWorkbook } from '../export/scheduleSheet.js';
 import { isMonthLocked } from '../services/reports.js';
 import { audit } from '../services/audit.js';
 import { brigadeNumberSchema, coreBrigadeSchema, dateSchema, qtyRecordSchema, shiftSchema, yearMonthSchema } from './schemas.js';
@@ -43,6 +44,22 @@ async function monthAssignments(year: number, month: number) {
 shiftsRouter.get('/schedule', async (req, res) => {
   const { year, month } = parse(yearMonthSchema, req.query);
   ok(res, { assignments: await monthAssignments(year, month) });
+});
+
+shiftsRouter.get('/schedule/export', async (req, res) => {
+  const { year, month } = parse(yearMonthSchema, req.query);
+  const [assignments, settings] = await Promise.all([monthAssignments(year, month), getSettings()]);
+  const buffer = await buildScheduleWorkbook({
+    year,
+    month,
+    assignments,
+    companyName: settings.texts.companyName,
+    today: currentShift(new Date(), config.timeZone).date,
+  });
+  res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  res.setHeader('Content-Disposition', `attachment; filename="smena_jadvali_${year}_${String(month).padStart(2, '0')}.xlsx"`);
+  res.setHeader('Cache-Control', 'no-store');
+  res.send(buffer);
 });
 
 const scheduleUpdateSchema = z.object({

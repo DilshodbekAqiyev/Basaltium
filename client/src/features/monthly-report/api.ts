@@ -1,5 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ApiError, api, buildUrl, isEnvelope, notifyUnauthorized } from '@/lib/api';
+import { api } from '@/lib/api';
+import { downloadFile } from '@/lib/download';
 import { MONTH_NAMES, type YearMonth } from '@/lib/dates';
 import type { MonthReportDto, OpeningsInput, PeriodDto } from '@/lib/types';
 
@@ -15,42 +16,9 @@ export function exportFileName({ year, month }: YearMonth): string {
   return `Hisobot_${MONTH_NAMES[month - 1]}_${year}.xlsx`;
 }
 
-async function exportErrorMessage(response: Response): Promise<string> {
-  const fallback = `Faylni yuklab bo'lmadi (${response.status})`;
-  try {
-    const payload: unknown = await response.json();
-    return isEnvelope(payload) && !payload.success ? payload.error.message : fallback;
-  } catch {
-    return fallback;
-  }
-}
-
-/** Fetches the month's .xlsx with the session cookie and saves it; 401 ends the session like any API call. */
-export async function downloadMonthExport(ym: YearMonth, textsBrigade?: number): Promise<void> {
-  let response: Response;
-  try {
-    response = await fetch(buildUrl(`/reports/${ym.year}/${ym.month}/export${textsBrigade ? `?brigade=${textsBrigade}` : ''}`), { credentials: 'include' });
-  } catch {
-    throw new ApiError("Server bilan aloqa yo'q. Internetni tekshiring.", 0, 'NETWORK');
-  }
-  if (response.status === 401) {
-    notifyUnauthorized();
-    throw new ApiError('Tizimga kiring', 401, 'UNAUTHENTICATED');
-  }
-  if (!response.ok) throw new ApiError(await exportErrorMessage(response), response.status, 'EXPORT');
-
-  const url = URL.createObjectURL(await response.blob());
-  try {
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = exportFileName(ym);
-    document.body.append(link);
-    link.click();
-    link.remove();
-  } finally {
-    // Revoke after the click has been dispatched; the download keeps its own reference.
-    window.setTimeout(() => URL.revokeObjectURL(url), 0);
-  }
+/** Fetches the month's .xlsx with the session cookie and saves it. */
+export function downloadMonthExport(ym: YearMonth, textsBrigade?: number): Promise<void> {
+  return downloadFile(`/reports/${ym.year}/${ym.month}/export${textsBrigade ? `?brigade=${textsBrigade}` : ''}`, exportFileName(ym));
 }
 
 export const periodKey = ({ year, month }: YearMonth) => ['period', year, month] as const;

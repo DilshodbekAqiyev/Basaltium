@@ -1,17 +1,20 @@
+import { Download, Printer } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { BrigadeChip } from '@/components/common/BrigadeChip';
 import { MonthPicker } from '@/components/common/MonthPicker';
 import { PageHeader } from '@/components/common/PageHeader';
 import { ErrorState } from '@/components/common/States';
+import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useAuth } from '@/features/auth/useAuth';
-import { useBrigades } from '@/hooks/useReference';
-import { errorMessage } from '@/lib/api';
-import { currentYearMonth } from '@/lib/dates';
+import { useBrigades, useSettings } from '@/hooks/useReference';
+import { ApiError, errorMessage } from '@/lib/api';
+import { currentYearMonth, todayYmd } from '@/lib/dates';
 import type { BrigadeNumber, Shift } from '@/lib/types';
-import { useSchedule, useUpdateSchedule } from './api';
+import { downloadScheduleExport, useSchedule, useUpdateSchedule } from './api';
 import { GenerateDialog } from './GenerateDialog';
+import { printSchedule } from './printSchedule';
 import { ScheduleGrid } from './ScheduleGrid';
 
 export default function SchedulePage() {
@@ -19,6 +22,8 @@ export default function SchedulePage() {
   const [ym, setYm] = useState(currentYearMonth);
   const schedule = useSchedule(ym);
   const update = useUpdateSchedule();
+  const settings = useSettings();
+  const [isDownloading, setIsDownloading] = useState(false);
   // Only core brigades are scheduled; test brigades enter shifts without one.
   const { coreBrigades: brigades } = useBrigades();
   const assignments = schedule.data?.assignments ?? [];
@@ -29,6 +34,24 @@ export default function SchedulePage() {
       onSuccess: () => toast.success('Jadval yangilandi'),
       onError: (error) => toast.error(errorMessage(error)),
     });
+  };
+
+  const companyName = settings.data?.texts.companyName ?? '';
+
+  const handleDownload = async () => {
+    setIsDownloading(true);
+    try {
+      await downloadScheduleExport(ym);
+    } catch (error) {
+      // 401 is handled globally (redirect to /login); everything else is reported here.
+      if (!(error instanceof ApiError && error.isUnauthenticated)) toast.error(errorMessage(error));
+    } finally {
+      setIsDownloading(false);
+    }
+  };
+
+  const handlePrint = () => {
+    if (!printSchedule(companyName, ym, assignments, todayYmd())) toast.error("Chop etish oynasi bloklandi: brauzerda oynalarga ruxsat bering");
   };
 
   const counts = brigades.map((b) => ({ ...b, count: assignments.filter((a) => a.brigade === b.number).length }));
@@ -43,6 +66,12 @@ export default function SchedulePage() {
         actions={
           <>
             <MonthPicker value={ym} onChange={setYm} />
+            <Button type="button" variant="outline" size="lg" disabled={isDownloading || !schedule.data} onClick={() => void handleDownload()}>
+              <Download /> Excel
+            </Button>
+            <Button type="button" variant="outline" size="lg" disabled={!schedule.data} onClick={handlePrint}>
+              <Printer /> Chop etish
+            </Button>
             {isSuperadmin && <GenerateDialog key={`${ym.year}-${ym.month}`} ym={ym} />}
           </>
         }

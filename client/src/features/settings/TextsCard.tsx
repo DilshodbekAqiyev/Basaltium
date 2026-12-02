@@ -35,6 +35,7 @@ type ListKey = {
 }[keyof ReportTexts];
 
 const TEXT_FIELDS: { key: TextKey; label: string; help: string }[] = [
+  { key: 'companyName', label: 'Kompaniya nomi', help: 'Smena jadvali (иш графиги) sarlavhasida' },
   { key: 'lineName', label: 'Liniya nomi', help: 'Hisobot sarlavhasidagi ishlab chiqarish liniyasi nomi' },
   { key: 'rawApproveWord', label: "Xom ashyo: «Tasdiqlayman» so'zi", help: "Xom ashyo varag'i yuqori o'ng burchagi" },
   { key: 'rawApproverLine', label: 'Xom ashyo: tasdiqlovchi', help: 'Lavozim va F.I.Sh.' },

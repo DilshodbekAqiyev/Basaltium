@@ -1,8 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
-import type { YearMonth } from '@/lib/dates';
+import { MONTH_NAMES, type YearMonth } from '@/lib/dates';
+import { downloadFile } from '@/lib/download';
 import { currentShiftKey } from '@/hooks/useReference';
 import type { GenerateScheduleInput, ScheduleAssignment, ScheduleDto } from '@/lib/types';
+
+/** Downloads the month's schedule as a print-ready .xlsx. */
+export function downloadScheduleExport({ year, month }: YearMonth): Promise<void> {
+  return downloadFile(`/schedule/export?year=${year}&month=${month}`, `Smena_jadvali_${MONTH_NAMES[month - 1]}_${year}.xlsx`);
+}
 
 export function useSchedule({ year, month }: YearMonth) {
   return useQuery({

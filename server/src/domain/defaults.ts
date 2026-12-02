@@ -120,6 +120,7 @@ export const DEFAULT_SETTINGS: SettingsDto = {
     productCode: 'С',
   },
   texts: {
+    companyName: '"Сурхон Сендвич" МЧЖ',
     lineName: '2-бригада',
     rawApprovalDateLine: '"____" _______________{year} й.',
     rawApproveWord: '"Тастиклайман"',

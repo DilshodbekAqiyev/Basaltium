@@ -120,6 +120,8 @@ export interface WarehouseSettings {
 }
 
 export interface ReportTexts {
+  /** Company name in the shift schedule title. */
+  companyName: string;
   lineName: string;
   rawApprovalDateLine: string;
   rawApproveWord: string;

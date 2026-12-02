@@ -456,3 +456,29 @@ test('added brigades show in the in-app report and dashboard only when the super
   assert.equal(omitted.status, 200, JSON.stringify(omitted.error));
   assert.ok(JSON.stringify(await workbookValues((await admin.call<ArrayBuffer>('GET', '/reports/2026/10/export?brigade=1')).data)).includes('LINE-OF-BRIGADE-ONE'));
 });
+
+test('shift schedule exports to a print-ready workbook', async () => {
+  const admin = new Client();
+  assert.equal((await admin.call('POST', '/auth/login', { username: 'admin', password: 'admin-pass-123' })).status, 200);
+  const put = await admin.call('PUT', '/schedule', {
+    assignments: [
+      { date: '2026-12-01', shift: 'day', brigade: 1 },
+      { date: '2026-12-01', shift: 'night', brigade: 3 },
+    ],
+  });
+  assert.equal(put.status, 200, JSON.stringify(put.error));
+  const exported = await admin.call<ArrayBuffer>('GET', '/schedule/export?year=2026&month=12');
+  assert.equal(exported.status, 200);
+  const { default: ExcelJS } = await import('exceljs');
+  const wb = new ExcelJS.Workbook();
+  await wb.xlsx.load(Buffer.from(exported.data) as unknown as ArrayBuffer);
+  const ws = wb.worksheets[0];
+  assert.match(String(ws.getCell('A1').value), /ишлаб чиқариш бригадаларининг 2026 йил декабр ойи иш графиги/);
+  assert.equal(ws.getCell('B2').value, 1);
+  assert.equal(ws.getCell('AF2').value, 31);
+  assert.equal(ws.getCell('A3').value, '1- Бригада');
+  assert.deepEqual([ws.getCell('B3').value, ws.getCell('B4').value, ws.getCell('B5').value, ws.getCell('B6').value], ['Т', 'Д', 'К', 'Д']);
+  assert.deepEqual([ws.pageSetup.orientation, ws.pageSetup.fitToWidth], ['landscape', 1]);
+  const brig = new Client();
+  assert.equal((await brig.call('GET', '/schedule/export?year=2026&month=12')).status, 401);
+});

@@ -15,6 +15,8 @@ export const brigadeNumberSchema = z.number().int().min(1, "Noto'g'ri brigada").
 export const coreBrigadeSchema = z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]);
 
 const textsSchema = z.object({
+  // Older clients and stored documents have none: the default company name is used.
+  companyName: text.min(1).default(DEFAULT_SETTINGS.texts.companyName),
   lineName: text.min(1),
   rawApprovalDateLine: text,
   rawApproveWord: text,
