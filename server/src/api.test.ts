@@ -572,7 +572,7 @@ test('shift sheets: night shift shows both days, quantities and an Excel file wi
   const saved = await admin.call('PUT', '/shift-reports', { date: '2026-10-01', shift: 'night', brigade: 2, raw_use: { [rawId]: 500 }, product_out: { [product.id]: 10 } });
   assert.equal(saved.status, 200, JSON.stringify(saved.error));
 
-  type Sheet = { handoverTitle: string; chiefTitle: string; products: { name: string; packs: number; kg: number }[]; raws: { kind: string; amount: number }[]; totals: { packs: number } };
+  type Sheet = { handoverTitle: string; chiefTitle: string; products: { name: string; packs: number; kg: number }[]; raws: { kind: string; amount: number | null }[]; totals: { packs: number; tons: number } };
   const sheet = await admin.call<Sheet>('GET', '/shift-reports/sheet?date=2026-10-01&shift=night&brigade=2');
   assert.equal(sheet.status, 200);
   assert.match(sheet.data.handoverTitle, /Смена № 2 {2}Бригада № 2 {3}20:00 дан {2}08:00 гача {2}01-02\.10\.2026-йил/);
@@ -582,6 +582,9 @@ test('shift sheets: night shift shows both days, quantities and an Excel file wi
   assert.ok(sheet.data.products[0].kg > 0);
   assert.equal(sheet.data.totals.packs, 10);
   assert.equal(sheet.data.raws.find((r) => r.kind === 'item')?.amount, 500);
+  // Materials with nothing entered stay on the sheet with an empty amount.
+  assert.ok(sheet.data.raws.filter((r) => r.kind === 'item' && r.amount === null).length > 0);
+  assert.ok(sheet.data.totals.tons > 0);
 
   const exported = await admin.call<ArrayBuffer>('GET', '/shift-reports/sheet/export?date=2026-10-01&shift=night&brigade=2');
   assert.equal(exported.status, 200);

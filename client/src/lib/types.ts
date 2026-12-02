@@ -423,7 +423,8 @@ export interface ShiftSheetRaw {
   unit: string;
   norm: number | null;
   perTon: number | null;
-  amount: number;
+  /** Null when nothing was entered for this material: the cell stays empty. */
+  amount: number | null;
 }
 
 export interface ShiftSheetDto {
@@ -434,7 +435,7 @@ export interface ShiftSheetDto {
   approveWord: string;
   approverLine: string;
   products: ShiftSheetProduct[];
-  totals: { packs: number; m2: number; m3: number; kg: number };
+  totals: { packs: number; m2: number; m3: number; kg: number; tons: number };
   raws: ShiftSheetRaw[];
   handoverSignatures: string[];
   chiefSignatures: string[];

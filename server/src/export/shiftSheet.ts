@@ -21,7 +21,8 @@ export interface ShiftSheetRaw {
   unit: string;
   norm: number | null;
   perTon: number | null;
-  amount: number;
+  /** Null when nothing was entered for this material in the shift: the cell stays empty. */
+  amount: number | null;
 }
 
 export interface ShiftSheet {
@@ -34,7 +35,7 @@ export interface ShiftSheet {
   approveWord: string;
   approverLine: string;
   products: ShiftSheetProduct[];
-  totals: Omit<ShiftSheetProduct, 'number' | 'name' | 'perPack'>;
+  totals: Omit<ShiftSheetProduct, 'number' | 'name' | 'perPack'> & { tons: number };
   raws: ShiftSheetRaw[];
   handoverSignatures: string[];
   chiefSignatures: string[];
@@ -104,22 +105,26 @@ export function buildShiftSheet(input: ShiftSheetInput): ShiftSheet {
     .filter((p) => (input.product_out[p.id] ?? 0) !== 0)
     .sort((a, b) => a.density - b.density || a.thickness - b.thickness || a.length - b.length || a.width - b.width);
   const products = produced.map((p, i) => productRow(p, input.product_out[p.id] ?? 0, i + 1));
-  const totals = { packs: sum(products, (p) => p.packs), m2: sum(products, (p) => p.m2), m3: sum(products, (p) => p.m3), kg: sum(products, (p) => p.kg) };
-  const tons = totals.kg / 1000;
+  const kg = sum(products, (p) => p.kg);
+  const tons = kg / 1000;
+  const totals = { packs: sum(products, (p) => p.packs), m2: sum(products, (p) => p.m2), m3: sum(products, (p) => p.m3), kg, tons };
 
   const raws: ShiftSheetRaw[] = [];
   let number = 0;
   for (const section of RAW_SECTION_ORDER) {
-    const used = input.raws.filter((r) => r.section === section && (input.raw_use[r.id] ?? 0) !== 0);
-    const items: ShiftSheetRaw[] = used.map((r) => {
+    // Every raw material of the line is listed, entered or not, so the sheet reads like the paper form.
+    const listed = input.raws.filter((r) => r.section === section && ((r.active && !r.hiddenInExport) || (input.raw_use[r.id] ?? 0) !== 0));
+    const items: ShiftSheetRaw[] = listed.map((r) => {
       number += 1;
-      const amount = input.raw_use[r.id] ?? 0;
-      return { kind: 'item', number, name: r.name, unit: r.unit, norm: r.norm, perTon: tons > 0 ? amount / tons : null, amount };
+      const entered = input.raw_use[r.id] ?? 0;
+      const amount = entered !== 0 ? entered : null;
+      return { kind: 'item', number, name: r.name, unit: r.unit, norm: r.norm, perTon: amount !== null && tons > 0 ? amount / tons : null, amount };
     });
     raws.push(...items);
     if (items.length > 0 && SUBTOTAL_SECTIONS.includes(section)) {
-      const amount = sum(items, (r) => r.amount);
-      raws.push({ kind: 'subtotal', number: null, name: 'ЖАМИ:', unit: '', norm: sum(items, (r) => r.norm ?? 0), perTon: tons > 0 ? amount / tons : null, amount });
+      const entered = items.filter((r) => r.amount !== null);
+      const amount = entered.length > 0 ? sum(entered, (r) => r.amount ?? 0) : null;
+      raws.push({ kind: 'subtotal', number: null, name: 'ЖАМИ:', unit: '', norm: sum(items, (r) => r.norm ?? 0), perTon: amount !== null && tons > 0 ? amount / tons : null, amount });
     }
   }
 
@@ -240,10 +245,13 @@ function writeChiefSheet(wb: ExcelJS.Workbook, sheet: ShiftSheet): void {
   right.forEach((text, i) => put(ws, 3, 8 + i, text, { bold: true, border: true }));
   ws.getRow(3).height = 56;
 
+  // Both blocks run to the same last row; the shorter one is padded with empty ruled rows.
   const rows = Math.max(sheet.raws.length, sheet.products.length + 1);
   for (let i = 0; i < rows; i += 1) {
     const r = 4 + i;
     ws.getRow(r).height = 21.75;
+    for (let c = 1; c <= 6; c += 1) ws.getCell(r, c).border = BORDERS;
+    for (let c = 8; c <= 14; c += 1) ws.getCell(r, c).border = BORDERS;
     const raw = sheet.raws[i];
     if (raw) {
       const sub = raw.kind === 'subtotal';
@@ -263,7 +271,7 @@ function writeChiefSheet(wb: ExcelJS.Workbook, sheet: ShiftSheet): void {
       put(ws, r, 12, product.m2, { border: true, format: '#,##0.00', h: 'right' });
       put(ws, r, 13, product.m3, { border: true, format: '#,##0.000', h: 'right' });
       put(ws, r, 14, product.kg, { border: true, format: '#,##0.00', h: 'right' });
-    } else if (i === sheet.products.length) {
+    } else if (i === rows - 1) {
       ws.mergeCells(r, 8, r, 10);
       put(ws, r, 8, 'МАХСУЛОТЛАР ЖАМИ:', { bold: true, border: true });
       put(ws, r, 11, sheet.totals.packs, { bold: true, border: true, format: '#,##0' });
@@ -274,12 +282,19 @@ function writeChiefSheet(wb: ExcelJS.Workbook, sheet: ShiftSheet): void {
     }
   }
 
+  // The produced tonnage closes the table, across both blocks.
+  const tonsRow = 4 + rows;
+  merged(ws, tonsRow, 1, 14, `Жами ишлаб чиқарилган махсулот: ${sheet.totals.tons.toFixed(3)} тонна`, { bold: true, border: true, size: 12 });
+  for (let c = 1; c <= 14; c += 1) ws.getCell(tonsRow, c).border = BORDERS;
+  ws.getRow(tonsRow).height = 24;
+
   // Signatures in a 2-column grid: shift chief and scale operator, then the energetic and the laborant.
-  const base = 4 + rows + 1;
+  const base = tonsRow + 2;
   sheet.chiefSignatures.forEach((line, i) => {
     const r = base + Math.floor(i / 2) * 2;
-    if (i % 2 === 0) merged(ws, r, 1, 6, line, { bold: true, h: 'left', size: 12 });
-    else merged(ws, r, 8, 14, line, { bold: true, h: 'left', size: 12 });
+    // Each line is centred inside its half of the sheet.
+    if (i % 2 === 0) merged(ws, r, 1, 6, line, { bold: true, h: 'center', size: 12 });
+    else merged(ws, r, 8, 14, line, { bold: true, h: 'center', size: 12 });
     ws.getRow(r).height = 20;
   });
   const last = base + Math.floor((Math.max(sheet.chiefSignatures.length, 1) - 1) / 2) * 2;

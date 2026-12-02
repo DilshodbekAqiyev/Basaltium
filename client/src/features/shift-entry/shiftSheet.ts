@@ -50,14 +50,20 @@ function rawRowHtml(row: ShiftSheetRaw): string {
   return `<tr class="${sub ? 'tot' : ''}"><td class="c">${row.number ?? ''}</td><td class="${sub ? 'r' : 'l'}">${escapeHtml(row.name)}</td><td class="c">${escapeHtml(row.unit)}</td><td class="num">${num(row.norm, 2)}</td><td class="num">${num(row.perTon, 2)}</td><td class="num b">${num(row.amount, 2)}</td></tr>`;
 }
 
+const blankRow = (cells: number): string => `<tr>${'<td>&nbsp;</td>'.repeat(cells)}</tr>`;
+
 function chiefPage(sheet: ShiftSheetDto): string {
   const signatures = sheet.chiefSignatures.map((s) => `<p>${escapeHtml(s)}</p>`).join('');
+  // Both blocks run to the same last row; the shorter one is padded with empty ruled rows.
+  const rows = Math.max(sheet.raws.length, sheet.products.length + 1);
+  const rawBody = sheet.raws.map(rawRowHtml).join('') + blankRow(6).repeat(rows - sheet.raws.length);
+  const productBody = productRows(sheet) + blankRow(7).repeat(rows - sheet.products.length - 1);
   return `<div class="chief"><p class="approve">${escapeHtml(sheet.approverLine.trim())}  ${escapeHtml(sheet.approveWord)}</p><h2 class="big">${escapeHtml(sheet.chiefTitle)}</h2>
 <div class="two">
-<table><thead><tr><th>№</th><th>Номи</th><th>Ўлчови</th><th>1тн у-н Норма</th><th>1-тн у-н Сарф</th><th>Миқдори</th></tr></thead><tbody>${sheet.raws.map(rawRowHtml).join('')}</tbody></table>
+<table><thead><tr><th>№</th><th>Номи</th><th>Ўлчови</th><th>1тн у-н Норма</th><th>1-тн у-н Сарф</th><th>Миқдори</th></tr></thead><tbody>${rawBody}</tbody></table>
 <table><thead><tr><th>№</th><th>Ишлаб чикарилган махсулот номи</th><th>пачка ичи (дона)</th><th>пачка</th><th>м2</th><th>м3</th><th>кг</th></tr></thead>
-<tbody>${productRows(sheet)}<tr class="tot"><td colspan="3" class="c">МАХСУЛОТЛАР ЖАМИ:</td>${totalCells(sheet)}</tr></tbody></table>
-</div><div class="sign grid">${signatures}</div></div>`;
+<tbody>${productBody}<tr class="tot"><td colspan="3" class="c">МАХСУЛОТЛАР ЖАМИ:</td>${totalCells(sheet)}</tr></tbody></table>
+</div><p class="tons">Жами ишлаб чиқарилган махсулот: ${num(sheet.totals.tons, 3)} тонна</p><div class="sign grid">${signatures}</div></div>`;
 }
 
 /** Print pages laid out like the Excel file: the handover (two copies, A4 portrait) and the chief's report (A4 landscape). */
@@ -84,9 +90,10 @@ td.r { text-align: right; }
 td.num { text-align: right; }
 td.b { font-weight: bold; }
 tr.tot td { font-weight: bold; }
+.tons { border: 1px solid #000; text-align: center; font-weight: bold; font-size: 12pt; margin: 6px 0 0; padding: 4px; }
 .sign { margin-top: 10px; font-weight: bold; }
 .sign p { margin: 8px 0; }
-.sign.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 20px; }
+.sign.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 20px; text-align: center; }
 </style></head><body>
 <div class="handover">${handoverCopy(sheet)}${handoverCopy(sheet)}</div>
 ${chiefPage(sheet)}</body></html>`;
