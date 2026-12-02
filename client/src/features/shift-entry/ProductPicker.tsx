@@ -21,6 +21,10 @@ type Props = {
 const SORTS: ProductSection[] = ['main', 'nk', 'sort2', 'sort3'];
 const SORT_BUTTON_LABELS: Record<ProductSection, string> = { main: 'Asosiy', nk: 'НК', sort2: '2-sort', sort3: '3-sort' };
 
+/** Ascending by density, then thickness, length, width and pieces per pack. */
+const byMarka = (a: ProductDto, b: ProductDto): number =>
+  a.density - b.density || a.thickness - b.thickness || a.length - b.length || a.width - b.width || a.perPack - b.perPack;
+
 /** A grade ("marka") is its dimensions and density; the sort is chosen separately. */
 const markaKey = (p: ProductDto): string => `${p.density}|${p.length}|${p.width}|${p.thickness}|${p.perPack}`;
 
@@ -45,7 +49,7 @@ export function ProductPicker({ available, knownIds, onPick }: Props) {
   // One entry per marka; its sorts that already exist in the catalog are the choices that need no creating.
   const markas = new Map<string, ProductDto>();
   for (const p of available) if (!markas.has(markaKey(p))) markas.set(markaKey(p), p);
-  const filtered = [...markas.values()].filter((p) => matches(p, query));
+  const filtered = [...markas.values()].filter((p) => matches(p, query)).sort(byMarka);
   const marka = markaId ? markas.get(markaId) ?? null : null;
   const sortOf = (section: ProductSection): ProductDto | undefined =>
     marka ? available.find((p) => markaKey(p) === markaKey(marka) && p.section === section) : undefined;
