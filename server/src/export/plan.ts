@@ -75,7 +75,9 @@ export function planRawSheet(report: MonthReport): RawPlan {
 export function planProductSheet(report: MonthReport): ProductPlan {
   const header = PRODUCT_TEMPLATE.headerRows.map((r) => ({ tpl: r, out: r }));
   let next = header.length + 1;
-  const sections = report.productSections.map(({ section, rows }) => {
+  const sections = report.productSections.map(({ section: reportSection, rows }) => {
+    // The template has main and НК blocks only; sorts 2 and 3 were folded into НК before planning.
+    const section: 'main' | 'nk' = reportSection === 'main' ? 'main' : 'nk';
     const slots = PRODUCT_TEMPLATE.sections[section];
     const planned = rows.map((row, index) => {
       const out = next;

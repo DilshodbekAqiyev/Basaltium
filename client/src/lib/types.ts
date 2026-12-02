@@ -29,7 +29,7 @@ export type Role = 'superadmin' | 'brigadier';
 export type Shift = 'day' | 'night';
 export type NormDisplay = 'number' | 'dash' | 'blank';
 export type RawSection = 'stone' | 'chemical' | 'utility';
-export type ProductSection = 'main' | 'nk';
+export type ProductSection = 'main' | 'nk' | 'sort2' | 'sort3';
 export type SchedulePattern = '2-2-4' | '1-1-2';
 
 export const MAX_ALLOCATION_COLUMNS = 9;

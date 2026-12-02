@@ -37,7 +37,7 @@ export const WAREHOUSE_KINDS: readonly EntryKind[] = ['raw_in', 'product_sale'];
 export const RAW_SECTIONS = ['stone', 'chemical', 'utility'] as const;
 export type RawSection = (typeof RAW_SECTIONS)[number];
 
-export const PRODUCT_SECTIONS = ['main', 'nk'] as const;
+export const PRODUCT_SECTIONS = ['main', 'nk', 'sort2', 'sort3'] as const;
 export type ProductSection = (typeof PRODUCT_SECTIONS)[number];
 
 export const NORM_DISPLAYS = ['number', 'dash', 'blank'] as const;

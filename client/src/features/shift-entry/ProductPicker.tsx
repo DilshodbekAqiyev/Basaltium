@@ -1,11 +1,14 @@
-import { Plus, Search } from 'lucide-react';
+import { ArrowLeft, Loader2, Plus, Search } from 'lucide-react';
 import { useId, useRef, useState, type KeyboardEvent } from 'react';
+import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { useCreateItem } from '@/features/catalog/api';
+import { errorMessage } from '@/lib/api';
 import { PRODUCT_SECTION_LABELS } from '@/lib/labels';
-import type { ProductDto } from '@/lib/types';
-import { productSpec } from './calc';
+import type { ProductDto, ProductSection } from '@/lib/types';
+import { productAutoName, productSpec } from './calc';
 import { NewGradeDialog } from './NewGradeDialog';
 
 type Props = {
@@ -14,6 +17,12 @@ type Props = {
   knownIds: ReadonlySet<string>;
   onPick: (product: ProductDto) => void;
 };
+
+const SORTS: ProductSection[] = ['main', 'nk', 'sort2', 'sort3'];
+const SORT_BUTTON_LABELS: Record<ProductSection, string> = { main: 'Asosiy', nk: 'НК', sort2: '2-sort', sort3: '3-sort' };
+
+/** A grade ("marka") is its dimensions and density; the sort is chosen separately. */
+const markaKey = (p: ProductDto): string => `${p.density}|${p.length}|${p.width}|${p.thickness}|${p.perPack}`;
 
 function matches(product: ProductDto, query: string): boolean {
   const q = query.trim().toLowerCase();
@@ -30,17 +39,43 @@ export function ProductPicker({ available, knownIds, onPick }: Props) {
   // Set when a choice closes the popover: focus then goes to the new row, not back to the trigger.
   const picked = useRef(false);
   const listId = useId();
-  const filtered = available.filter((p) => matches(p, query));
+  const [markaId, setMarkaId] = useState<string | null>(null);
+  const create = useCreateItem('products');
+
+  // One entry per marka; its sorts that already exist in the catalog are the choices that need no creating.
+  const markas = new Map<string, ProductDto>();
+  for (const p of available) if (!markas.has(markaKey(p))) markas.set(markaKey(p), p);
+  const filtered = [...markas.values()].filter((p) => matches(p, query));
+  const marka = markaId ? markas.get(markaId) ?? null : null;
+  const sortOf = (section: ProductSection): ProductDto | undefined =>
+    marka ? available.find((p) => markaKey(p) === markaKey(marka) && p.section === section) : undefined;
 
   const handleOpenChange = (next: boolean) => {
     setOpen(next);
-    if (next) setQuery('');
+    if (next) {
+      setQuery('');
+      setMarkaId(null);
+    }
   };
 
   const pick = (product: ProductDto) => {
     picked.current = true;
     setOpen(false);
     onPick(product);
+  };
+
+  const chooseMarka = (product: ProductDto) => setMarkaId(markaKey(product));
+
+  // A sort that is not in the catalog yet is created with the marka's dimensions; the server returns an existing one as is.
+  const chooseSort = (section: ProductSection) => {
+    const existing = sortOf(section);
+    if (existing) return pick(existing);
+    if (!marka) return;
+    const { density, length, width, thickness, perPack } = marka;
+    create.mutate(
+      { density, length, width, thickness, perPack, section },
+      { onSuccess: (product) => pick(product), onError: (error) => toast.error(errorMessage(error)) },
+    );
   };
 
   const focusOption = (index: number) => {
@@ -53,7 +88,7 @@ export function ProductPicker({ available, knownIds, onPick }: Props) {
     const index = filtered.findIndex((p) => p.id === product.id);
     if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault();
-      pick(product);
+      chooseMarka(product);
     } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault();
       focusOption(index + (event.key === 'ArrowDown' ? 1 : -1));
@@ -83,6 +118,33 @@ export function ProductPicker({ available, knownIds, onPick }: Props) {
             picked.current = false;
           }}
         >
+          {marka ? (
+          <div className="grid gap-2 p-1">
+            <Button type="button" variant="ghost" size="sm" className="w-fit" onClick={() => setMarkaId(null)}>
+              <ArrowLeft aria-hidden /> Markani o'zgartirish
+            </Button>
+            <p className="text-sm font-medium">{marka && productAutoName({ ...marka, section: 'main' })}</p>
+            <p className="text-xs text-muted-foreground">{marka && productSpec(marka)}</p>
+            <p className="text-xs font-semibold text-muted-foreground uppercase">Sortni tanlang</p>
+            <div className="grid grid-cols-2 gap-2">
+              {SORTS.map((section) => (
+                <Button
+                  key={section}
+                  type="button"
+                  variant="outline"
+                  className="h-11"
+                  title={PRODUCT_SECTION_LABELS[section]}
+                  disabled={create.isPending}
+                  onClick={() => chooseSort(section)}
+                >
+                  {create.isPending && create.variables?.section === section && <Loader2 className="animate-spin" aria-hidden />}
+                  {SORT_BUTTON_LABELS[section]}
+                </Button>
+              ))}
+            </div>
+          </div>
+          ) : (
+            <>
           <div className="relative">
             <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
             <Input
@@ -93,7 +155,7 @@ export function ProductPicker({ available, knownIds, onPick }: Props) {
               onKeyDown={(e) => {
                 if (e.key === 'Enter' && filtered[0]) {
                   e.preventDefault();
-                  pick(filtered[0]);
+                  chooseMarka(filtered[0]);
                 } else if (e.key === 'ArrowDown') {
                   e.preventDefault();
                   focusOption(0);
@@ -112,14 +174,11 @@ export function ProductPicker({ available, knownIds, onPick }: Props) {
                 role="option"
                 aria-selected={false}
                 tabIndex={0}
-                onClick={() => pick(p)}
+                onClick={() => chooseMarka(p)}
                 onKeyDown={(e) => handleOptionKey(e, p)}
                 className="flex w-full cursor-pointer flex-col items-start gap-0.5 rounded-md px-2 py-2 text-left hover:bg-accent focus-visible:bg-accent focus-visible:outline-none"
               >
-                <span className="text-sm font-medium">
-                  {p.name}
-                  <span className="ml-2 text-xs font-normal text-muted-foreground">{PRODUCT_SECTION_LABELS[p.section]}</span>
-                </span>
+                <span className="text-sm font-medium">{productAutoName({ ...p, section: 'main' })}</span>
                 <span className="text-xs text-muted-foreground">{productSpec(p)}</span>
               </li>
             ))}
@@ -128,6 +187,8 @@ export function ProductPicker({ available, knownIds, onPick }: Props) {
             <p className="px-2 py-3 text-center text-sm text-muted-foreground" role="status">
               {available.length === 0 ? "Barcha markalar qo'shilgan" : 'Topilmadi'}
             </p>
+          )}
+            </>
           )}
           <div className="border-t pt-2">
             <Button type="button" variant="ghost" className="h-10 w-full justify-start" onClick={openNewGrade}>

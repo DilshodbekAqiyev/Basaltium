@@ -119,7 +119,7 @@ export function ProductDialog({ open, onOpenChange, item, nextOrder }: Props) {
               />
             </Field>
           ))}
-          <Field id="prod-section" label="Bo'lim" help="Asosiy yoki НК mahsulotlar guruhi">
+          <Field id="prod-section" label="Bo'lim" help="Asosiy, НК, 2-sort yoki 3-sort">
             <Select value={section} onValueChange={(v) => setSection(v as ProductSection)}>
               <SelectTrigger id="prod-section" className="h-10 w-full">
                 <SelectValue />

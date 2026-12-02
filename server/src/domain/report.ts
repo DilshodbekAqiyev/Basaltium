@@ -117,8 +117,37 @@ function columnSum(cells: DayCells, column: number): number {
   return cells.reduce((acc, row) => acc + (row[column] ?? 0), 0);
 }
 
+/**
+ * The workbook template only has the main and НК blocks: 2-sort and 3-sort rows are written
+ * inside the НК block (site reports keep them apart).
+ */
+export function foldSortsIntoNk(report: MonthReport): MonthReport {
+  if (!report.productSections.some((s) => s.section === 'sort2' || s.section === 'sort3')) return report;
+  const nkParts = report.productSections.filter((s) => s.section !== 'main');
+  const sumOf = (pick: (t: ProductTotals) => number) => sum(nkParts.map((s) => pick(s.subtotal)));
+  const subtotal: ProductTotals = {
+    packs: sumOf((t) => t.packs),
+    tons: sumOf((t) => t.tons),
+    m2: sumOf((t) => t.m2),
+    m3: sumOf((t) => t.m3),
+    opening: sumOf((t) => t.opening),
+    sales: sumOf((t) => t.sales),
+    closing: sumOf((t) => t.closing),
+    produced: sumOf((t) => t.produced),
+    byBrigade: BRIGADE_NUMBERS.map((_, i) => sumOf((t) => t.byBrigade[i] ?? 0)),
+    allocations: report.productGrandTotal.allocations.map((_, i) => sumOf((t) => t.allocations[i] ?? 0)),
+  };
+  return {
+    ...report,
+    productSections: [
+      ...report.productSections.filter((s) => s.section === 'main'),
+      { section: 'nk', rows: nkParts.flatMap((s) => s.rows), subtotal },
+    ],
+  };
+}
+
 const RAW_SECTION_ORDER: RawSection[] = ['stone', 'chemical', 'utility'];
-const PRODUCT_SECTION_ORDER: ProductSection[] = ['main', 'nk'];
+const PRODUCT_SECTION_ORDER: ProductSection[] = ['main', 'nk', 'sort2', 'sort3'];
 
 export function sortByOrder<T extends { order: number; name: string }>(items: readonly T[]): T[] {
   return [...items].sort((a, b) => a.order - b.order || a.name.localeCompare(b.name));

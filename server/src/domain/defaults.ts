@@ -74,9 +74,11 @@ export interface ProductSeed {
 
 type ProductSpec = Pick<ProductSeed, 'length' | 'width' | 'thickness' | 'density' | 'section'>;
 
+const SORT_SUFFIX: Record<ProductSection, string> = { main: '', nk: ' (нк)', sort2: ' (2-сорт)', sort3: ' (3-сорт)' };
+
 /** Workbook naming of a grade ("marka"), used for defaults and for products created without a name. */
 export function productAutoName(spec: ProductSpec): string {
-  return `П-${spec.density} (${spec.length}*${spec.width}*${spec.thickness})${spec.section === 'nk' ? ' (нк)' : ''}`;
+  return `П-${spec.density} (${spec.length}*${spec.width}*${spec.thickness})${SORT_SUFFIX[spec.section]}`;
 }
 
 const panel = (density: number, perPack: number, section: ProductSection, thickness = 50): ProductSeed => ({

@@ -24,6 +24,8 @@ export const RAW_SECTION_LABELS: Record<RawSection, string> = {
 export const PRODUCT_SECTION_LABELS: Record<ProductSection, string> = {
   main: 'Asosiy mahsulotlar',
   nk: 'НК mahsulotlar',
+  sort2: '2-sort mahsulotlar',
+  sort3: '3-sort mahsulotlar',
 };
 
 export const NORM_DISPLAY_LABELS: Record<NormDisplay, string> = {

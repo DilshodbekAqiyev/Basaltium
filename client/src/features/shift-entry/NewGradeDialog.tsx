@@ -37,6 +37,8 @@ const FIELDS: { key: NumericKey; label: string }[] = [
 const SECTION_OPTIONS: { value: ProductSection; label: string }[] = [
   { value: 'main', label: 'Asosiy' },
   { value: 'nk', label: 'НК' },
+  { value: 'sort2', label: '2-sort' },
+  { value: 'sort3', label: '3-sort' },
 ];
 
 const INITIAL: Record<NumericKey, string> = { density: '', length: '1200', width: '600', thickness: '50', perPack: '' };
@@ -119,7 +121,7 @@ export function NewGradeDialog({ open, onOpenChange, knownIds, onCreated }: Prop
               />
             </Field>
           ))}
-          <Field id="grade-section" label="Bo'lim">
+          <Field id="grade-section" label="Sort">
             <Select value={section} onValueChange={(v) => setSection(v as ProductSection)}>
               <SelectTrigger id="grade-section" className="h-10 w-full">
                 <SelectValue />

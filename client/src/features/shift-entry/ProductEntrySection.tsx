@@ -22,7 +22,7 @@ type Props = {
   readOnly: boolean;
 };
 
-const SECTIONS: ProductSection[] = ['main', 'nk'];
+const SECTIONS: ProductSection[] = ['main', 'nk', 'sort2', 'sort3'];
 
 function RowFigures({ product, packs }: { product: ProductDto; packs: number }) {
   return (
