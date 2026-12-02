@@ -556,3 +556,40 @@ test('one brigade finished-products sheet lists only what that brigade produced'
   assert.match(sheetXml, /<colBreaks count="1" manualBreakCount="1"><brk id="11" max="\d+" man="1"\/><\/colBreaks>/);
   assert.equal((await new Client().call('GET', '/reports/2026/9/brigade-product/export?brigade=2')).status, 401);
 });
+
+test('shift sheets: night shift shows both days, quantities and an Excel file with both sheets', async () => {
+  const { shiftDateText } = await import('./export/shiftSheet.js');
+  assert.equal(shiftDateText('2026-12-01', 'day'), '01.12.2026');
+  assert.equal(shiftDateText('2026-12-01', 'night'), '01-02.12.2026');
+  assert.equal(shiftDateText('2026-11-30', 'night'), '30.11-01.12.2026');
+  assert.equal(shiftDateText('2026-12-31', 'night'), '31.12.2026-01.01.2027');
+
+  const admin = new Client();
+  assert.equal((await admin.call('POST', '/auth/login', { username: 'admin', password: 'admin-pass-123' })).status, 200);
+  const catalog = await admin.call<{ raws: { id: string; name: string }[]; products: { id: string; name: string }[] }>('GET', '/catalog');
+  const rawId = catalog.data.raws[0].id;
+  const product = catalog.data.products[0];
+  const saved = await admin.call('PUT', '/shift-reports', { date: '2026-10-01', shift: 'night', brigade: 2, raw_use: { [rawId]: 500 }, product_out: { [product.id]: 10 } });
+  assert.equal(saved.status, 200, JSON.stringify(saved.error));
+
+  type Sheet = { handoverTitle: string; chiefTitle: string; products: { name: string; packs: number; kg: number }[]; raws: { kind: string; amount: number }[]; totals: { packs: number } };
+  const sheet = await admin.call<Sheet>('GET', '/shift-reports/sheet?date=2026-10-01&shift=night&brigade=2');
+  assert.equal(sheet.status, 200);
+  assert.match(sheet.data.handoverTitle, /Смена № 2 {2}Бригада № 2 {3}20:00 дан {2}08:00 гача {2}01-02\.10\.2026-йил/);
+  assert.match(sheet.data.chiefTitle, /01-02\.10\.2026 йил\. {2}20:00 дан 08:00 гача/);
+  assert.equal(sheet.data.products[0].name, product.name);
+  assert.equal(sheet.data.products[0].packs, 10);
+  assert.ok(sheet.data.products[0].kg > 0);
+  assert.equal(sheet.data.totals.packs, 10);
+  assert.equal(sheet.data.raws.find((r) => r.kind === 'item')?.amount, 500);
+
+  const exported = await admin.call<ArrayBuffer>('GET', '/shift-reports/sheet/export?date=2026-10-01&shift=night&brigade=2');
+  assert.equal(exported.status, 200);
+  const { default: ExcelJS } = await import('exceljs');
+  const wb = new ExcelJS.Workbook();
+  await wb.xlsx.load(Buffer.from(exported.data) as unknown as ArrayBuffer);
+  assert.deepEqual(wb.worksheets.map((w) => w.name), ['БРИГАДИР', 'СМЕНА БОШЛИҚЛАРИ']);
+  assert.match(String(wb.worksheets[0].getCell('A2').value), /20:00 дан {2}08:00 гача/);
+  assert.equal((await admin.call('GET', '/shift-reports/sheet?date=2026-10-01&shift=night&brigade=9')).status, 400);
+  assert.equal((await new Client().call('GET', '/shift-reports/sheet/export?date=2026-10-01&shift=night&brigade=2')).status, 401);
+});

@@ -22,6 +22,8 @@ function normalize(s: SettingsDto): SettingsDto {
       rawSignatures: s.texts.rawSignatures.filter((l) => l.trim() !== ''),
       productSignatures: s.texts.productSignatures.filter((l) => l.trim() !== ''),
       productSignaturesRight: s.texts.productSignaturesRight.filter((l) => l.trim() !== ''),
+      shiftHandoverSignatures: s.texts.shiftHandoverSignatures.filter((l) => l.trim() !== ''),
+      shiftChiefSignatures: s.texts.shiftChiefSignatures.filter((l) => l.trim() !== ''),
     },
   };
 }

@@ -132,6 +132,8 @@ export interface ReportTexts {
   productApproverLineRight: string;
   productSignatures: string[];
   productSignaturesRight: string[];
+  shiftHandoverSignatures: string[];
+  shiftChiefSignatures: string[];
 }
 
 export interface SettingsDto {
@@ -402,4 +404,38 @@ export interface BrigadeProductSheetDto {
   rows: BrigadeProductRow[];
   signaturesLeft: string[];
   signaturesRight: string[];
+}
+
+export interface ShiftSheetProduct {
+  number: number;
+  name: string;
+  perPack: number;
+  packs: number;
+  m2: number;
+  m3: number;
+  kg: number;
+}
+
+export interface ShiftSheetRaw {
+  kind: 'item' | 'subtotal';
+  number: number | null;
+  name: string;
+  unit: string;
+  norm: number | null;
+  perTon: number | null;
+  amount: number;
+}
+
+export interface ShiftSheetDto {
+  brigade: number;
+  shift: Shift;
+  handoverTitle: string;
+  chiefTitle: string;
+  approveWord: string;
+  approverLine: string;
+  products: ShiftSheetProduct[];
+  totals: { packs: number; m2: number; m3: number; kg: number };
+  raws: ShiftSheetRaw[];
+  handoverSignatures: string[];
+  chiefSignatures: string[];
 }

@@ -48,6 +48,8 @@ const TEXT_FIELDS: { key: TextKey; label: string; help: string }[] = [
 const LIST_FIELDS: { key: ListKey; label: string; help: string }[] = [
   { key: 'rawSignatures', label: 'Xom ashyo: imzo qatorlari', help: "Varaq oxiridagi imzolar, yuqoridan pastga" },
   { key: 'productSignatures', label: 'Mahsulot: imzolar', help: "Varaq oxiridagi chap va o'ng ustun uchun bir xil" },
+  { key: 'shiftHandoverSignatures', label: "Smena topshirish varag'i: imzolar", help: "Brigada boshlig'i topshiradi, omborchi qabul qiladi" },
+  { key: 'shiftChiefSignatures', label: "Smena boshlig'i varag'i: imzolar", help: "Smena boshlig'i, torozibon, bosh energetik, laborant" },
 ];
 
 export function TextsCard({ value, onChange, brigades, onBrigadesChange }: Props) {

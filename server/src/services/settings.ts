@@ -27,6 +27,9 @@ const textsSchema = z.object({
   productApproverLineRight: text,
   productSignatures: z.array(text).max(3),
   productSignaturesRight: z.array(text).max(3),
+  // Older clients and stored documents have none: the default lines are used.
+  shiftHandoverSignatures: z.array(text).max(3).default(DEFAULT_SETTINGS.texts.shiftHandoverSignatures),
+  shiftChiefSignatures: z.array(text).max(5).default(DEFAULT_SETTINGS.texts.shiftChiefSignatures),
 });
 
 const brigadeSchema = z.object({

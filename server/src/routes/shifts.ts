@@ -12,8 +12,10 @@ import { currentUser, requireSuperadmin, type SessionUser } from '../lib/auth.js
 import { currentShift, daysInMonth, generateRotation, isoDate, parseIsoDate, type ShiftRef } from '../domain/time.js';
 import { type BrigadeNumber, type EntryKind, type Shift } from '../domain/types.js';
 import { canReadShift, canWriteShift } from '../services/permissions.js';
-import { assertBrigade, getSettings, openBrigades } from '../services/settings.js';
+import { assertBrigade, getSettings, openBrigades, textsForBrigade } from '../services/settings.js';
+import { listProducts, listRaws } from '../services/catalog.js';
 import { buildScheduleWorkbook } from '../export/scheduleSheet.js';
+import { buildShiftSheet, buildShiftWorkbook } from '../export/shiftSheet.js';
 import { isMonthLocked } from '../services/reports.js';
 import { audit } from '../services/audit.js';
 import { brigadeNumberSchema, coreBrigadeSchema, dateSchema, qtyRecordSchema, shiftSchema, yearMonthSchema } from './schemas.js';
@@ -150,6 +152,40 @@ shiftsRouter.get('/shift-reports', async (req, res) => {
     throw new AppError('FORBIDDEN', "Bu brigadaning ma'lumotlarini ko'ra olmaysiz");
   }
   ok(res, await buildShiftReport(user, ref));
+});
+
+/** The daily sheets of one shift: what the brigade handed over and what the shift chief reports. */
+async function loadShiftSheet(user: SessionUser, ref: ShiftRef & { brigade: BrigadeNumber }) {
+  await assertBrigade(ref.brigade, { forWrite: false });
+  const settings = await getSettings();
+  if (!canReadShift(user, ref.brigade, openBrigades(settings))) {
+    throw new AppError('FORBIDDEN', "Bu brigadaning ma'lumotlarini ko'ra olmaysiz");
+  }
+  const [entries, raws, products] = await Promise.all([
+    Entry.find({ date: ref.date, shift: ref.shift, brigade: ref.brigade, kind: { $in: BRIGADE_ENTRY_KINDS } }).lean(),
+    listRaws(),
+    listProducts(),
+  ]);
+  const raw_use: Record<string, number> = {};
+  const product_out: Record<string, number> = {};
+  for (const e of entries) (e.kind === 'raw_use' ? raw_use : product_out)[String(e.item)] = e.qty;
+  return buildShiftSheet({ ...ref, raw_use, product_out, raws, products, texts: textsForBrigade(settings, ref.brigade) });
+}
+
+shiftsRouter.get('/shift-reports/sheet', async (req, res) => {
+  const ref = parse(shiftRefSchema, req.query);
+  ok(res, await loadShiftSheet(currentUser(req), ref));
+});
+
+shiftsRouter.get('/shift-reports/sheet/export', async (req, res) => {
+  const ref = parse(shiftRefSchema, req.query);
+  const user = currentUser(req);
+  const buffer = await buildShiftWorkbook(await loadShiftSheet(user, ref));
+  await audit(user, 'export', 'shift_report', { date: ref.date, shift: ref.shift, brigade: ref.brigade });
+  res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  res.setHeader('Content-Disposition', `attachment; filename="smena_${ref.date}_${ref.shift}_${ref.brigade}_brigada.xlsx"`);
+  res.setHeader('Cache-Control', 'no-store');
+  res.send(buffer);
 });
 
 const shiftReportBody = shiftRefSchema.extend({ raw_use: qtyRecordSchema, product_out: qtyRecordSchema });

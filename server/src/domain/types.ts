@@ -120,6 +120,10 @@ export interface ReportTexts {
   productApproverLineRight: string;
   productSignatures: string[];
   productSignaturesRight: string[];
+  /** Daily shift sheets: the brigade leader hands over, the storekeeper accepts. */
+  shiftHandoverSignatures: string[];
+  /** Daily shift sheets: the shift chief's report (shift chief, scale operator, energetic, laborant). */
+  shiftChiefSignatures: string[];
 }
 
 export interface SettingsDto {

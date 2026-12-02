@@ -11,6 +11,7 @@ import { addedBrigadeNote } from '@/lib/labels';
 import { isCoreBrigade, type ShiftReportDto } from '@/lib/types';
 import { useShiftReport } from './api';
 import { ShiftForm } from './ShiftForm';
+import { ShiftSheetActions } from './ShiftSheetActions';
 import { ShiftFormSkeleton } from './ShiftFormSkeleton';
 import { ShiftSelector } from './ShiftSelector';
 import { useShiftParams } from './useShiftParams';
@@ -90,6 +91,9 @@ export default function ShiftEntryPage() {
         {report.data && catalog.data && (
           <>
             <ReportStatus report={report.data} />
+            {report.data.updatedAt && (
+              <ShiftSheetActions shiftRef={{ date: report.data.date, shift: report.data.shift, brigade: report.data.brigade }} />
+            )}
             <ShiftForm
               key={`${report.data.date}|${report.data.shift}|${report.data.brigade}`}
               report={report.data}
