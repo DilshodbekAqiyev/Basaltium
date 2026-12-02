@@ -1,5 +1,5 @@
 import { numericValue, type QtyFormValues } from '@/lib/qtyForm';
-import type { ProductDto } from '@/lib/types';
+import type { ProductDto, ProductSection } from '@/lib/types';
 
 /** m3 = length·width·thickness (mm) · perPack · packs / 1e9 — same formula as the report. */
 export function productM3(product: ProductDto, packs: number): number {
