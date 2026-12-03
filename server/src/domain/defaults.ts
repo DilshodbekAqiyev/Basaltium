@@ -14,6 +14,11 @@ export interface RawSeed {
   hiddenInExport?: boolean;
 }
 
+/** The chemical section's technical waste line, named as the plant writes it. */
+export const TECH_WASTE_NAME = 'Техник чиқинди (АТХОТ)';
+/** What the same line was called before it was renamed; existing databases are migrated from it. */
+export const LEGACY_TECH_WASTE_NAME = 'Техник чикинди';
+
 export const DEFAULT_RAWS: RawSeed[] = [
   { name: 'Базальтовый Щебень', unit: 'кг', section: 'stone', norm: 1250, allocate: true },
   { name: 'Доломитовый щебень', unit: 'кг', section: 'stone', norm: null, allocate: true },
@@ -39,7 +44,7 @@ export const DEFAULT_RAWS: RawSeed[] = [
   },
   { name: 'Аммоний сулфат', unit: 'кг', section: 'chemical', norm: 1.5, allocate: true },
   {
-    name: 'Техник чикинди',
+    name: TECH_WASTE_NAME,
     unit: 'кг',
     section: 'chemical',
     norm: null,

@@ -602,3 +602,17 @@ test('shift sheets: night shift shows both days, quantities and an Excel file wi
   assert.equal((await admin.call('GET', '/shift-reports/sheet?date=2026-10-01&shift=night&brigade=9')).status, 400);
   assert.equal((await new Client().call('GET', '/shift-reports/sheet/export?date=2026-10-01&shift=night&brigade=2')).status, 401);
 });
+
+test('the chemical technical waste line is renamed once in an existing catalog', async () => {
+  const { RawMaterial } = await import('./models/Catalog.js');
+  const { renameTechWaste } = await import('./services/catalogSeed.js');
+  const { LEGACY_TECH_WASTE_NAME, TECH_WASTE_NAME } = await import('./domain/defaults.js');
+  assert.equal(await RawMaterial.countDocuments({ section: 'chemical', name: TECH_WASTE_NAME, active: true }), 1);
+  await RawMaterial.updateOne({ section: 'chemical', name: TECH_WASTE_NAME, active: true }, { $set: { name: LEGACY_TECH_WASTE_NAME } });
+  await renameTechWaste();
+  await renameTechWaste();
+  assert.equal(await RawMaterial.countDocuments({ section: 'chemical', name: TECH_WASTE_NAME, active: true }), 1);
+  assert.equal(await RawMaterial.countDocuments({ section: 'chemical', name: LEGACY_TECH_WASTE_NAME }), 0);
+  // The stone section's own line keeps its name.
+  assert.equal(await RawMaterial.countDocuments({ section: 'stone', name: LEGACY_TECH_WASTE_NAME, active: true }), 1);
+});

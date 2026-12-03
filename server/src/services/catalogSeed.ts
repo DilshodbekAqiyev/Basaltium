@@ -5,7 +5,7 @@ import type { Model, Types } from 'mongoose';
 import { Entry } from '../models/Entry.js';
 import { Period } from '../models/Period.js';
 import { PRODUCT_NATURAL_KEY, Product, RAW_NATURAL_KEY, RawMaterial } from '../models/Catalog.js';
-import { DEFAULT_PRODUCTS, DEFAULT_RAWS } from '../domain/defaults.js';
+import { DEFAULT_PRODUCTS, DEFAULT_RAWS, LEGACY_TECH_WASTE_NAME, TECH_WASTE_NAME } from '../domain/defaults.js';
 
 // The catalog models differ in shape; this module only touches the natural key, `active` and `_id`.
 type AnyModel = Model<Record<string, unknown>>;
@@ -104,6 +104,18 @@ async function referenceCount(id: Types.ObjectId, openingField: CatalogKind['ope
     Period.countDocuments({ [`${openingField}.${String(id)}`]: { $exists: true } }),
   ]);
   return entries + periods;
+}
+
+/**
+ * Renames the chemical section's technical waste line in an existing catalog. Idempotent: once renamed there is
+ * nothing left to match, and a clash with an already-named line (unique index) leaves both untouched.
+ */
+export async function renameTechWaste(): Promise<void> {
+  try {
+    await RawMaterial.updateOne({ section: 'chemical', name: LEGACY_TECH_WASTE_NAME, active: true }, { $set: { name: TECH_WASTE_NAME } });
+  } catch (err) {
+    if (!isOnlyDuplicateKeyError(err)) throw err;
+  }
 }
 
 /** Builds the natural-key unique indexes; must run after `dedupeCatalog` or the build fails. */

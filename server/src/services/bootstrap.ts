@@ -3,7 +3,7 @@ import { config } from '../config.js';
 import { LoginAttempt, User } from '../models/User.js';
 import { Entry } from '../models/Entry.js';
 import { Period, SettingsModel, ShiftAssignment } from '../models/Period.js';
-import { dedupeCatalog, ensureCatalogIndexes, seedDefaultCatalog } from './catalogSeed.js';
+import { dedupeCatalog, ensureCatalogIndexes, renameTechWaste, seedDefaultCatalog } from './catalogSeed.js';
 import { hashPassword } from '../lib/auth.js';
 
 const DEV_SUPERADMIN_PASSWORD = 'admin12345';
@@ -53,6 +53,7 @@ export async function runBootstrap(): Promise<void> {
   try {
     await dedupeCatalog();
     await ensureCatalogIndexes();
+    await renameTechWaste();
   } catch (err) {
     process.stderr.write(`[bootstrap] catalog dedupe/index failed: ${err instanceof Error ? (err.stack ?? err.message) : String(err)}\n`);
   }
