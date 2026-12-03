@@ -4,6 +4,7 @@ import { percentDelta } from '@/lib/format';
 import { RAW_SECTION_LABELS } from '@/lib/labels';
 import type { MonthReportDto, NormDisplay, RawRow, RawSubtotal } from '@/lib/types';
 import { ReportGrid, type GridCell, type GridColumn, type GridRow, type GridValue } from './ReportGrid';
+import { dayColumns } from './hideBrigades';
 
 type Props = {
   report: MonthReportDto;
@@ -117,7 +118,7 @@ function buildRows(report: MonthReportDto, brigade: number | null): GridRow[] {
 function RawReportImpl({ report, warehouseCode, brigadeCodes, brigade }: Props) {
   const columns = useMemo(() => buildColumns(brigadeCodes), [brigadeCodes]);
   const rows = useMemo(() => buildRows(report, brigade), [report, brigade]);
-  const dayCodes = useMemo(() => [warehouseCode, ...brigadeCodes], [warehouseCode, brigadeCodes]);
+  const { dayCodes, dayIndexes } = useMemo(() => dayColumns(warehouseCode, brigadeCodes, brigade), [warehouseCode, brigadeCodes, brigade]);
 
   return (
     <ReportGrid
@@ -127,6 +128,7 @@ function RawReportImpl({ report, warehouseCode, brigadeCodes, brigade }: Props) 
       days={report.days}
       columns={columns}
       dayCodes={dayCodes}
+      dayIndexes={dayIndexes}
       rows={rows}
     />
   );

@@ -30,3 +30,14 @@ export function hideCoreBrigades(report: MonthReportDto, visible: readonly boole
     productGrandTotal: { ...report.productGrandTotal, byBrigade: pick(report.productGrandTotal.byBrigade, visible) },
   };
 }
+
+/** Day columns of a report grid: the warehouse and every brigade, or only the chosen brigade's own column. */
+export function dayColumns(
+  warehouseCode: string,
+  brigadeCodes: readonly string[],
+  brigade: number | null,
+): { dayCodes: string[]; dayIndexes?: number[] } {
+  const own = brigade === null ? undefined : brigadeCodes[brigade - 1];
+  if (own === undefined) return { dayCodes: [warehouseCode, ...brigadeCodes] };
+  return { dayCodes: [own], dayIndexes: [brigade as number] };
+}

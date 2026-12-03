@@ -41,6 +41,8 @@ type Props = {
   dayCodes: string[];
   rows: GridRow[];
   dayDecimals?: number;
+  /** Position of each shown day column inside a day's cells; omitted when every column is shown. */
+  dayIndexes?: number[];
 };
 
 const SUNDAY = 6;
@@ -71,7 +73,7 @@ function dayTint(isToday: boolean, isSunday: boolean, isWarehouse: boolean): str
   return isWarehouse && 'bg-muted/40';
 }
 
-function ReportGridImpl({ caption, year, month, days, columns, dayCodes, rows, dayDecimals = 2 }: Props) {
+function ReportGridImpl({ caption, year, month, days, columns, dayCodes, rows, dayDecimals = 2, dayIndexes }: Props) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const nameHeadRef = useRef<HTMLTableCellElement>(null);
   const todayHeadRef = useRef<HTMLTableCellElement>(null);
@@ -206,7 +208,7 @@ function ReportGridImpl({ caption, year, month, days, columns, dayCodes, rows, d
                         key={`${d}-${i}`}
                         className={cn('border-b px-1.5 py-1.5 text-right whitespace-nowrap', i === lastCode && 'border-r', dayTint(d === today, sundays.has(d), i === 0))}
                       >
-                        {formatCell(row.days?.[d - 1]?.[i] ?? null, dayDecimals)}
+                        {formatCell(row.days?.[d - 1]?.[dayIndexes?.[i] ?? i] ?? null, dayDecimals)}
                       </td>
                     )),
                   )}

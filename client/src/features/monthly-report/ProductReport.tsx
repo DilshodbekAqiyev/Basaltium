@@ -2,6 +2,7 @@ import { memo, useMemo } from 'react';
 import { PRODUCT_SECTION_LABELS } from '@/lib/labels';
 import type { MonthReportDto, ProductRow, ProductTotals } from '@/lib/types';
 import { ReportGrid, type GridColumn, type GridRow } from './ReportGrid';
+import { dayColumns } from './hideBrigades';
 
 type Props = {
   report: MonthReportDto;
@@ -109,7 +110,7 @@ function buildRows(report: MonthReportDto, brigade: number | null): GridRow[] {
 function ProductReportImpl({ report, warehouseCode, brigadeCodes, brigade }: Props) {
   const columns = useMemo(() => buildColumns(report, brigadeCodes), [report, brigadeCodes]);
   const rows = useMemo(() => buildRows(report, brigade), [report, brigade]);
-  const dayCodes = useMemo(() => [warehouseCode, ...brigadeCodes], [warehouseCode, brigadeCodes]);
+  const { dayCodes, dayIndexes } = useMemo(() => dayColumns(warehouseCode, brigadeCodes, brigade), [warehouseCode, brigadeCodes, brigade]);
 
   return (
     <ReportGrid
@@ -119,6 +120,7 @@ function ProductReportImpl({ report, warehouseCode, brigadeCodes, brigade }: Pro
       days={report.days}
       columns={columns}
       dayCodes={dayCodes}
+      dayIndexes={dayIndexes}
       rows={rows}
       dayDecimals={0}
     />
