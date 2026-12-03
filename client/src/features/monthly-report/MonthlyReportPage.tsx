@@ -14,7 +14,6 @@ import { hideCoreBrigades } from './hideBrigades';
 import { ALL_BRIGADES, BrigadeSheetActions } from './BrigadeSheetActions';
 import { downloadBrigadeProduct, printBrigadeProduct } from './brigadeProductSheet';
 import { downloadBrigadeRaw, printBrigadeRaw } from './brigadeRawSheet';
-import { ExportButton } from './ExportButton';
 import { ExtraBrigadesReport } from './ExtraBrigadesReport';
 import { LockControl } from './LockControl';
 import { ProductReport } from './ProductReport';
@@ -27,6 +26,7 @@ export default function MonthlyReportPage() {
   const [ym, setYm] = useState(currentYearMonth);
   const [rawBrigade, setRawBrigade] = useState(ALL_BRIGADES);
   const [productBrigade, setProductBrigade] = useState(ALL_BRIGADES);
+  const [tab, setTab] = useState<'raw' | 'product'>('raw');
   const report = useMonthReport(ym);
   const period = usePeriod(ym);
   const settings = useSettings();
@@ -61,7 +61,11 @@ export default function MonthlyReportPage() {
           <>
             <MonthPicker value={ym} onChange={setYm} />
             {isSuperadmin && period.data && <LockControl ym={ym} locked={locked} />}
-            <ExportButton ym={ym} />
+            {tab === 'raw' ? (
+              <BrigadeSheetActions ym={ym} brigade={rawBrigade} onBrigadeChange={setRawBrigade} download={downloadBrigadeRaw} print={printBrigadeRaw} />
+            ) : (
+              <BrigadeSheetActions ym={ym} brigade={productBrigade} onBrigadeChange={setProductBrigade} download={downloadBrigadeProduct} print={printBrigadeProduct} />
+            )}
           </>
         }
       />
@@ -69,7 +73,7 @@ export default function MonthlyReportPage() {
       {report.error && !data && <ErrorState error={report.error} onRetry={() => void report.refetch()} />}
       {isEmpty && <EmptyState icon={FileSpreadsheet} title="Ma'lumotnoma bo'sh" description="Avval xom ashyo va mahsulotlarni qo'shing." />}
       {data && !isEmpty && (
-        <Tabs defaultValue="raw" className={report.isPlaceholderData ? 'opacity-60' : undefined}>
+        <Tabs value={tab} onValueChange={(v) => setTab(v === "product" ? "product" : "raw")} className={report.isPlaceholderData ? 'opacity-60' : undefined}>
           <TabsList className="mb-3 group-data-horizontal/tabs:h-11">
             <TabsTrigger value="raw" className="px-4">
               Xom ashyo
@@ -79,7 +83,6 @@ export default function MonthlyReportPage() {
             </TabsTrigger>
           </TabsList>
           <TabsContent value="raw">
-            <BrigadeSheetActions ym={ym} title="Brigada varag'i (imzo uchun)" brigade={rawBrigade} onBrigadeChange={setRawBrigade} allowAll download={downloadBrigadeRaw} print={printBrigadeRaw} />
             <RawReport
               report={data}
               warehouseCode={rawCode}
@@ -88,7 +91,6 @@ export default function MonthlyReportPage() {
             />
           </TabsContent>
           <TabsContent value="product">
-            <BrigadeSheetActions ym={ym} title="Brigada varag'i (imzo uchun)" brigade={productBrigade} onBrigadeChange={setProductBrigade} allowAll download={downloadBrigadeProduct} print={printBrigadeProduct} />
             <ProductReport
               report={data}
               warehouseCode={productCode}
