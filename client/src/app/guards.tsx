@@ -34,13 +34,6 @@ export function RequireAuth({ children }: { children: ReactNode }) {
   return <>{children}</>;
 }
 
-/** Index route: brigadiers start on shift entry, superadmins on the dashboard. */
-export function HomeRoute({ children }: { children: ReactNode }) {
-  const { data: user } = useMe();
-  if (user?.role === 'brigadier') return <Navigate to="/shift" replace />;
-  return <>{children}</>;
-}
-
 /** Common-figures pages: a hidden added brigade's brigadier is sent to shift entry instead of an error. */
 export function RequireCommonAccess() {
   const { data: user } = useMe();
