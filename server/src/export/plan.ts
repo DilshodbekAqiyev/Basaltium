@@ -72,6 +72,9 @@ export function planRawSheet(report: MonthReport): RawPlan {
   };
 }
 
+const hasActivity = (row: ProductRow): boolean =>
+  [row.opening, row.produced, row.sales, row.closing, row.packs, ...row.byBrigade].some((v) => v !== 0);
+
 export function planProductSheet(report: MonthReport): ProductPlan {
   const header = PRODUCT_TEMPLATE.headerRows.map((r) => ({ tpl: r, out: r }));
   let next = header.length + 1;
@@ -79,10 +82,12 @@ export function planProductSheet(report: MonthReport): ProductPlan {
     // The template has main and НК blocks only; sorts 2 and 3 were folded into НК before planning.
     const section: 'main' | 'nk' = reportSection === 'main' ? 'main' : 'nk';
     const slots = PRODUCT_TEMPLATE.sections[section];
-    const planned = rows.map((row, index) => {
+    // A grade with no stock, production or sales this month is left out instead of written as a row of zeros.
+    const listed = rows.filter(hasActivity);
+    const planned = listed.map((row, index) => {
       const out = next;
       next += 1;
-      return { out, tpl: pickSlot(slots.slots, index, rows.length), item: row };
+      return { out, tpl: pickSlot(slots.slots, index, listed.length), item: row };
     });
     const subtotal = { tpl: slots.subtotal, out: next };
     next += 1;

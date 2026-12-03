@@ -33,6 +33,18 @@ test('export: default catalog keeps template geometry and writes values', async 
   assert.equal(prod.pageSetup.printArea, 'A1:U25');
 });
 
+test('export: a grade with no stock, production or sales is not written to the products sheet', async () => {
+  const baseline = computeMonthReport(fixtureInput());
+  const input = fixtureInput();
+  input.products.push({ ...input.products[0], id: 'idle', name: 'Ishlatilmagan marka', density: 999, order: 500 });
+  const wb = await load(await buildMonthWorkbook(computeMonthReport(input), fixtureSettings));
+  const prod = wb.getWorksheet('mahsulotlar noyabr')!;
+  const names = [...Array(40).keys()].map((r) => prod.getCell(`B${r + 1}`).value);
+  assert.ok(!names.includes('Ishlatilmagan marka'), 'idle grade is left out');
+  assert.equal(prod.getCell('A20').value, 'ХАММАСИ:', 'grand total row did not move');
+  assert.ok(Math.abs(Number(resultOf(prod.getCell('I20'))) - baseline.producedTons) < 1e-6);
+});
+
 test('export: extra and removed items shift rows, formulas and merges consistently', async () => {
   const input = fixtureInput(2026, 2);
   const chem = input.raws.find((r) => r.section === 'chemical')!;
