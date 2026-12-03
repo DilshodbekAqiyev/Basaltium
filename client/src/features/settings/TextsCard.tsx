@@ -17,12 +17,12 @@ type Props = {
 
 const COMMON = 'common';
 
-const isFilled = (v: unknown): boolean => (typeof v === 'string' ? v.trim() !== '' : Array.isArray(v) && v.some((x) => String(x).trim() !== ''));
+const isSet = (v: unknown): boolean => typeof v === 'string' || Array.isArray(v);
 
-/** What a brigade's export actually carries: the common texts with its non-empty overrides on top. */
+/** What a brigade's export actually carries: the common texts with the brigade's own fields on top. */
 function effective(common: ReportTexts, overrides: Partial<ReportTexts> | undefined): ReportTexts {
   const merged: Record<string, unknown> = { ...common };
-  for (const [key, v] of Object.entries(overrides ?? {})) if (isFilled(v)) merged[key] = v;
+  for (const [key, v] of Object.entries(overrides ?? {})) if (isSet(v)) merged[key] = v;
   return merged as unknown as ReportTexts;
 }
 
@@ -57,16 +57,12 @@ export function TextsCard({ value, onChange, brigades, onBrigadesChange }: Props
   const brigade = brigades.find((b) => String(b.number) === scope);
   const shown = brigade ? effective(value, brigade.texts) : value;
 
-  // A brigade stores only the fields that differ from the common texts; the rest keep following them.
+  // A brigade saves the whole set it shows, so its texts stay its own when the common ones change later.
   const change = (next: ReportTexts) => {
     if (!brigade) return onChange(next);
-    const overrides: Record<string, unknown> = {};
-    for (const key of Object.keys(next) as (keyof ReportTexts)[]) {
-      if (JSON.stringify(next[key]) !== JSON.stringify(value[key])) overrides[key] = next[key];
-    }
-    onBrigadesChange(brigades.map((b) => (b.number === brigade.number ? { ...b, texts: overrides as Partial<ReportTexts> } : b)));
+    onBrigadesChange(brigades.map((b) => (b.number === brigade.number ? { ...b, texts: next } : b)));
   };
-  const overridden = brigade ? Object.values(brigade.texts ?? {}).filter(isFilled).length : 0;
+  const overridden = brigade ? Object.values(brigade.texts ?? {}).filter(isSet).length : 0;
 
   return (
     <Card>
@@ -75,8 +71,8 @@ export function TextsCard({ value, onChange, brigades, onBrigadesChange }: Props
           <FileText className="size-4 text-primary" aria-hidden /> Hisobot matnlari
         </CardTitle>
         <CardDescription>
-          Excel eksportidagi sarlavha, tasdiq va imzo qatorlari. Kirill yozuvida kiritish mumkin. Brigada tanlansa, faqat o'zgartirilgan
-          maydonlar shu brigada matni bo'ladi, qolganlari umumiy matndan olinadi. Eksportda qaysi matn kerakligini Oylik hisobotda tanlaysiz.
+          Excel eksportidagi sarlavha, tasdiq va imzo qatorlari. Kirill yozuvida kiritish mumkin. Brigada tanlansa, kiritilgan matnlar faqat shu
+          brigada uchun saqlanadi; umumiy matn o'zgarsa ham brigadaniki o'zgarmaydi. Eksportda qaysi matn kerakligini Oylik hisobotda tanlaysiz.
         </CardDescription>
       </CardHeader>
       <CardContent className="grid gap-6">

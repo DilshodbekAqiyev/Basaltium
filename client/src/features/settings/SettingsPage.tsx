@@ -7,16 +7,23 @@ import { SaveBar } from '@/features/shift-entry/SaveBar';
 import { useSettings } from '@/hooks/useReference';
 import { useUnsavedChanges } from '@/hooks/useUnsavedChanges';
 import { ApiError, errorMessage } from '@/lib/api';
-import type { SettingsDto } from '@/lib/types';
+import type { ReportTexts, SettingsDto } from '@/lib/types';
 import { useSaveSettings } from './api';
 import { BrigadesCard } from './BrigadesCard';
 import { TextsCard } from './TextsCard';
 import { WarehouseCard } from './WarehouseCard';
 
+/** Signature lines left empty are dropped. */
+function cleanTexts<T extends Partial<ReportTexts>>(t: T): T {
+  const out: Record<string, unknown> = { ...t };
+  for (const [k, v] of Object.entries(out)) if (Array.isArray(v)) out[k] = v.filter((l) => String(l).trim() !== '');
+  return out as T;
+}
+
 function normalize(s: SettingsDto): SettingsDto {
   return {
     ...s,
-    brigades: s.brigades.map((b) => ({ ...b, name: b.name.trim(), brigadierName: b.brigadierName.trim(), code: b.code.trim() })),
+    brigades: s.brigades.map((b) => ({ ...b, name: b.name.trim(), brigadierName: b.brigadierName.trim(), code: b.code.trim(), texts: b.texts && cleanTexts(b.texts) })),
     texts: {
       ...s.texts,
       rawSignatures: s.texts.rawSignatures.filter((l) => l.trim() !== ''),

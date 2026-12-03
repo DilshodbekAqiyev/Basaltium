@@ -14,9 +14,8 @@ export const brigadeNumberSchema = z.number().int().min(1, "Noto'g'ri brigada").
 /** The schedule and its rotation cover the four core brigades only. */
 export const coreBrigadeSchema = z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]);
 
-const textsSchema = z.object({
-  // Older clients and stored documents have none: the default company name is used.
-  companyName: text.min(1).default(DEFAULT_SETTINGS.texts.companyName),
+const textsFields = {
+  companyName: text.min(1),
   lineName: text.min(1),
   rawApprovalDateLine: text,
   rawApproveWord: text,
@@ -28,9 +27,20 @@ const textsSchema = z.object({
   productSignatures: z.array(text).max(3),
   productSignaturesRight: z.array(text).max(3),
   // Older clients and stored documents have none: the default lines are used.
-  shiftHandoverSignatures: z.array(text).max(3).default(DEFAULT_SETTINGS.texts.shiftHandoverSignatures),
-  shiftChiefSignatures: z.array(text).max(5).default(DEFAULT_SETTINGS.texts.shiftChiefSignatures),
+  shiftHandoverSignatures: z.array(text).max(3),
+  shiftChiefSignatures: z.array(text).max(5),
+};
+
+/** Common texts; older clients and stored documents lack the newer fields, so those take the defaults. */
+const textsSchema = z.object({
+  ...textsFields,
+  companyName: textsFields.companyName.default(DEFAULT_SETTINGS.texts.companyName),
+  shiftHandoverSignatures: textsFields.shiftHandoverSignatures.default(DEFAULT_SETTINGS.texts.shiftHandoverSignatures),
+  shiftChiefSignatures: textsFields.shiftChiefSignatures.default(DEFAULT_SETTINGS.texts.shiftChiefSignatures),
 });
+
+/** A brigade keeps its own texts, field by field; a field it does not have follows the common texts. No defaults here. */
+const brigadeTextsSchema = z.object(textsFields).partial();
 
 const brigadeSchema = z.object({
   number: brigadeNumberSchema,
@@ -44,7 +54,7 @@ const brigadeSchema = z.object({
   showInReports: z.boolean().optional(),
   showInDashboard: z.boolean().optional(),
   // Per-brigade report texts; absent (an older client): the stored overrides are kept.
-  texts: textsSchema.partial().optional(),
+  texts: brigadeTextsSchema.optional(),
 });
 
 export const settingsSchema = z.object({
@@ -118,12 +128,12 @@ export async function isSandboxedBrigadier(user: { role: string; brigade: number
   return !openBrigades(await getSettings()).has(user.brigade ?? 0);
 }
 
-/** The common texts with one brigade's overrides on top; empty overrides fall back to the common ones. */
+/** The common texts with the brigade's own texts on top; only fields the brigade does not have follow the common ones. */
 export function textsForBrigade(settings: SettingsDto, brigade: number | undefined): SettingsDto['texts'] {
   const overrides = settings.brigades.find((b) => b.number === brigade)?.texts ?? {};
   const merged: Record<string, string | string[]> = { ...settings.texts };
   for (const [key, value] of Object.entries(overrides)) {
-    if (typeof value === 'string' ? value.trim() !== '' : Array.isArray(value) && value.some((v) => v.trim() !== '')) merged[key] = value;
+    if (typeof value === 'string' || Array.isArray(value)) merged[key] = value;
   }
   return merged as unknown as SettingsDto['texts'];
 }
