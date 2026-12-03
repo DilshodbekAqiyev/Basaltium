@@ -8,7 +8,7 @@ import { useCreateItem } from '@/features/catalog/api';
 import { errorMessage } from '@/lib/api';
 import { PRODUCT_SECTION_LABELS } from '@/lib/labels';
 import type { ProductDto, ProductSection } from '@/lib/types';
-import { productAutoName, productSpec } from './calc';
+import { markaBaseName, productSpec, sortName } from './calc';
 import { NewGradeDialog } from './NewGradeDialog';
 
 type Props = {
@@ -28,7 +28,7 @@ const byMarka = (a: ProductDto, b: ProductDto): number =>
   a.density - b.density || a.thickness - b.thickness || a.length - b.length || a.width - b.width || a.perPack - b.perPack;
 
 /** A grade ("marka") is its dimensions and density; the sort is chosen separately. */
-const markaKey = (p: ProductDto): string => `${p.density}|${p.length}|${p.width}|${p.thickness}|${p.perPack}`;
+const markaKey = (p: ProductDto): string => `${p.density}|${p.length}|${p.width}|${p.thickness}|${p.perPack}|${markaBaseName(p)}`;
 
 function matches(product: ProductDto, query: string): boolean {
   const q = query.trim().toLowerCase();
@@ -79,7 +79,7 @@ export function ProductPicker({ catalog, shownIds, knownIds, onPick }: Props) {
     if (!marka) return;
     const { density, length, width, thickness, perPack } = marka;
     create.mutate(
-      { density, length, width, thickness, perPack, section },
+      { density, length, width, thickness, perPack, section, name: sortName(markaBaseName(marka), section) },
       { onSuccess: (product) => pick(product), onError: (error) => toast.error(errorMessage(error)) },
     );
   };
@@ -129,7 +129,7 @@ export function ProductPicker({ catalog, shownIds, knownIds, onPick }: Props) {
             <Button type="button" variant="ghost" size="sm" className="w-fit" onClick={() => setMarkaId(null)}>
               <ArrowLeft aria-hidden /> Markani o'zgartirish
             </Button>
-            <p className="text-sm font-medium">{marka && productAutoName({ ...marka, section: 'main' })}</p>
+            <p className="text-sm font-medium">{markaBaseName(marka)}</p>
             <p className="text-xs text-muted-foreground">{marka && productSpec(marka)}</p>
             <p className="text-xs font-semibold text-muted-foreground uppercase">Sortni tanlang</p>
             <div className="grid grid-cols-2 gap-2">
@@ -188,7 +188,7 @@ export function ProductPicker({ catalog, shownIds, knownIds, onPick }: Props) {
                 onKeyDown={(e) => handleOptionKey(e, p)}
                 className="flex w-full cursor-pointer flex-col items-start gap-0.5 rounded-md px-2 py-2 text-left hover:bg-accent focus-visible:bg-accent focus-visible:outline-none"
               >
-                <span className="text-sm font-medium">{productAutoName({ ...p, section: 'main' })}</span>
+                <span className="text-sm font-medium">{markaBaseName(p)}</span>
                 <span className="text-xs text-muted-foreground">{productSpec(p)}</span>
               </li>
             ))}

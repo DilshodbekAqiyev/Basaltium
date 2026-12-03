@@ -12,7 +12,7 @@ import { useCreateItem } from '@/features/catalog/api';
 import { errorMessage } from '@/lib/api';
 import { formatNumber, parseDecimal } from '@/lib/format';
 import type { ProductDto, ProductSection } from '@/lib/types';
-import { productAutoName, productM2, productM3, productTons } from './calc';
+import { markaBaseName, productAutoName, sortName, productM2, productM3, productTons } from './calc';
 
 const positive = (label: string) => z.number({ error: `${label}ni kiriting` }).positive(`${label} 0 dan katta bo'lsin`);
 
@@ -72,7 +72,8 @@ export function NewGradeDialog({ open, onOpenChange, knownIds, onCreated }: Prop
     }
     const trimmed = name.trim();
     create.mutate(
-      { ...parsed.data, section, ...(trimmed ? { name: trimmed } : {}) },
+      // A typed name gets the sort suffix so its sorts stay grouped under one marka in the picker.
+      { ...parsed.data, section, ...(trimmed ? { name: sortName(markaBaseName({ name: trimmed, section }), section) } : {}) },
       {
         onSuccess: (product) => {
           toast.success(

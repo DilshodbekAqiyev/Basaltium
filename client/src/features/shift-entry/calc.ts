@@ -27,6 +27,15 @@ export function productAutoName(spec: Pick<ProductDto, 'length' | 'width' | 'thi
   return `П-${spec.density} (${spec.length}*${spec.width}*${spec.thickness})${SORT_SUFFIX[spec.section]}`;
 }
 
+/** The grade's name without its sort suffix: "FACADE 100 (нк)" and "FACADE 100" are sorts of one marka. */
+export function markaBaseName(product: Pick<ProductDto, 'name' | 'section'>): string {
+  const suffix = SORT_SUFFIX[product.section];
+  return suffix && product.name.endsWith(suffix) ? product.name.slice(0, -suffix.length) : product.name;
+}
+
+/** The name a sort of a marka gets: its base name plus the sort suffix. */
+export const sortName = (baseName: string, section: ProductSection): string => `${baseName}${SORT_SUFFIX[section]}`;
+
 export interface ProductTotals {
   packs: number;
   m2: number;

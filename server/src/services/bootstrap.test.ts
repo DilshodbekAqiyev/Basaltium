@@ -78,8 +78,10 @@ test('unreferenced duplicates are deleted and the oldest copy is kept', async ()
   // The catalog was not empty, so no defaults were added on top of the existing items.
   assert.equal(await Product.countDocuments(), 1);
   // The unique index now blocks a new active duplicate but not an inactive one.
-  await assert.rejects(Product.create({ ...PANEL, name: 'П-77 takror' }), (err: { code?: number }) => err.code === 11000);
-  await Product.create({ ...PANEL, name: 'П-77 eski', active: false });
+  await assert.rejects(Product.create({ ...PANEL, name: 'П-77' }), (err: { code?: number }) => err.code === 11000);
+  await Product.create({ ...PANEL, name: 'П-77', active: false });
+  // The name is part of the key, so a differently named marka of the same dimensions is allowed.
+  await Product.create({ ...PANEL, name: 'FACADE 77' });
 });
 
 test('a referenced newer copy is kept and the unused older one deleted', async () => {

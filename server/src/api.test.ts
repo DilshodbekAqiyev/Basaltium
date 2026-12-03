@@ -169,9 +169,18 @@ test('shared product grades: brigadiers create, duplicates return the existing g
   assert.equal(created.data.name, 'П-65 (1200*600*50)', 'blank name gets the workbook auto name');
   assert.equal(created.data.section, 'main');
 
-  const again = await admin.call<Product>('POST', '/catalog/products', { ...spec, name: 'Boshqa nom' });
-  assert.equal(again.status, 200, 'same dimensions return the existing grade');
+  const again = await admin.call<Product>('POST', '/catalog/products', spec);
+  assert.equal(again.status, 200, 'same dimensions and name return the existing grade');
   assert.equal(again.data.id, created.data.id);
+
+  // A different name is a different marka even with identical dimensions (e.g. FACADE 100 next to П-100).
+  const named = await brig.call<Product>('POST', '/catalog/products', { ...spec, name: 'FACADE 65 (1200*600*50)' });
+  assert.equal(named.status, 201, JSON.stringify(named.error));
+  assert.notEqual(named.data.id, created.data.id);
+  assert.equal(named.data.name, 'FACADE 65 (1200*600*50)');
+  const namedAgain = await admin.call<Product>('POST', '/catalog/products', { ...spec, name: ' FACADE 65 (1200*600*50) ' });
+  assert.equal(namedAgain.status, 200);
+  assert.equal(namedAgain.data.id, named.data.id);
 
   const nk = await brig.call<Product>('POST', '/catalog/products', { ...spec, section: 'nk', name: '  ' });
   assert.equal(nk.status, 201);

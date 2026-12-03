@@ -4,7 +4,7 @@
 import type { Model, Types } from 'mongoose';
 import { Entry } from '../models/Entry.js';
 import { Period } from '../models/Period.js';
-import { PRODUCT_NATURAL_KEY, Product, RAW_NATURAL_KEY, RawMaterial } from '../models/Catalog.js';
+import { LEGACY_PRODUCT_INDEX, PRODUCT_NATURAL_KEY, Product, RAW_NATURAL_KEY, RawMaterial } from '../models/Catalog.js';
 import { DEFAULT_PRODUCTS, DEFAULT_RAWS, LEGACY_TECH_WASTE_NAME, TECH_WASTE_NAME } from '../domain/defaults.js';
 
 // The catalog models differ in shape; this module only touches the natural key, `active` and `_id`.
@@ -122,6 +122,13 @@ export async function renameTechWaste(): Promise<void> {
 
 /** Builds the natural-key unique indexes; must run after `dedupeCatalog` or the build fails. */
 export async function ensureCatalogIndexes(): Promise<void> {
+  try {
+    await Product.collection.dropIndex(LEGACY_PRODUCT_INDEX);
+  } catch (err) {
+    // 27 IndexNotFound / 26 NamespaceNotFound: nothing to drop (fresh database or already dropped).
+    const code = (err as { code?: number }).code;
+    if (code !== 27 && code !== 26) throw err;
+  }
   await Promise.all([RawMaterial.createIndexes(), Product.createIndexes()]);
 }
 

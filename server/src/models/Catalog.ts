@@ -31,7 +31,10 @@ const rawMaterialSchema = new Schema(
  * so deactivated duplicates kept for history never block a new or re-activated item.
  */
 export const RAW_NATURAL_KEY = ['section', 'name'] as const;
-export const PRODUCT_NATURAL_KEY = ['section', 'length', 'width', 'thickness', 'density', 'perPack'] as const;
+/** The name is part of the key: a marka named differently (FACADE 100) is its own product beside П-100 of equal dimensions. */
+export const PRODUCT_NATURAL_KEY = ['section', 'length', 'width', 'thickness', 'density', 'perPack', 'name'] as const;
+/** Index name of the key before `name` joined it; it must go or it keeps rejecting same-dimension products. */
+export const LEGACY_PRODUCT_INDEX = 'section_1_length_1_width_1_thickness_1_density_1_perPack_1';
 const ACTIVE_ONLY = { partialFilterExpression: { active: true } };
 
 rawMaterialSchema.index(Object.fromEntries(RAW_NATURAL_KEY.map((k) => [k, 1])), { unique: true, ...ACTIVE_ONLY });
