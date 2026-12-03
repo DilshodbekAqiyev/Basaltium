@@ -1,4 +1,4 @@
-import { ArrowLeft, Loader2, Plus, Search } from 'lucide-react';
+import { ArrowLeft, Check, Loader2, Plus, Search } from 'lucide-react';
 import { useId, useRef, useState, type KeyboardEvent } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -12,8 +12,10 @@ import { productAutoName, productSpec } from './calc';
 import { NewGradeDialog } from './NewGradeDialog';
 
 type Props = {
-  /** Active catalog products that are not shown as rows yet. */
-  available: ProductDto[];
+  /** Every selectable catalog product: a marka stays listed after some of its sorts were added. */
+  catalog: ProductDto[];
+  /** Products already shown as rows in the form. */
+  shownIds: ReadonlySet<string>;
   knownIds: ReadonlySet<string>;
   onPick: (product: ProductDto) => void;
 };
@@ -35,7 +37,7 @@ function matches(product: ProductDto, query: string): boolean {
 }
 
 /** Searchable list of catalog grades plus a way to add a new grade to the shared catalog. */
-export function ProductPicker({ available, knownIds, onPick }: Props) {
+export function ProductPicker({ catalog, shownIds, knownIds, onPick }: Props) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -48,11 +50,11 @@ export function ProductPicker({ available, knownIds, onPick }: Props) {
 
   // One entry per marka; its sorts that already exist in the catalog are the choices that need no creating.
   const markas = new Map<string, ProductDto>();
-  for (const p of available) if (!markas.has(markaKey(p))) markas.set(markaKey(p), p);
+  for (const p of catalog) if (!markas.has(markaKey(p))) markas.set(markaKey(p), p);
   const filtered = [...markas.values()].filter((p) => matches(p, query)).sort(byMarka);
   const marka = markaId ? markas.get(markaId) ?? null : null;
   const sortOf = (section: ProductSection): ProductDto | undefined =>
-    marka ? available.find((p) => markaKey(p) === markaKey(marka) && p.section === section) : undefined;
+    marka ? catalog.find((p) => markaKey(p) === markaKey(marka) && p.section === section) : undefined;
 
   const handleOpenChange = (next: boolean) => {
     setOpen(next);
@@ -142,6 +144,10 @@ export function ProductPicker({ available, knownIds, onPick }: Props) {
                   onClick={() => chooseSort(section)}
                 >
                   {create.isPending && create.variables?.section === section && <Loader2 className="animate-spin" aria-hidden />}
+                  {(() => {
+                    const existing = sortOf(section);
+                    return existing && shownIds.has(existing.id) ? <Check className="text-success-ink" aria-label="Qo'shilgan" /> : null;
+                  })()}
                   {SORT_BUTTON_LABELS[section]}
                 </Button>
               ))}
@@ -189,7 +195,7 @@ export function ProductPicker({ available, knownIds, onPick }: Props) {
           </ul>
           {filtered.length === 0 && (
             <p className="px-2 py-3 text-center text-sm text-muted-foreground" role="status">
-              {available.length === 0 ? "Barcha markalar qo'shilgan" : 'Topilmadi'}
+              {catalog.length === 0 ? "Markalar yo'q" : 'Topilmadi'}
             </p>
           )}
             </>

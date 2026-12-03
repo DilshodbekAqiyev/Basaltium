@@ -76,7 +76,6 @@ export function ShiftForm({ report, raws, products }: Props) {
   const totals = productTotals(allProducts, form.values.product);
   const rows = allProducts.filter((p) => isRowVisible(p.id, form.values.product, report.product_out, rowState));
   const shownIds = new Set(rows.map((p) => p.id));
-  const available = products.filter((p) => !shownIds.has(p.id));
   const knownIds = new Set(products.map((p) => p.id));
 
   // Focus the input of a row added from the picker once it has rendered.
@@ -144,7 +143,8 @@ export function ShiftForm({ report, raws, products }: Props) {
       <div className="grid gap-4 xl:grid-cols-2 xl:items-start">
         <ProductEntrySection
           rows={rows}
-          available={available}
+          catalog={allProducts}
+          shownIds={shownIds}
           knownIds={knownIds}
           values={form.values.product}
           totals={totals}

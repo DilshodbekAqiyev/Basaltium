@@ -11,8 +11,10 @@ import { ProductPicker } from './ProductPicker';
 type Props = {
   /** Rows to show: grades with a value in this shift plus grades added while editing. */
   rows: ProductDto[];
-  /** Catalog grades that can still be added. */
-  available: ProductDto[];
+  /** Every selectable catalog grade, including ones created in this form; markas are listed from all of them. */
+  catalog: ProductDto[];
+  /** Grades already shown as rows. */
+  shownIds: ReadonlySet<string>;
   knownIds: ReadonlySet<string>;
   values: QtyFormValues;
   totals: ProductTotals;
@@ -34,7 +36,7 @@ function RowFigures({ product, packs }: { product: ProductDto; packs: number }) 
   );
 }
 
-export function ProductEntrySection({ rows, available, knownIds, values, totals, onChange, onAdd, onRemove, readOnly }: Props) {
+export function ProductEntrySection({ rows, catalog, shownIds, knownIds, values, totals, onChange, onAdd, onRemove, readOnly }: Props) {
   return (
     <Card className="gap-0 py-0">
       <CardHeader className="border-b py-4">
@@ -77,7 +79,7 @@ export function ProductEntrySection({ rows, available, knownIds, values, totals,
         )}
         {!readOnly && (
           <div className="border-t px-3 py-3 sm:px-4">
-            <ProductPicker available={available} knownIds={knownIds} onPick={onAdd} />
+            <ProductPicker catalog={catalog} shownIds={shownIds} knownIds={knownIds} onPick={onAdd} />
           </div>
         )}
         <div className="flex flex-wrap items-center justify-between gap-2 border-t bg-muted/40 px-3 py-3 text-sm sm:px-4">
