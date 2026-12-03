@@ -30,6 +30,13 @@ function productRows(sheet: ShiftSheetDto): string {
     .join('');
 }
 
+/** Raw materials written under the products: name, unit and quantity in the last column, outside the totals. */
+function extraRows(sheet: ShiftSheetDto): string {
+  return sheet.extras
+    .map((e) => `<tr><td>&nbsp;</td><td class="c">${escapeHtml(e.name)}</td><td class="c">${escapeHtml(e.unit)}</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td><td class="num">${num(e.amount, 2)}</td></tr>`)
+    .join('');
+}
+
 function totalCells(sheet: ShiftSheetDto): string {
   const total = sheet.totals;
   return `<td class="num">${num(total.packs, 0)}</td><td class="num">${num(total.m2, 2)}</td><td class="num">${num(total.m3, 3)}</td><td class="num">${num(total.kg, 2)}</td>`;
@@ -58,9 +65,10 @@ const blankRow = (cells: number, lastClass = ''): string =>
 function chiefPage(sheet: ShiftSheetDto): string {
   const signatures = sheet.chiefSignatures.map((s) => `<p>${escapeHtml(s)}</p>`).join('');
   // Both blocks run to the same last row; the shorter one is padded with empty ruled rows.
-  const rows = Math.max(sheet.raws.length, sheet.products.length + 1);
+  const extraCount = sheet.extras.length;
+  const rows = Math.max(sheet.raws.length, sheet.products.length + extraCount + 1);
   const rawBody = sheet.raws.map(rawRowHtml).join('') + blankRow(6, 'b').repeat(rows - sheet.raws.length);
-  const productBody = productRows(sheet) + blankRow(7).repeat(rows - sheet.products.length - 1);
+  const productBody = productRows(sheet) + extraRows(sheet) + blankRow(7).repeat(rows - sheet.products.length - extraCount - 1);
   return `<div class="chief"><p class="approve">${escapeHtml(sheet.approverLine.trim())}  ${escapeHtml(sheet.approveWord)}</p><h2 class="big">${escapeHtml(sheet.chiefTitle)}</h2>
 <div class="two">
 <table><thead><tr><th>№</th><th>Номи</th><th class="rot">Ўлчови</th><th>1тн у-н Норма</th><th>1-тн у-н Сарф</th><th>Миқдори</th></tr></thead><tbody>${rawBody}</tbody></table>

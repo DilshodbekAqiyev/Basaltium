@@ -113,6 +113,8 @@ async function referenceCount(id: Types.ObjectId, openingField: CatalogKind['ope
 export async function renameTechWaste(): Promise<void> {
   try {
     await RawMaterial.updateOne({ section: 'chemical', name: LEGACY_TECH_WASTE_NAME, active: true }, { $set: { name: TECH_WASTE_NAME } });
+    // Catalogs created before daily placement existed: the daily sheets write this line under the products.
+    await RawMaterial.updateOne({ section: 'chemical', name: TECH_WASTE_NAME, active: true, dailySection: { $exists: false } }, { $set: { dailySection: 'product' } });
   } catch (err) {
     if (!isOnlyDuplicateKeyError(err)) throw err;
   }

@@ -29,6 +29,8 @@ export type Role = 'superadmin' | 'brigadier';
 export type Shift = 'day' | 'night';
 export type NormDisplay = 'number' | 'dash' | 'blank';
 export type RawSection = 'stone' | 'chemical' | 'utility';
+/** Where a raw material is written on the daily shift sheets: a raw section, or under the finished products. */
+export type DailySection = RawSection | 'product';
 export type ProductSection = 'main' | 'nk' | 'sort2' | 'sort3';
 export type SchedulePattern = '2-2-4' | '1-1-2';
 
@@ -53,6 +55,8 @@ export interface RawMaterialDto {
   name: string;
   unit: string;
   section: RawSection;
+  /** Placement on the daily shift sheets; null follows `section`. */
+  dailySection: DailySection | null;
   order: number;
   norm: number | null;
   normDisplay: NormDisplay;
@@ -439,6 +443,8 @@ export interface ShiftSheetDto {
   products: ShiftSheetProduct[];
   totals: { packs: number; m2: number; m3: number; kg: number; tons: number };
   raws: ShiftSheetRaw[];
+  /** Raw materials written under the finished products, outside the produced totals. */
+  extras: { name: string; unit: string; amount: number | null }[];
   handoverSignatures: string[];
   chiefSignatures: string[];
 }

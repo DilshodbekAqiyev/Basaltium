@@ -9,6 +9,7 @@ export function fixtureRaws(): RawMaterialDto[] {
     name: seed.name,
     unit: seed.unit,
     section: seed.section,
+    dailySection: seed.dailySection ?? null,
     order: index + 1,
     norm: seed.norm,
     normDisplay: seed.normDisplay ?? 'number',

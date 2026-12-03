@@ -2,9 +2,9 @@ import { FlaskConical } from 'lucide-react';
 import { OverNorm } from '@/components/common/OverNorm';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { formatNumber, percentDelta } from '@/lib/format';
-import { RAW_SECTION_LABELS } from '@/lib/labels';
+import { DAILY_SECTION_LABELS } from '@/lib/labels';
 import { numericValue, type QtyFormValues } from '@/lib/qtyForm';
-import type { RawMaterialDto, RawSection } from '@/lib/types';
+import type { DailySection, RawMaterialDto } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { EntryRow } from './EntryRow';
 
@@ -16,7 +16,7 @@ type Props = {
   shiftTons: number;
 };
 
-const SECTIONS: RawSection[] = ['stone', 'chemical', 'utility'];
+const SECTIONS: DailySection[] = ['stone', 'chemical', 'utility', 'product'];
 
 function PerTon({ raw, qty, tons }: { raw: RawMaterialDto; qty: number; tons: number }) {
   if (qty === 0 || tons === 0) return <span className="text-xs text-muted-foreground">—</span>;
@@ -44,12 +44,12 @@ export function RawEntrySection({ raws, values, onChange, readOnly, shiftTons }:
       </CardHeader>
       <CardContent className="px-0">
         {SECTIONS.map((section) => {
-          const rows = raws.filter((r) => r.section === section);
+          const rows = raws.filter((r) => (r.dailySection ?? r.section) === section);
           if (rows.length === 0) return null;
           return (
-            <section key={section} aria-label={RAW_SECTION_LABELS[section]}>
+            <section key={section} aria-label={DAILY_SECTION_LABELS[section]}>
               <h3 className="bg-muted/60 px-3 py-1.5 text-xs font-semibold tracking-wide text-muted-foreground uppercase sm:px-4">
-                {RAW_SECTION_LABELS[section]}
+                {DAILY_SECTION_LABELS[section]}
               </h3>
               <ul className="divide-y">
                 {rows.map((r) => (

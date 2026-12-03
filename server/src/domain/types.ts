@@ -37,6 +37,13 @@ export const WAREHOUSE_KINDS: readonly EntryKind[] = ['raw_in', 'product_sale'];
 export const RAW_SECTIONS = ['stone', 'chemical', 'utility'] as const;
 export type RawSection = (typeof RAW_SECTIONS)[number];
 
+/**
+ * Where a raw material is written on the daily shift sheets: any raw section, or the product side (under the
+ * finished products). Monthly reports keep using the item's own section.
+ */
+export const DAILY_SECTIONS = [...RAW_SECTIONS, 'product'] as const;
+export type DailySection = (typeof DAILY_SECTIONS)[number];
+
 export const PRODUCT_SECTIONS = ['main', 'nk', 'sort2', 'sort3'] as const;
 export type ProductSection = (typeof PRODUCT_SECTIONS)[number];
 
@@ -51,6 +58,8 @@ export interface RawMaterialDto {
   name: string;
   unit: string;
   section: RawSection;
+  /** Placement on the daily shift sheets; null follows `section`. */
+  dailySection: DailySection | null;
   order: number;
   norm: number | null;
   normDisplay: NormDisplay;

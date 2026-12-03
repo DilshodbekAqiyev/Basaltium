@@ -1,11 +1,13 @@
 import { Schema, model, type InferSchemaType } from 'mongoose';
-import { NORM_DISPLAYS, PRODUCT_SECTIONS, RAW_SECTIONS } from '../domain/types.js';
+import { DAILY_SECTIONS, NORM_DISPLAYS, PRODUCT_SECTIONS, RAW_SECTIONS } from '../domain/types.js';
 
 const rawMaterialSchema = new Schema(
   {
     name: { type: String, required: true, trim: true },
     unit: { type: String, required: true, trim: true },
     section: { type: String, enum: RAW_SECTIONS, required: true },
+    /** Placement on the daily shift sheets; null follows `section`. */
+    dailySection: { type: String, enum: [...DAILY_SECTIONS, null], default: null },
     order: { type: Number, required: true, default: 0 },
     /** Norm per 1 tonne of product ("1тн у-н Норма"). Stone-section norm is shared (merged cell). */
     norm: { type: Number, default: null },

@@ -1,10 +1,12 @@
 // Initial catalog and report texts, taken from the original "2-БРИГАДА ОЙЛИК ХИСОБОТ" workbook.
-import type { NormDisplay, ProductSection, RawSection, SettingsDto } from './types.js';
+import type { DailySection, NormDisplay, ProductSection, RawSection, SettingsDto } from './types.js';
 
 export interface RawSeed {
   name: string;
   unit: string;
   section: RawSection;
+  /** Placement on the daily shift sheets when it differs from the section. */
+  dailySection?: DailySection;
   norm: number | null;
   normDisplay?: NormDisplay;
   perTonDisplay?: NormDisplay;
@@ -47,6 +49,7 @@ export const DEFAULT_RAWS: RawSeed[] = [
     name: TECH_WASTE_NAME,
     unit: 'кг',
     section: 'chemical',
+    dailySection: 'product',
     norm: null,
     normDisplay: 'dash',
     perTonDisplay: 'dash',

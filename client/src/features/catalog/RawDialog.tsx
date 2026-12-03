@@ -10,8 +10,8 @@ import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { errorMessage } from '@/lib/api';
 import { parseDecimal, toInputString } from '@/lib/format';
-import { NORM_DISPLAY_LABELS, RAW_SECTION_LABELS } from '@/lib/labels';
-import { MAX_ALLOCATION_COLUMNS, type NormDisplay, type RawMaterialDto, type RawMaterialInput, type RawSection } from '@/lib/types';
+import { DAILY_SECTION_LABELS, NORM_DISPLAY_LABELS, RAW_SECTION_LABELS } from '@/lib/labels';
+import { MAX_ALLOCATION_COLUMNS, type DailySection, type NormDisplay, type RawMaterialDto, type RawMaterialInput, type RawSection } from '@/lib/types';
 import { useCreateItem, useUpdateItem } from './api';
 import { ToggleField } from './ToggleField';
 
@@ -28,10 +28,13 @@ type Props = {
   allocatedCount: number;
 };
 
+const SAME_AS_SECTION = 'same';
+
 const EMPTY: RawMaterialInput = {
   name: '',
   unit: 'кг',
   section: 'chemical',
+  dailySection: null,
   order: 0,
   norm: null,
   normDisplay: 'number',
@@ -95,6 +98,21 @@ export function RawDialog({ open, onOpenChange, item, nextOrder, allocatedCount 
                 {(Object.keys(RAW_SECTION_LABELS) as RawSection[]).map((s) => (
                   <SelectItem key={s} value={s}>
                     {RAW_SECTION_LABELS[s]}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </Field>
+          <Field id="raw-dailySection" label="Kunlik hisobotda joyi" help="Smena varag'ida qayerga yoziladi (oylik hisobot Bo'limga ko'ra)">
+            <Select value={form.dailySection ?? SAME_AS_SECTION} onValueChange={(v) => set('dailySection', v === SAME_AS_SECTION ? null : (v as DailySection))}>
+              <SelectTrigger id="raw-dailySection" className="h-10 w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={SAME_AS_SECTION}>Bo'lim bilan bir xil</SelectItem>
+                {(Object.keys(DAILY_SECTION_LABELS) as DailySection[]).map((s) => (
+                  <SelectItem key={s} value={s}>
+                    {DAILY_SECTION_LABELS[s]}
                   </SelectItem>
                 ))}
               </SelectContent>

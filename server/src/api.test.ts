@@ -568,11 +568,13 @@ test('shift sheets: night shift shows both days, quantities and an Excel file wi
   assert.equal((await admin.call('POST', '/auth/login', { username: 'admin', password: 'admin-pass-123' })).status, 200);
   const catalog = await admin.call<{ raws: { id: string; name: string }[]; products: { id: string; name: string }[] }>('GET', '/catalog');
   const rawId = catalog.data.raws[0].id;
+  const techWaste = catalog.data.raws.find((r) => r.name === 'Техник чиқинди (АТХОТ)');
+  assert.ok(techWaste, 'the technical waste line is in the default catalog');
   const product = catalog.data.products[0];
-  const saved = await admin.call('PUT', '/shift-reports', { date: '2026-10-01', shift: 'night', brigade: 2, raw_use: { [rawId]: 500 }, product_out: { [product.id]: 10 } });
+  const saved = await admin.call('PUT', '/shift-reports', { date: '2026-10-01', shift: 'night', brigade: 2, raw_use: { [rawId]: 500, [techWaste.id]: 4350 }, product_out: { [product.id]: 10 } });
   assert.equal(saved.status, 200, JSON.stringify(saved.error));
 
-  type Sheet = { handoverTitle: string; chiefTitle: string; products: { name: string; packs: number; kg: number }[]; raws: { kind: string; amount: number | null; normSpan: number; norm: number | null }[]; totals: { packs: number; tons: number } };
+  type Sheet = { handoverTitle: string; chiefTitle: string; products: { name: string; packs: number; kg: number }[]; raws: { kind: string; name: string; amount: number | null; normSpan: number; norm: number | null }[]; extras: { name: string; unit: string; amount: number | null }[]; totals: { packs: number; tons: number } };
   const sheet = await admin.call<Sheet>('GET', '/shift-reports/sheet?date=2026-10-01&shift=night&brigade=2');
   assert.equal(sheet.status, 200);
   assert.match(sheet.data.handoverTitle, /Смена № 2 {2}Бригада № 2 {3}20:00 дан {2}08:00 гача {2}01-02\.10\.2026-йил/);
@@ -585,6 +587,9 @@ test('shift sheets: night shift shows both days, quantities and an Excel file wi
   // Materials with nothing entered stay on the sheet with an empty amount.
   assert.ok(sheet.data.raws.filter((r) => r.kind === 'item' && r.amount === null).length > 0);
   assert.ok(sheet.data.totals.tons > 0);
+  // The technical waste is written under the products, not in the raw block, and stays out of the produced totals.
+  assert.deepEqual(sheet.data.extras, [{ name: 'Техник чиқинди (АТХОТ)', unit: 'кг', amount: 4350 }]);
+  assert.ok(!sheet.data.raws.some((r) => r.name.includes('АТХОТ')));
   // The stone materials share one norm: written once, spanning the rows below it, repeated on the subtotal.
   const [stoneFirst, ...rest] = sheet.data.raws;
   const covered = rest.findIndex((r) => r.normSpan !== 0);

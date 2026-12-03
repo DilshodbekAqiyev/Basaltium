@@ -1,4 +1,4 @@
-import { isCoreBrigade, type BrigadeNumber, type CoreBrigadeNumber, type NormDisplay, type ProductSection, type RawSection, type Role, type Shift } from './types';
+import { isCoreBrigade, type BrigadeNumber, type CoreBrigadeNumber, type NormDisplay, type DailySection, type ProductSection, type RawSection, type Role, type Shift } from './types';
 
 export const ROLE_LABELS: Record<Role, string> = {
   superadmin: 'Superadmin',
@@ -20,6 +20,8 @@ export const RAW_SECTION_LABELS: Record<RawSection, string> = {
   chemical: 'Kimyoviy materiallar',
   utility: 'Energiya va kommunal',
 };
+
+export const DAILY_SECTION_LABELS: Record<DailySection, string> = { ...RAW_SECTION_LABELS, product: 'Mahsulotlar tomonida' };
 
 export const PRODUCT_SECTION_LABELS: Record<ProductSection, string> = {
   main: 'Asosiy mahsulotlar',

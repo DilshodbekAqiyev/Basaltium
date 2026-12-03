@@ -27,6 +27,14 @@ export interface ShiftSheetRaw {
   amount: number | null;
 }
 
+/** A raw material written under the finished products (the product side of the sheet), outside the produced totals. */
+export interface ShiftSheetExtra {
+  name: string;
+  unit: string;
+  /** Null when nothing was entered in the shift: the cell stays empty. */
+  amount: number | null;
+}
+
 export interface ShiftSheet {
   brigade: BrigadeNumber;
   shift: Shift;
@@ -39,6 +47,7 @@ export interface ShiftSheet {
   products: ShiftSheetProduct[];
   totals: Omit<ShiftSheetProduct, 'number' | 'name' | 'perPack'> & { tons: number };
   raws: ShiftSheetRaw[];
+  extras: ShiftSheetExtra[];
   handoverSignatures: string[];
   chiefSignatures: string[];
 }
@@ -49,6 +58,7 @@ const SHIFT_HOURS: Record<Shift, { number: number; from: string; to: string }> =
 };
 /** Raw sections that get a "ЖАМИ" row; the utilities (power, gas, water) do not. */
 const SUBTOTAL_SECTIONS: RawSection[] = ['stone', 'chemical'];
+/** Raw sections written in the raw block; the product-side lines go under the products instead. */
 const RAW_SECTION_ORDER: RawSection[] = ['stone', 'chemical', 'utility'];
 
 const two = (n: number): string => String(n).padStart(2, '0');
@@ -115,7 +125,7 @@ export function buildShiftSheet(input: ShiftSheetInput): ShiftSheet {
   let number = 0;
   for (const section of RAW_SECTION_ORDER) {
     // Every raw material of the line is listed, entered or not, so the sheet reads like the paper form.
-    const listed = input.raws.filter((r) => r.section === section && ((r.active && !r.hiddenInExport) || (input.raw_use[r.id] ?? 0) !== 0));
+    const listed = input.raws.filter((r) => (r.dailySection ?? r.section) === section && ((r.active && !r.hiddenInExport) || (input.raw_use[r.id] ?? 0) !== 0));
     // The stone materials share one norm, written once across all their rows (as on the monthly sheet).
     const sharedNorm = section === 'stone' ? (listed[0]?.norm ?? null) : null;
     const items: ShiftSheetRaw[] = listed.map((r, i) => {
@@ -134,6 +144,10 @@ export function buildShiftSheet(input: ShiftSheetInput): ShiftSheet {
     }
   }
 
+  const extras: ShiftSheetExtra[] = input.raws
+    .filter((r) => r.dailySection === 'product' && ((r.active && !r.hiddenInExport) || (input.raw_use[r.id] ?? 0) !== 0))
+    .map((r) => ({ name: r.name, unit: r.unit, amount: (input.raw_use[r.id] ?? 0) !== 0 ? (input.raw_use[r.id] ?? 0) : null }));
+
   return {
     brigade,
     shift,
@@ -144,6 +158,7 @@ export function buildShiftSheet(input: ShiftSheetInput): ShiftSheet {
     products,
     totals,
     raws,
+    extras,
     handoverSignatures: texts.shiftHandoverSignatures.filter((s) => s.trim() !== ''),
     chiefSignatures: texts.shiftChiefSignatures.filter((s) => s.trim() !== ''),
   };
@@ -256,7 +271,7 @@ function writeChiefSheet(wb: ExcelJS.Workbook, sheet: ShiftSheet): void {
   ws.getRow(3).height = 69.75;
 
   // Both blocks run to the same last row; the shorter one is padded with empty ruled rows.
-  const rows = Math.max(sheet.raws.length, sheet.products.length + 1);
+  const rows = Math.max(sheet.raws.length, sheet.products.length + sheet.extras.length + 1);
   for (let i = 0; i < rows; i += 1) {
     const r = 4 + i;
     ws.getRow(r).height = 21.75;
@@ -285,6 +300,14 @@ function writeChiefSheet(wb: ExcelJS.Workbook, sheet: ShiftSheet): void {
       put(ws, r, 12, product.m2, { border: true, format: '#,##0.00', h: 'right' });
       put(ws, r, 13, product.m3, { border: true, format: '#,##0.000', h: 'right' });
       put(ws, r, 14, product.kg, { border: true, format: '#,##0.00', h: 'right' });
+    } else if (i < sheet.products.length + sheet.extras.length) {
+      // Product-side raw material: name, unit and its quantity in the last column; not part of the produced totals.
+      const extra = sheet.extras[i - sheet.products.length];
+      if (extra) {
+        put(ws, r, 9, extra.name, { border: true });
+        put(ws, r, 10, extra.unit, { border: true });
+        put(ws, r, 14, extra.amount, { border: true, format: '#,##0.00', h: 'right' });
+      }
     } else if (i === rows - 1) {
       ws.mergeCells(r, 8, r, 10);
       put(ws, r, 8, 'МАХСУЛОТЛАР ЖАМИ:', { bold: true, border: true });

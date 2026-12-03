@@ -10,6 +10,7 @@ export function rawToDto(doc: WithId<RawMaterialRecord>): RawMaterialDto {
     name: doc.name,
     unit: doc.unit,
     section: doc.section,
+    dailySection: doc.dailySection ?? null,
     order: doc.order,
     norm: doc.norm ?? null,
     normDisplay: doc.normDisplay ?? 'number',

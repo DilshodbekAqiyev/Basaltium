@@ -5,7 +5,7 @@ import { PRODUCT_NATURAL_KEY, Product, RawMaterial } from '../models/Catalog.js'
 import { Entry } from '../models/Entry.js';
 import { AppError, notFound, ok, parse } from '../lib/http.js';
 import { currentUser, requireSuperadmin } from '../lib/auth.js';
-import { MAX_ALLOCATION_COLUMNS, NORM_DISPLAYS, PRODUCT_SECTIONS, RAW_SECTIONS } from '../domain/types.js';
+import { DAILY_SECTIONS, MAX_ALLOCATION_COLUMNS, NORM_DISPLAYS, PRODUCT_SECTIONS, RAW_SECTIONS } from '../domain/types.js';
 import { isSandboxedBrigadier } from '../services/settings.js';
 import { listProducts, listRaws, productToDto, rawToDto } from '../services/catalog.js';
 import { audit } from '../services/audit.js';
@@ -24,6 +24,7 @@ const rawBase = z.object({
   name,
   unit: z.string().trim().min(1).max(20),
   section: z.enum(RAW_SECTIONS),
+  dailySection: z.enum(DAILY_SECTIONS).nullable(),
   order: z.number().int().min(0).max(10_000),
   norm: positive.nullable(),
   normDisplay: z.enum(NORM_DISPLAYS),
@@ -35,6 +36,7 @@ const rawBase = z.object({
   active: z.boolean(),
 });
 const RAW_DEFAULTS = {
+  dailySection: null,
   norm: null,
   normDisplay: 'number',
   perTonDisplay: 'number',
@@ -46,6 +48,7 @@ const RAW_DEFAULTS = {
 } as const;
 const rawSchema = rawBase
   .partial({
+    dailySection: true,
     order: true,
     norm: true,
     normDisplay: true,
