@@ -62,13 +62,16 @@ function rawRowHtml(row: ShiftSheetRaw): string {
 const blankRow = (cells: number, lastClass = ''): string =>
   `<tr>${'<td>&nbsp;</td>'.repeat(cells - 1)}<td class="${lastClass}">&nbsp;</td></tr>`;
 
+/** Empty product rows kept between the product-side raw materials and the products' total row. */
+const EXTRAS_GAP = 4;
+
 function chiefPage(sheet: ShiftSheetDto): string {
   const signatures = sheet.chiefSignatures.map((s) => `<p>${escapeHtml(s)}</p>`).join('');
   // Both blocks run to the same last row; the shorter one is padded with empty ruled rows.
   const extraCount = sheet.extras.length;
-  const rows = Math.max(sheet.raws.length, sheet.products.length + extraCount + 1);
+  const rows = Math.max(sheet.raws.length, sheet.products.length + extraCount + EXTRAS_GAP + 1);
   const rawBody = sheet.raws.map(rawRowHtml).join('') + blankRow(6, 'b').repeat(rows - sheet.raws.length);
-  const productBody = productRows(sheet) + extraRows(sheet) + blankRow(7).repeat(rows - sheet.products.length - extraCount - 1);
+  const productBody = productRows(sheet) + blankRow(7).repeat(rows - 1 - EXTRAS_GAP - extraCount - sheet.products.length) + extraRows(sheet) + blankRow(7).repeat(EXTRAS_GAP);
   return `<div class="chief"><p class="approve">${escapeHtml(sheet.approverLine.trim())}  ${escapeHtml(sheet.approveWord)}</p><h2 class="big">${escapeHtml(sheet.chiefTitle)}</h2>
 <div class="two">
 <table><thead><tr><th>№</th><th>Номи</th><th class="rot">Ўлчови</th><th>1тн у-н Норма</th><th>1-тн у-н Сарф</th><th>Миқдори</th></tr></thead><tbody>${rawBody}</tbody></table>

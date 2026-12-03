@@ -249,6 +249,9 @@ function writeHandoverSheet(wb: ExcelJS.Workbook, sheet: ShiftSheet): void {
   ws.pageSetup.printArea = `A1:G${end}`;
 }
 
+/** Empty product rows kept between the product-side raw materials and the products' total row. */
+const EXTRAS_GAP = 4;
+
 function writeChiefSheet(wb: ExcelJS.Workbook, sheet: ShiftSheet): void {
   const ws = wb.addWorksheet('СМЕНА БОШЛИҚЛАРИ', {
     pageSetup: { paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 1, horizontalCentered: true, margins: PAGE_MARGINS },
@@ -271,7 +274,9 @@ function writeChiefSheet(wb: ExcelJS.Workbook, sheet: ShiftSheet): void {
   ws.getRow(3).height = 69.75;
 
   // Both blocks run to the same last row; the shorter one is padded with empty ruled rows.
-  const rows = Math.max(sheet.raws.length, sheet.products.length + sheet.extras.length + 1);
+  const rows = Math.max(sheet.raws.length, sheet.products.length + sheet.extras.length + EXTRAS_GAP + 1);
+  // Product-side raw materials sit EXTRAS_GAP empty rows above the products' total row, as on the paper form.
+  const extrasStart = rows - 1 - EXTRAS_GAP - sheet.extras.length;
   for (let i = 0; i < rows; i += 1) {
     const r = 4 + i;
     ws.getRow(r).height = 21.75;
@@ -300,9 +305,9 @@ function writeChiefSheet(wb: ExcelJS.Workbook, sheet: ShiftSheet): void {
       put(ws, r, 12, product.m2, { border: true, format: '#,##0.00', h: 'right' });
       put(ws, r, 13, product.m3, { border: true, format: '#,##0.000', h: 'right' });
       put(ws, r, 14, product.kg, { border: true, format: '#,##0.00', h: 'right' });
-    } else if (i < sheet.products.length + sheet.extras.length) {
+    } else if (i >= extrasStart && i < extrasStart + sheet.extras.length) {
       // Product-side raw material: name, unit and its quantity in the last column; not part of the produced totals.
-      const extra = sheet.extras[i - sheet.products.length];
+      const extra = sheet.extras[i - extrasStart];
       if (extra) {
         put(ws, r, 9, extra.name, { border: true });
         put(ws, r, 10, extra.unit, { border: true });
