@@ -20,6 +20,8 @@ export interface ShiftSheetRaw {
   name: string;
   unit: string;
   norm: number | null;
+  /** Rows the norm cell spans downward (the stone materials share one norm); 1 otherwise, 0 where covered by a span above. */
+  normSpan: number;
   perTon: number | null;
   /** Null when nothing was entered for this material in the shift: the cell stays empty. */
   amount: number | null;
@@ -114,17 +116,21 @@ export function buildShiftSheet(input: ShiftSheetInput): ShiftSheet {
   for (const section of RAW_SECTION_ORDER) {
     // Every raw material of the line is listed, entered or not, so the sheet reads like the paper form.
     const listed = input.raws.filter((r) => r.section === section && ((r.active && !r.hiddenInExport) || (input.raw_use[r.id] ?? 0) !== 0));
-    const items: ShiftSheetRaw[] = listed.map((r) => {
+    // The stone materials share one norm, written once across all their rows (as on the monthly sheet).
+    const sharedNorm = section === 'stone' ? (listed[0]?.norm ?? null) : null;
+    const items: ShiftSheetRaw[] = listed.map((r, i) => {
       number += 1;
       const entered = input.raw_use[r.id] ?? 0;
       const amount = entered !== 0 ? entered : null;
-      return { kind: 'item', number, name: r.name, unit: r.unit, norm: r.norm, perTon: amount !== null && tons > 0 ? amount / tons : null, amount };
+      const norm = sharedNorm !== null ? (i === 0 ? sharedNorm : null) : r.norm;
+      const normSpan = sharedNorm !== null ? (i === 0 ? listed.length : 0) : 1;
+      return { kind: 'item', number, name: r.name, unit: r.unit, norm, normSpan, perTon: amount !== null && tons > 0 ? amount / tons : null, amount };
     });
     raws.push(...items);
     if (items.length > 0 && SUBTOTAL_SECTIONS.includes(section)) {
       const entered = items.filter((r) => r.amount !== null);
       const amount = entered.length > 0 ? sum(entered, (r) => r.amount ?? 0) : null;
-      raws.push({ kind: 'subtotal', number: null, name: 'ЖАМИ:', unit: '', norm: sum(items, (r) => r.norm ?? 0), perTon: amount !== null && tons > 0 ? amount / tons : null, amount });
+      raws.push({ kind: 'subtotal', number: null, name: 'ЖАМИ:', unit: '', norm: sharedNorm ?? sum(items, (r) => r.norm ?? 0), normSpan: 1, perTon: amount !== null && tons > 0 ? amount / tons : null, amount });
     }
   }
 
@@ -149,7 +155,7 @@ const BORDERS = { top: THIN, left: THIN, right: THIN, bottom: THIN };
 /** The light cream of the paper form: the title, the quantity column and the product block. */
 const CREAM = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFF2CC' } } as const;
 
-type CellStyle = { bold?: boolean; border?: boolean; h?: 'left' | 'center' | 'right'; format?: string; size?: number; fill?: boolean };
+type CellStyle = { rotate?: number; bold?: boolean; border?: boolean; h?: 'left' | 'center' | 'right'; format?: string; size?: number; fill?: boolean };
 
 function put(ws: ExcelJS.Worksheet, row: number, col: number, value: ExcelJS.CellValue, style: CellStyle = {}): void {
   const cell = ws.getCell(row, col);
@@ -157,7 +163,7 @@ function put(ws: ExcelJS.Worksheet, row: number, col: number, value: ExcelJS.Cel
   cell.font = { name: FONT, bold: style.bold ?? false, size: style.size ?? 11 };
   if (style.border) cell.border = BORDERS;
   if (style.fill) cell.fill = CREAM;
-  cell.alignment = { horizontal: style.h ?? 'center', vertical: 'middle', wrapText: true };
+  cell.alignment = { horizontal: style.h ?? 'center', vertical: 'middle', wrapText: true, ...(style.rotate ? { textRotation: style.rotate } : {}) };
   if (style.format && typeof value === 'number') cell.numFmt = style.format;
 }
 
@@ -244,9 +250,10 @@ function writeChiefSheet(wb: ExcelJS.Workbook, sheet: ShiftSheet): void {
 
   const left = ['№', 'Номи', 'Ўлчови', '1тн у-н Норма', '1-тн у-н Сарф', 'Миқдори'];
   const right = ['№', 'Ишлаб чикарилган махсулот номи', 'пачка ичи (дона)', 'пачка', 'м2', 'м3', 'кг'];
-  left.forEach((text, i) => put(ws, 3, 1 + i, text, { bold: true, border: true }));
+  // "Ўлчови" is written rotated, as on the paper form.
+  left.forEach((text, i) => put(ws, 3, 1 + i, text, { bold: true, border: true, rotate: i === 2 ? 90 : 0 }));
   right.forEach((text, i) => put(ws, 3, 8 + i, text, { bold: true, border: true }));
-  ws.getRow(3).height = 56;
+  ws.getRow(3).height = 69.75;
 
   // Both blocks run to the same last row; the shorter one is padded with empty ruled rows.
   const rows = Math.max(sheet.raws.length, sheet.products.length + 1);
@@ -264,7 +271,8 @@ function writeChiefSheet(wb: ExcelJS.Workbook, sheet: ShiftSheet): void {
       put(ws, r, 1, raw.number, { border: true, bold: sub });
       put(ws, r, 2, raw.name, { border: true, bold: sub, h: sub ? 'right' : 'left', size: 10 });
       put(ws, r, 3, raw.unit, { border: true, bold: sub, size: 10 });
-      put(ws, r, 4, raw.norm, { border: true, bold: sub, format: '#,##0.00', h: 'right' });
+      if (raw.normSpan > 0) put(ws, r, 4, raw.norm, { border: true, bold: sub, format: '#,##0.00' });
+      if (raw.normSpan > 1) ws.mergeCells(r, 4, r + raw.normSpan - 1, 4);
       put(ws, r, 5, raw.perTon, { border: true, bold: sub, format: '#,##0.00', h: 'right' });
       put(ws, r, 6, raw.amount, { border: true, bold: true, format: '#,##0.00', h: 'right' });
     }

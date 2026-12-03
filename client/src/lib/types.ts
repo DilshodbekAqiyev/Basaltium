@@ -422,6 +422,8 @@ export interface ShiftSheetRaw {
   name: string;
   unit: string;
   norm: number | null;
+  /** Rows the norm cell spans downward; 0 where a span above covers it. */
+  normSpan: number;
   perTon: number | null;
   /** Null when nothing was entered for this material: the cell stays empty. */
   amount: number | null;
