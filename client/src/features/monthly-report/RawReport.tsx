@@ -38,6 +38,9 @@ function perTonCell(perTon: number | null, norm: number | null, mode: NormDispla
   return { value, className: 'text-success-ink' };
 }
 
+/** The brigade columns a view shows: every brigade, or only the chosen one. */
+const shownBrigades = <T,>(values: T[], view: BrigadeView | null): T[] => (view ? values.slice(view.index, view.index + 1) : values);
+
 function itemRow(row: RawRow, view: BrigadeView | null): GridRow {
   const { item } = row;
   const stock = item.trackStock;
@@ -54,30 +57,31 @@ function itemRow(row: RawRow, view: BrigadeView | null): GridRow {
       perTonCell(perTon, item.norm, item.perTonDisplay),
       stock ? row.opening : '',
       stock ? row.incoming : '',
-      ...row.byBrigade,
+      ...shownBrigades(row.byBrigade, view),
       amount,
       stock ? row.closing : '',
     ],
   };
 }
 
-function subtotalRow(sub: RawSubtotal, label: string): GridRow {
+function subtotalRow(sub: RawSubtotal, label: string, view: BrigadeView | null): GridRow {
   return {
     key: `sub-${sub.section}`,
     variant: 'subtotal',
     label,
     days: null,
-    cells: [sub.norm, perTonCell(sub.perTon, sub.norm, 'number'), sub.opening, sub.incoming, ...sub.byBrigade, sub.total, sub.closing],
+    cells: [sub.norm, perTonCell(sub.perTon, sub.norm, 'number'), sub.opening, sub.incoming, ...shownBrigades(sub.byBrigade, view), sub.total, sub.closing],
   };
 }
 
-function buildColumns(brigadeCodes: string[]): GridColumn[] {
+function buildColumns(brigadeCodes: string[], view: BrigadeView | null): GridColumn[] {
+  const first = view ? view.index : 0;
   return [
     { key: 'norm', header: "Me'yor", title: "1 tonnaga me'yor", decimals: 3 },
     { key: 'perTon', header: '1 tn ga', title: '1 tonnaga haqiqiy sarf', decimals: 3, emphasis: true },
     { key: 'opening', header: 'Oy boshi', title: 'Oy boshidagi qoldiq' },
     { key: 'incoming', header: 'Kirim', title: 'Oy davomidagi kirim (КИРИМ)' },
-    ...brigadeCodes.map((code, i) => ({ key: `b${i + 1}`, header: code, title: `${i + 1}-brigada sarfi` })),
+    ...shownBrigades(brigadeCodes, view).map((code, i) => ({ key: `b${first + i + 1}`, header: code, title: `${first + i + 1}-brigada sarfi` })),
     { key: 'total', header: 'Jami sarf', emphasis: true },
     { key: 'closing', header: 'Oy oxiri', title: 'Oy oxiridagi qoldiq' },
   ];
@@ -109,16 +113,18 @@ function buildRows(report: MonthReportDto, brigade: number | null): GridRow[] {
     rows.push(...shown.map((r) => itemRow(r, view)));
     if (section.subtotal) {
       const sub = view ? brigadeSubtotal(section.subtotal, shown, view) : section.subtotal;
-      rows.push(subtotalRow(sub, `Jami: ${RAW_SECTION_LABELS[section.section].toLowerCase()}`));
+      rows.push(subtotalRow(sub, `Jami: ${RAW_SECTION_LABELS[section.section].toLowerCase()}`, view));
     }
   }
   return rows;
 }
 
 function RawReportImpl({ report, warehouseCode, brigadeCodes, brigade }: Props) {
-  const columns = useMemo(() => buildColumns(brigadeCodes), [brigadeCodes]);
-  const rows = useMemo(() => buildRows(report, brigade), [report, brigade]);
-  const { dayCodes, dayIndexes } = useMemo(() => dayColumns(warehouseCode, brigadeCodes, brigade), [warehouseCode, brigadeCodes, brigade]);
+  // A brigade hidden from the report has no column to filter by, so its view falls back to everything.
+  const ownBrigade = brigade !== null && brigadeCodes[brigade - 1] !== undefined ? brigade : null;
+  const columns = useMemo(() => buildColumns(brigadeCodes, ownBrigade === null ? null : { index: ownBrigade - 1, tons: 0 }), [brigadeCodes, ownBrigade]);
+  const rows = useMemo(() => buildRows(report, ownBrigade), [report, ownBrigade]);
+  const { dayCodes, dayIndexes } = useMemo(() => dayColumns(warehouseCode, brigadeCodes, ownBrigade), [warehouseCode, brigadeCodes, ownBrigade]);
 
   return (
     <ReportGrid

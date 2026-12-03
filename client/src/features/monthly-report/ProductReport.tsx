@@ -1,7 +1,7 @@
 import { memo, useMemo } from 'react';
 import { PRODUCT_SECTION_LABELS } from '@/lib/labels';
 import type { MonthReportDto, ProductRow, ProductTotals } from '@/lib/types';
-import { ReportGrid, type GridColumn, type GridRow } from './ReportGrid';
+import { ReportGrid, type GridColumn, type GridRow, type GridValue } from './ReportGrid';
 import { dayColumns } from './hideBrigades';
 
 type Props = {
@@ -16,16 +16,30 @@ function shortName(name: string): string {
   return name.length > 14 ? `${name.slice(0, 13)}…` : name;
 }
 
-function totalsCells(t: ProductTotals): number[] {
+function totalsCells(t: ProductTotals): GridValue[] {
   return [t.packs, t.tons, t.m2, t.m3, ...t.allocations, t.opening, t.produced, t.sales, t.closing, ...t.byBrigade];
 }
 
 /** The numeric cells of one grade, in column order. */
-function rowCells(row: ProductRow): number[] {
+function rowCells(row: ProductRow): GridValue[] {
   return [row.packs, row.tons, row.m2, row.m3, ...row.allocations, row.opening, row.produced, row.sales, row.closing, ...row.byBrigade];
 }
 
-function itemRow(row: ProductRow): GridRow {
+/**
+ * What one brigade made of a grade, in column order: its packs with their m², m³ and tons, the raw
+ * materials in proportion to its share of the month's production, and its own brigade column. Stock
+ * columns belong to the warehouse, not to a brigade, so they stay blank.
+ */
+function brigadeCells(row: ProductRow, index: number): GridValue[] {
+  const packs = row.byBrigade[index] ?? 0;
+  const { length, width, thickness, density, perPack } = row.item;
+  const m3 = (length * width * thickness * perPack * packs) / 1e9;
+  const m2 = (length * width * perPack * packs) / 1e6;
+  const share = row.produced > 0 ? packs / row.produced : 0;
+  return [packs, (m3 * density) / 1000, m2, m3, ...row.allocations.map((a) => a * share), '', packs, '', '', packs];
+}
+
+function itemRow(row: ProductRow, cells: GridValue[]): GridRow {
   const { item } = row;
   return {
     key: item.id,
@@ -33,7 +47,7 @@ function itemRow(row: ProductRow): GridRow {
     label: item.name,
     sublabel: `${item.length}×${item.width}×${item.thickness} · ${item.perPack} dona`,
     days: row.days,
-    cells: rowCells(row),
+    cells,
   };
 }
 
@@ -50,9 +64,12 @@ function visibleRows(rows: ProductRow[]): ProductRow[] {
   return [...active.filter((r) => r.produced !== 0).sort(byMarka), ...active.filter((r) => r.produced === 0).sort(byMarka)];
 }
 
-function buildColumns(report: MonthReportDto, brigadeCodes: string[]): GridColumn[] {
+function buildColumns(report: MonthReportDto, brigadeCodes: string[], brigade: number | null): GridColumn[] {
+  const own = brigade === null ? undefined : brigadeCodes[brigade - 1];
+  const codes = own === undefined ? brigadeCodes : [own];
+  const first = own === undefined ? 1 : (brigade as number);
   return [
-    { key: 'packs', header: 'Pachka', title: 'Qoldiq, pachka', decimals: 0, emphasis: true },
+    { key: 'packs', header: 'Pachka', title: own === undefined ? 'Qoldiq, pachka' : 'Ishlab chiqarilgan, pachka', decimals: 0, emphasis: true },
     { key: 'tons', header: 'tn', title: "Og'irlik, tn", decimals: 3, emphasis: true },
     { key: 'm2', header: 'm²', decimals: 2 },
     { key: 'm3', header: 'm³', decimals: 3 },
@@ -66,34 +83,38 @@ function buildColumns(report: MonthReportDto, brigadeCodes: string[]): GridColum
     { key: 'produced', header: 'Ishlab chiqarildi', title: 'Oy davomida ishlab chiqarilgan', decimals: 0, emphasis: true },
     { key: 'sales', header: 'Sotuv', title: 'Sotuv (СОТУВ)', decimals: 0 },
     { key: 'closing', header: 'Oy oxiri', decimals: 0 },
-    ...brigadeCodes.map((code, i) => ({ key: `b${i + 1}`, header: code, title: `${i + 1}-brigada ishlab chiqargan`, decimals: 0 })),
+    ...codes.map((code, i) => ({ key: `b${first + i}`, header: code, title: `${first + i}-brigada ishlab chiqargan`, decimals: 0 })),
   ];
 }
 
-/** Column-wise sum of grades, for the subtotals of a brigade's own list. */
-function sumCells(rows: ProductRow[]): number[] {
-  const width = rows[0] ? rowCells(rows[0]).length : 0;
-  return Array.from({ length: width }, (_, i) => rows.reduce((acc, r) => acc + (rowCells(r)[i] ?? 0), 0));
+/** Column-wise sum of the listed rows' cells; a column with nothing to add stays blank. */
+function sumCells(rows: GridValue[][]): GridValue[] {
+  const width = rows[0]?.length ?? 0;
+  return Array.from({ length: width }, (_, i) => {
+    const values = rows.map((r) => r[i]).filter((v): v is number => typeof v === 'number');
+    return values.length === 0 ? '' : values.reduce((acc, v) => acc + v, 0);
+  });
 }
 
 /** The products this brigade produced this month, marka ascending. */
-const producedBy = (rows: ProductRow[], brigade: number): ProductRow[] =>
-  rows.filter((r) => (r.byBrigade[brigade - 1] ?? 0) !== 0).sort(byMarka);
+const producedBy = (rows: ProductRow[], index: number): ProductRow[] =>
+  rows.filter((r) => (r.byBrigade[index] ?? 0) !== 0).sort(byMarka);
 
-function buildRows(report: MonthReportDto, brigade: number | null): GridRow[] {
+function buildRows(report: MonthReportDto, index: number | null): GridRow[] {
   const rows: GridRow[] = [];
-  const allShown: ProductRow[] = [];
+  const allCells: GridValue[][] = [];
   for (const section of report.productSections) {
-    const shown = brigade === null ? visibleRows(section.rows) : producedBy(section.rows, brigade);
+    const shown = index === null ? visibleRows(section.rows) : producedBy(section.rows, index);
     if (shown.length === 0) continue;
+    const cells = shown.map((r) => (index === null ? rowCells(r) : brigadeCells(r, index)));
     rows.push({ key: `sec-${section.section}`, variant: 'section', label: PRODUCT_SECTION_LABELS[section.section], cells: [], days: null });
-    allShown.push(...shown);
-    rows.push(...shown.map(itemRow));
+    allCells.push(...cells);
+    rows.push(...shown.map((r, i) => itemRow(r, cells[i] ?? [])));
     rows.push({
       key: `sub-${section.section}`,
       variant: 'subtotal',
       label: `Jami: ${PRODUCT_SECTION_LABELS[section.section].toLowerCase()}`,
-      cells: brigade === null ? totalsCells(section.subtotal) : sumCells(shown),
+      cells: index === null ? totalsCells(section.subtotal) : sumCells(cells),
       days: null,
     });
   }
@@ -101,16 +122,18 @@ function buildRows(report: MonthReportDto, brigade: number | null): GridRow[] {
     key: 'grand',
     variant: 'total',
     label: 'UMUMIY JAMI',
-    cells: brigade === null ? totalsCells(report.productGrandTotal) : sumCells(allShown),
+    cells: index === null ? totalsCells(report.productGrandTotal) : sumCells(allCells),
     days: null,
   });
   return rows;
 }
 
 function ProductReportImpl({ report, warehouseCode, brigadeCodes, brigade }: Props) {
-  const columns = useMemo(() => buildColumns(report, brigadeCodes), [report, brigadeCodes]);
-  const rows = useMemo(() => buildRows(report, brigade), [report, brigade]);
-  const { dayCodes, dayIndexes } = useMemo(() => dayColumns(warehouseCode, brigadeCodes, brigade), [warehouseCode, brigadeCodes, brigade]);
+  // A brigade that is hidden from the report has no column to filter by, so its view falls back to everything.
+  const ownBrigade = brigade !== null && brigadeCodes[brigade - 1] !== undefined ? brigade : null;
+  const columns = useMemo(() => buildColumns(report, brigadeCodes, ownBrigade), [report, brigadeCodes, ownBrigade]);
+  const rows = useMemo(() => buildRows(report, ownBrigade === null ? null : ownBrigade - 1), [report, ownBrigade]);
+  const { dayCodes, dayIndexes } = useMemo(() => dayColumns(warehouseCode, brigadeCodes, ownBrigade), [warehouseCode, brigadeCodes, ownBrigade]);
 
   return (
     <ReportGrid
