@@ -44,6 +44,13 @@ export function canReadShift(user: Pick<SessionUser, 'role' | 'brigade'>, brigad
   return open.has(user.brigade ?? 0) && open.has(brigade);
 }
 
+/** Raw-material receipts (the intake ledger): the superadmin and the production director. */
+export function canWriteReceipts(user: Pick<SessionUser, 'role'>, monthLocked: boolean): Decision {
+  if (monthLocked) return deny("Bu oy yopilgan. O'zgartirish uchun superadmin oyni ochishi kerak");
+  if (user.role !== 'superadmin' && user.role !== 'director') return deny("Xom ashyo kirimini faqat admin va ishlab chiqarish direktori kiritadi");
+  return allow;
+}
+
 export function canWriteWarehouse(user: Pick<SessionUser, 'role'>, monthLocked: boolean): Decision {
   if (monthLocked) return deny("Bu oy yopilgan. O'zgartirish uchun superadmin oyni ochishi kerak");
   if (user.role !== 'superadmin') return deny("Ombor ma'lumotlarini faqat superadmin kiritadi");

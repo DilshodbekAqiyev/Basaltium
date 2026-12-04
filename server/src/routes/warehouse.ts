@@ -3,6 +3,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { Entry } from '../models/Entry.js';
 import { Period, ShiftAssignment } from '../models/Period.js';
+import { Receipt } from '../models/Receipt.js';
 import { AppError, ok, parse } from '../lib/http.js';
 import { currentUser, requireSuperadmin } from '../lib/auth.js';
 import { config } from '../config.js';
@@ -22,14 +23,16 @@ export const warehouseRouter = Router();
 
 async function warehouseDay(date: string) {
   const { year, month } = parseIsoDate(date);
-  const [entries, locked] = await Promise.all([
+  const [entries, locked, receipted] = await Promise.all([
     Entry.find({ date, kind: { $in: ['raw_in', 'product_sale'] } }).lean(),
     isMonthLocked(year, month),
+    Receipt.distinct('item', { date }),
   ]);
   const raw_in: Record<string, number> = {};
   const product_sale: Record<string, number> = {};
   for (const e of entries) (e.kind === 'raw_in' ? raw_in : product_sale)[String(e.item)] = e.qty;
-  return { date, locked, raw_in, product_sale };
+  // Items with receipts that day take their intake from the receipts ledger, not from this form.
+  return { date, locked, raw_in, product_sale, receipted: receipted.map(String) };
 }
 
 warehouseRouter.get('/', async (req, res) => {
@@ -47,9 +50,11 @@ warehouseRouter.put('/', async (req, res) => {
   const decision = canWriteWarehouse(user, locked);
   if (!decision.allowed) throw new AppError(locked ? 'LOCKED' : 'FORBIDDEN', decision.reason ?? 'Ruxsat yo‘q');
   await assertItemsExist(Object.keys(body.raw_in), Object.keys(body.product_sale));
+  const receipted = new Set((await Receipt.distinct('item', { date: body.date })).map(String));
+  const rawIn = Object.fromEntries(Object.entries(body.raw_in).filter(([id]) => !receipted.has(id)));
   const slot = { date: body.date, shift: null, brigade: null };
   const ops = [
-    ...entryOps(slot, 'raw_in', body.raw_in, user, year, month),
+    ...entryOps(slot, 'raw_in', rawIn, user, year, month),
     ...entryOps(slot, 'product_sale', body.product_sale, user, year, month),
   ];
   await writeEntries(ops);

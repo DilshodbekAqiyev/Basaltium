@@ -213,6 +213,31 @@ export interface WarehouseDayDto {
   locked: boolean;
   raw_in: QtyMap;
   product_sale: QtyMap;
+  /** Raw materials whose intake that day comes from the receipts ledger (read-only in the daily form). */
+  receipted: string[];
+}
+
+export interface ReceiptDto {
+  id: string;
+  date: string;
+  item: string;
+  /** Quantity on the delivery note. */
+  invoiceQty: number;
+  /** Quantity accepted at the plant; this feeds the stock. */
+  acceptedQty: number;
+  supplier: string;
+  wagons: number | null;
+}
+
+export type ReceiptInput = Omit<ReceiptDto, 'id'>;
+
+export interface ReceiptListDto {
+  from: string;
+  to: string;
+  rows: ReceiptDto[];
+  suppliers: string[];
+  /** 'YYYY-MM' of months in the range that are closed. */
+  lockedMonths: string[];
 }
 
 export interface WarehouseDayInput {

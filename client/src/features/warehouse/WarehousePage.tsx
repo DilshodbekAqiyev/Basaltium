@@ -7,6 +7,7 @@ import { PageHeader } from '@/components/common/PageHeader';
 import { ErrorState, TableSkeleton } from '@/components/common/States';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { useAuth } from '@/features/auth/useAuth';
 import { usePeriod } from '@/features/monthly-report/api';
 import { ShiftFormSkeleton } from '@/features/shift-entry/ShiftFormSkeleton';
 import { useCatalog, useSettings } from '@/hooks/useReference';
@@ -14,10 +15,11 @@ import { currentYearMonth, todayYmd, type YearMonth } from '@/lib/dates';
 import { useWarehouseDay } from './api';
 import { DailyWarehouseForm } from './DailyWarehouseForm';
 import { OpeningsPanel } from './OpeningsPanel';
+import { ReceiptsPanel } from './ReceiptsPanel';
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const MONTH_RE = /^(\d{4})-(\d{2})$/;
-const TABS = ['daily', 'openings'] as const;
+const TABS = ['receipts', 'daily', 'openings'] as const;
 type Tab = (typeof TABS)[number];
 
 function parseMonth(raw: string | null): YearMonth | null {
@@ -40,7 +42,7 @@ function useWarehouseParams() {
   const tabParam = params.get('tab');
   const date = dateParam && DATE_RE.test(dateParam) ? dateParam : fallbackDate;
   const ym = parseMonth(params.get('month')) ?? fallbackMonth;
-  const tab: Tab = TABS.find((t) => t === tabParam) ?? 'daily';
+  const tab: Tab = TABS.find((t) => t === tabParam) ?? 'receipts';
 
   const update = (patch: Record<string, string>) =>
     setParams((prev) => {
@@ -133,11 +135,15 @@ function OpeningsTab({ ym, onYmChange }: { ym: YearMonth; onYmChange: (ym: YearM
 
 export default function WarehousePage() {
   const { date, ym, tab, setDate, setYm, setTab } = useWarehouseParams();
+  const { canEditReceipts } = useAuth();
   return (
     <div>
-      <PageHeader title="Ombor" description="Kunlik xom ashyo kirimi, mahsulot sotuvi va oy boshi qoldiqlari." />
+      <PageHeader title="Ombor" description="Xom ashyo kirimi, kunlik kirim / sotuv va oy boshi qoldiqlari." />
       <Tabs value={tab} onValueChange={setTab}>
         <TabsList className="mb-4 group-data-horizontal/tabs:h-11">
+          <TabsTrigger value="receipts" className="px-4">
+            Xom ashyo kirimi
+          </TabsTrigger>
           <TabsTrigger value="daily" className="px-4">
             Kunlik kirim / sotuv
           </TabsTrigger>
@@ -145,6 +151,9 @@ export default function WarehousePage() {
             Oy boshi qoldiqlari
           </TabsTrigger>
         </TabsList>
+        <TabsContent value="receipts">
+          <ReceiptsPanel canEdit={canEditReceipts} />
+        </TabsContent>
         <TabsContent value="daily">
           <DailyTab date={date} onDateChange={setDate} />
         </TabsContent>

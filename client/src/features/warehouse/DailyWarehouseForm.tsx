@@ -96,11 +96,11 @@ export function DailyWarehouseForm({ day, raws, products, rawHeader, productHead
                     key={r.id}
                     id={`in-${r.id}`}
                     name={r.name}
-                    meta={`O'lchov birligi: ${r.unit}`}
+                    meta={day.receipted.includes(r.id) ? 'Kirimlar jurnalidan hisoblanadi' : `O'lchov birligi: ${r.unit}`}
                     unit={r.unit}
                     value={form.values.raw[r.id] ?? ''}
                     onChange={(v) => handleChange('raw', r.id, v)}
-                    readOnly={readOnly}
+                    readOnly={readOnly || day.receipted.includes(r.id)}
                   />
                 ))}
               </ul>

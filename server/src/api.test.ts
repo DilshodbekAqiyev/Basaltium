@@ -695,4 +695,57 @@ test('general director (ceo) reads the statistics only', async () => {
   assert.equal((await ceo.call('PUT', '/periods/2026/9/openings', { rawOpening: {}, productOpening: {} })).status, 403);
   assert.equal((await ceo.call('PUT', '/shift-reports', { date: '2026-09-08', shift: 'day', brigade: 1, raw_use: {}, product_out: {} })).status, 403);
   assert.equal((await ceo.call('PUT', '/schedule', { assignments: [{ date: '2026-09-09', shift: 'day', brigade: 3 }] })).status, 403);
+  assert.equal((await ceo.call('GET', '/receipts?from=2026-09-01&to=2026-09-30')).status, 403, 'the intake ledger is not statistics');
+});
+
+test('raw-material receipts: admin and director enter them, viewers read, stock follows the accepted quantity', async () => {
+  const admin = new Client();
+  assert.equal((await admin.call('POST', '/auth/login', { username: 'admin', password: 'admin-pass-123' })).status, 200);
+  const catalog = await admin.call<{ raws: { id: string; trackStock: boolean }[] }>('GET', '/catalog');
+  const raw = catalog.data.raws.find((r) => r.trackStock)!.id;
+  for (const [username, role] of [['dir-kirim', 'director'], ['omb-kirim', 'warehouse']] as const) {
+    assert.equal((await admin.call('POST', '/users', { username, fullName: username, password: 'secret12', role })).status, 201);
+  }
+  const director = new Client();
+  const manager = new Client();
+  assert.equal((await director.call('POST', '/auth/login', { username: 'dir-kirim', password: 'secret12' })).status, 200);
+  assert.equal((await manager.call('POST', '/auth/login', { username: 'omb-kirim', password: 'secret12' })).status, 200);
+
+  // A quantity typed by hand in the daily form is kept as its own receipt when ledger receipts take over that day.
+  assert.equal((await admin.call('PUT', '/warehouse', { date: '2026-10-05', raw_in: { [raw]: 1000 }, product_sale: {} })).status, 200);
+  const receipt = { date: '2026-10-05', item: raw, invoiceQty: 25000, acceptedQty: 24900, supplier: 'MAPRAJ-BIZNES', wagons: null };
+  const created = await director.call<{ id: string }>('POST', '/receipts', receipt);
+  assert.equal(created.status, 200, JSON.stringify(created.error));
+  assert.equal((await admin.call('POST', '/receipts', { ...receipt, date: '2026-10-06', wagons: 2 })).status, 200);
+
+  const list = await manager.call<{ rows: { acceptedQty: number; supplier: string }[]; suppliers: string[] }>('GET', '/receipts?from=2026-10-01&to=2026-10-31');
+  assert.equal(list.status, 200);
+  assert.equal(list.data.rows.length, 3);
+  assert.deepEqual(list.data.rows.map((r) => r.acceptedQty), [1000, 24900, 24900]);
+  assert.equal((await manager.call<{ rows: unknown[] }>('GET', `/receipts?from=2026-10-01&to=2026-10-31&item=${raw}&supplier=MAPRAJ-BIZNES`)).data.rows.length, 2);
+
+  const day = await admin.call<{ raw_in: Record<string, number>; receipted: string[] }>('GET', '/warehouse?date=2026-10-05');
+  assert.equal(day.data.raw_in[raw], 25900);
+  assert.deepEqual(day.data.receipted, [raw]);
+  // The daily form can no longer overwrite an item that has receipts.
+  await admin.call('PUT', '/warehouse', { date: '2026-10-05', raw_in: { [raw]: 5 }, product_sale: {} });
+  assert.equal((await admin.call<{ raw_in: Record<string, number> }>('GET', '/warehouse?date=2026-10-05')).data.raw_in[raw], 25900);
+
+  // Only the superadmin and the director write; the warehouse manager reads.
+  assert.equal((await manager.call('POST', '/receipts', receipt)).status, 403);
+  assert.equal((await manager.call('DELETE', `/receipts/${created.data.id}`)).status, 403);
+  assert.equal((await director.call('POST', '/receipts', { ...receipt, supplier: ' ' })).status, 400);
+  assert.equal((await director.call('GET', '/receipts?from=2026-10-31&to=2026-10-01')).status, 400);
+
+  // A closed month refuses changes.
+  assert.equal((await admin.call('POST', '/periods/2026/10/lock', { locked: true })).status, 200);
+  const locked = await director.call('DELETE', `/receipts/${created.data.id}`);
+  assert.equal(locked.error?.code, 'LOCKED');
+  assert.equal((await admin.call('POST', '/periods/2026/10/lock', { locked: false })).status, 200);
+
+  // Editing and deleting keep the day's intake equal to the sum of its receipts.
+  assert.equal((await director.call('PUT', `/receipts/${created.data.id}`, { ...receipt, acceptedQty: 20000 })).status, 200);
+  assert.equal((await admin.call<{ raw_in: Record<string, number> }>('GET', '/warehouse?date=2026-10-05')).data.raw_in[raw], 21000);
+  assert.equal((await director.call('DELETE', `/receipts/${created.data.id}`)).status, 200);
+  assert.equal((await admin.call<{ raw_in: Record<string, number> }>('GET', '/warehouse?date=2026-10-05')).data.raw_in[raw], 1000);
 });
