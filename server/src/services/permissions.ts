@@ -22,6 +22,7 @@ const deny = (reason: string): Decision => ({ allowed: false, reason });
 export function canWriteShift(f: ShiftWriteFacts): Decision {
   if (f.monthLocked) return deny("Bu oy yopilgan. O'zgartirish uchun superadmin oyni ochishi kerak");
   if (f.user.role === 'superadmin') return allow;
+  if (f.user.role !== 'brigadier') return deny("Sizda faqat ko'rish huquqi bor");
   if (f.user.brigade === null) return deny('Sizga brigada biriktirilmagan');
   if (f.user.brigade !== f.target.brigade) return deny("Boshqa brigadaning ma'lumotlarini o'zgartira olmaysiz");
   if (isShiftAfter(f.target, f.now)) return deny("Hali boshlanmagan smena uchun ma'lumot kiritib bo'lmaydi");
@@ -38,7 +39,8 @@ export function canWriteShift(f: ShiftWriteFacts): Decision {
  * shifts, and nobody else but the superadmin sees them.
  */
 export function canReadShift(user: Pick<SessionUser, 'role' | 'brigade'>, brigade: BrigadeNumber, open: ReadonlySet<number>): boolean {
-  if (user.role === 'superadmin' || user.brigade === brigade) return true;
+  // The superadmin and the read-only viewers (director, warehouse manager) see every brigade.
+  if (user.role !== 'brigadier' || user.brigade === brigade) return true;
   return open.has(user.brigade ?? 0) && open.has(brigade);
 }
 

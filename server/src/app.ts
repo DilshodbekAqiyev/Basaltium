@@ -2,7 +2,7 @@ import express, { type NextFunction, type Request, type Response } from 'express
 import cookieParser from 'cookie-parser';
 import { connectDb } from './db.js';
 import { AppError, errorHandler, ok } from './lib/http.js';
-import { denySandboxedBrigadier, requireAuth, requireSuperadmin } from './lib/auth.js';
+import { denySandboxedBrigadier, requireAuth, requireSuperadmin, restrictCeo } from './lib/auth.js';
 import { ensureBootstrap } from './services/bootstrap.js';
 import { authRouter } from './routes/auth.js';
 import { usersRouter } from './routes/users.js';
@@ -53,6 +53,7 @@ export function createApp(): express.Express {
   api.use(withDatabase);
   api.use('/auth', authRouter);
   api.use(requireAuth);
+  api.use(restrictCeo);
   api.use('/users', requireSuperadmin, usersRouter);
   api.use('/settings', settingsRouter);
   api.use('/catalog', catalogRouter);

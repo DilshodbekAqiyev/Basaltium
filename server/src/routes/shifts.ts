@@ -8,7 +8,7 @@ import { ShiftAssignment } from '../models/Period.js';
 import { Product, RawMaterial } from '../models/Catalog.js';
 import { User } from '../models/User.js';
 import { AppError, ok, parse } from '../lib/http.js';
-import { currentUser, requireSuperadmin, type SessionUser } from '../lib/auth.js';
+import { currentUser, requireScheduleEditor, type SessionUser } from '../lib/auth.js';
 import { currentShift, daysInMonth, generateRotation, isoDate, parseIsoDate, type ShiftRef } from '../domain/time.js';
 import { type BrigadeNumber, type EntryKind, type Shift } from '../domain/types.js';
 import { canReadShift, canWriteShift } from '../services/permissions.js';
@@ -71,7 +71,7 @@ const scheduleUpdateSchema = z.object({
     .max(200),
 });
 
-shiftsRouter.put('/schedule', requireSuperadmin, async (req, res) => {
+shiftsRouter.put('/schedule', requireScheduleEditor, async (req, res) => {
   const { assignments } = parse(scheduleUpdateSchema, req.body);
   await ShiftAssignment.bulkWrite(
     assignments.map((a) =>
@@ -97,7 +97,7 @@ const generateSchema = z.object({
     .refine((o) => new Set(o).size === 4, "Brigadalar tartibi takrorlanmasin"),
 });
 
-shiftsRouter.post('/schedule/generate', requireSuperadmin, async (req, res) => {
+shiftsRouter.post('/schedule/generate', requireScheduleEditor, async (req, res) => {
   const body = parse(generateSchema, req.body);
   const generated = generateRotation(body.pattern, body.anchorDate, body.order as BrigadeNumber[], monthDates(body.year, body.month));
   await ShiftAssignment.bulkWrite(
@@ -275,7 +275,7 @@ shiftsRouter.get('/shift-reports/list', async (req, res) => {
   if (brigade) {
     if (!canReadShift(user, brigade, open)) throw new AppError('FORBIDDEN', "Bu brigadaning ma'lumotlarini ko'ra olmaysiz");
     match.brigade = brigade;
-  } else if (user.role !== 'superadmin') {
+  } else if (user.role === 'brigadier') {
     // Same visibility as single shifts: open brigades see each other, a hidden one only itself.
     match.brigade = open.has(user.brigade ?? 0) ? { $in: [...open] } : user.brigade;
   }

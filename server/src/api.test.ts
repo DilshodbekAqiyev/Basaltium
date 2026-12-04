@@ -630,3 +630,64 @@ test('the chemical technical waste line is renamed once in an existing catalog',
   // The stone section's own line keeps its name.
   assert.equal(await RawMaterial.countDocuments({ section: 'stone', name: LEGACY_TECH_WASTE_NAME, active: true }), 1);
 });
+
+test('director and warehouse manager read every report; only the director edits the schedule', async () => {
+  const admin = new Client();
+  assert.equal((await admin.call('POST', '/auth/login', { username: 'admin', password: 'admin-pass-123' })).status, 200);
+  const catalog = await admin.call<{ raws: { id: string }[]; products: { id: string }[] }>('GET', '/catalog');
+  const [rawId, productId] = [catalog.data.raws[0].id, catalog.data.products[0].id];
+  for (const [username, role] of [['direktor', 'director'], ['mahmud', 'warehouse']] as const) {
+    // A brigade sent along with a viewer role is ignored: viewers belong to no brigade.
+    const created = await admin.call<{ role: string; brigade: number | null }>('POST', '/users', { username, fullName: `Ko'ruvchi ${username}`, password: 'secret12', role, brigade: 2 });
+    assert.equal(created.status, 201, JSON.stringify(created.error));
+    assert.equal(created.data.role, role);
+    assert.equal(created.data.brigade, null);
+  }
+  await admin.call('PUT', '/shift-reports', { date: '2026-09-08', shift: 'day', brigade: 2, raw_use: { [rawId]: 10 }, product_out: { [productId]: 3 } });
+
+  const director = new Client();
+  const manager = new Client();
+  assert.equal((await director.call('POST', '/auth/login', { username: 'direktor', password: 'secret12' })).status, 200);
+  assert.equal((await manager.call('POST', '/auth/login', { username: 'mahmud', password: 'secret12' })).status, 200);
+
+  for (const viewer of [director, manager]) {
+    // Everything is readable: shifts of any brigade, lists, reports, the dashboard, the warehouse and the schedule.
+    const shift = await viewer.call<{ canEdit: boolean; product_out: Record<string, number> }>('GET', '/shift-reports?date=2026-09-08&shift=day&brigade=2');
+    assert.equal(shift.status, 200);
+    assert.equal(shift.data.product_out[productId], 3);
+    assert.equal(shift.data.canEdit, false);
+    assert.equal((await viewer.call('GET', '/shift-reports/sheet?date=2026-09-08&shift=day&brigade=2')).status, 200);
+    assert.equal((await viewer.call('GET', '/shift-reports/list?year=2026&month=9')).status, 200);
+    assert.equal((await viewer.call('GET', '/reports/2026/9')).status, 200);
+    assert.equal((await viewer.call('GET', '/dashboard?year=2026&month=9')).status, 200);
+    assert.equal((await viewer.call('GET', '/warehouse?date=2026-09-08')).status, 200);
+    assert.equal((await viewer.call('GET', '/periods/2026/9')).status, 200);
+    assert.equal((await viewer.call('GET', '/schedule?year=2026&month=9')).status, 200);
+    // ...and nothing can be written, nor can accounts, catalog or settings be changed.
+    assert.equal((await viewer.call('PUT', '/shift-reports', { date: '2026-09-08', shift: 'day', brigade: 2, raw_use: {}, product_out: { [productId]: 9 } })).status, 403);
+    assert.equal((await viewer.call('PUT', '/warehouse', { date: '2026-09-08', raw_in: { [rawId]: 1 }, product_sale: {} })).status, 403);
+    assert.equal((await viewer.call('POST', '/periods/2026/9/lock')).status, 403);
+    assert.equal((await viewer.call('POST', '/catalog/products', { density: 77, length: 1200, width: 600, thickness: 50, perPack: 8 })).status, 403);
+    assert.equal((await viewer.call('GET', '/users')).status, 403);
+  }
+
+  const change = { assignments: [{ date: '2026-09-09', shift: 'day', brigade: 3 }] };
+  assert.equal((await director.call('PUT', '/schedule', change)).status, 200, 'the director edits the schedule');
+  assert.equal((await manager.call('PUT', '/schedule', change)).status, 403, 'the warehouse manager only views it');
+  assert.equal((await manager.call('POST', '/schedule/generate', { year: 2026, month: 9, pattern: '2-2-4', anchorDate: '2026-09-01', order: [1, 2, 3, 4] })).status, 403);
+});
+
+test('general director (ceo) reads the statistics only', async () => {
+  const admin = new Client();
+  assert.equal((await admin.call('POST', '/auth/login', { username: 'admin', password: 'admin-pass-123' })).status, 200);
+  assert.equal((await admin.call('POST', '/users', { username: 'bosh', fullName: 'Bosh direktor', password: 'secret12', role: 'ceo' })).status, 201);
+  const ceo = new Client();
+  assert.equal((await ceo.call('POST', '/auth/login', { username: 'bosh', password: 'secret12' })).status, 200);
+
+  assert.equal((await ceo.call('GET', '/auth/me')).status, 200);
+  for (const path of ['/dashboard?year=2026&month=9', '/settings', '/catalog']) assert.equal((await ceo.call('GET', path)).status, 200, path);
+  for (const path of ['/reports/2026/9', '/warehouse?date=2026-09-08', '/periods/2026/9', '/shift-reports/list?year=2026&month=9', '/schedule?year=2026&month=9', '/users']) {
+    assert.equal((await ceo.call('GET', path)).status, 403, path);
+  }
+  assert.equal((await ceo.call('PUT', '/schedule', { assignments: [{ date: '2026-09-09', shift: 'day', brigade: 3 }] })).status, 403);
+});

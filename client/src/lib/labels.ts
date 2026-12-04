@@ -3,6 +3,9 @@ import { isCoreBrigade, type BrigadeNumber, type CoreBrigadeNumber, type NormDis
 export const ROLE_LABELS: Record<Role, string> = {
   superadmin: 'Superadmin',
   brigadier: 'Brigadir',
+  director: 'Ishlab chiqarish direktori',
+  warehouse: 'Ombor mudiri',
+  ceo: 'Bosh direktor',
 };
 
 export const SHIFT_LABELS: Record<Shift, string> = {

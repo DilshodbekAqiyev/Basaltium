@@ -15,7 +15,12 @@ export function isCoreBrigade(brigade: number | null | undefined): brigade is Co
   return (BRIGADE_NUMBERS as readonly number[]).includes(brigade ?? 0);
 }
 
-export const ROLES = ['superadmin', 'brigadier'] as const;
+/**
+ * superadmin: everything. brigadier: fills and reads shifts of the own brigade. director (production
+ * director) and warehouse (warehouse manager): read-only viewers of every report; the director also
+ * edits the shift schedule. ceo (general director) sees the statistics (dashboard) only.
+ */
+export const ROLES = ['superadmin', 'brigadier', 'director', 'warehouse', 'ceo'] as const;
 export type Role = (typeof ROLES)[number];
 
 /** 08:00-20:00 = day, 20:00-08:00 (next morning) = night. A night shift belongs to the date it starts on. */

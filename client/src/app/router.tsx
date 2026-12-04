@@ -19,6 +19,9 @@ import {
 import { RouteError } from './RouteError';
 
 const ADMIN = ['superadmin'] as const;
+/** The general director (ceo) sees the dashboard and profile only. */
+const STAFF = ['superadmin', 'brigadier', 'director', 'warehouse'] as const;
+const WAREHOUSE_VIEW = ['superadmin', 'director', 'warehouse'] as const;
 
 export const router = createBrowserRouter([
   { path: '/login', element: <LoginPage />, errorElement: <RouteError /> },
@@ -31,21 +34,30 @@ export const router = createBrowserRouter([
     ),
     errorElement: <RouteError />,
     children: [
-      { path: 'shift', element: <ShiftEntryPage /> },
-      { path: 'shifts', element: <ShiftHistoryPage /> },
       {
         element: <RequireCommonAccess />,
+        children: [{ index: true, element: <DashboardPage /> }],
+      },
+      {
+        element: <RequireRole roles={STAFF} />,
         children: [
-          { index: true, element: <DashboardPage /> },
-          { path: 'report', element: <MonthlyReportPage /> },
+          { path: 'shift', element: <ShiftEntryPage /> },
+          { path: 'shifts', element: <ShiftHistoryPage /> },
+          {
+            element: <RequireCommonAccess />,
+            children: [{ path: 'report', element: <MonthlyReportPage /> }],
+          },
+          { path: 'schedule', element: <SchedulePage /> },
         ],
       },
-      { path: 'schedule', element: <SchedulePage /> },
       { path: 'profile', element: <ProfilePage /> },
+      {
+        element: <RequireRole roles={WAREHOUSE_VIEW} />,
+        children: [{ path: 'warehouse', element: <WarehousePage /> }],
+      },
       {
         element: <RequireRole roles={ADMIN} />,
         children: [
-          { path: 'warehouse', element: <WarehousePage /> },
           { path: 'catalog', element: <CatalogPage /> },
           { path: 'norms', element: <NormsPage /> },
           { path: 'users', element: <UsersPage /> },

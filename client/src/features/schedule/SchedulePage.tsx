@@ -18,7 +18,7 @@ import { printSchedule } from './printSchedule';
 import { ScheduleGrid } from './ScheduleGrid';
 
 export default function SchedulePage() {
-  const { user, isSuperadmin } = useAuth();
+  const { user, canViewAll, canEditSchedule } = useAuth();
   const [ym, setYm] = useState(currentYearMonth);
   const schedule = useSchedule(ym);
   const update = useUpdateSchedule();
@@ -27,7 +27,7 @@ export default function SchedulePage() {
   // Only core brigades are scheduled; test brigades enter shifts without one.
   const { coreBrigades: brigades } = useBrigades();
   const assignments = schedule.data?.assignments ?? [];
-  const highlight = isSuperadmin ? null : user.brigade;
+  const highlight = canViewAll ? null : user.brigade;
 
   const handleAssign = (date: string, shift: Shift, brigade: BrigadeNumber | null) => {
     update.mutate([{ date, shift, brigade }], {
@@ -61,7 +61,11 @@ export default function SchedulePage() {
       <PageHeader
         title="Smena jadvali"
         description={
-          isSuperadmin ? "Smenani o'zgartirish uchun katakchani bosing." : "Sizning smenalaringiz ajratib ko'rsatilgan."
+          canEditSchedule
+            ? "Smenani o'zgartirish uchun katakchani bosing."
+            : canViewAll
+              ? "Smena jadvali faqat ko'rish uchun."
+              : "Sizning smenalaringiz ajratib ko'rsatilgan."
         }
         actions={
           <>
@@ -72,7 +76,7 @@ export default function SchedulePage() {
             <Button type="button" variant="outline" size="lg" disabled={!schedule.data} onClick={handlePrint}>
               <Printer /> Chop etish
             </Button>
-            {isSuperadmin && <GenerateDialog key={`${ym.year}-${ym.month}`} ym={ym} />}
+            {canEditSchedule && <GenerateDialog key={`${ym.year}-${ym.month}`} ym={ym} />}
           </>
         }
       />
@@ -88,7 +92,7 @@ export default function SchedulePage() {
       {schedule.isLoading && <Skeleton className="h-[32rem] rounded-xl" />}
       {schedule.error && <ErrorState error={schedule.error} onRetry={() => void schedule.refetch()} />}
       {schedule.data && (
-        <ScheduleGrid ym={ym} assignments={assignments} editable={isSuperadmin} highlightBrigade={highlight} onAssign={handleAssign} />
+        <ScheduleGrid ym={ym} assignments={assignments} editable={canEditSchedule} highlightBrigade={highlight} onAssign={handleAssign} />
       )}
     </div>
   );

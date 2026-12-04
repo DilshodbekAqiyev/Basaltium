@@ -29,19 +29,22 @@ export interface NavGroup {
   items: NavItem[];
 }
 
-const ALL: readonly Role[] = ['superadmin', 'brigadier'];
+/** Everyone who works with shifts and reports (the general director sees the dashboard and profile only). */
+const STAFF: readonly Role[] = ['superadmin', 'brigadier', 'director', 'warehouse'];
+const EVERYONE: readonly Role[] = [...STAFF, 'ceo'];
+const WAREHOUSE_VIEW: readonly Role[] = ['superadmin', 'director', 'warehouse'];
 const ADMIN: readonly Role[] = ['superadmin'];
 
 export const NAV_GROUPS: NavGroup[] = [
   {
     label: 'Ish',
     items: [
-      { to: '/', label: 'Bosh sahifa', icon: LayoutDashboard, roles: ALL, commonData: true },
-      { to: '/shift', label: 'Smena hisoboti', icon: ClipboardPen, roles: ALL },
-      { to: '/shifts', label: 'Smenalar tarixi', icon: History, roles: ALL },
-      { to: '/report', label: 'Oylik hisobot', icon: FileSpreadsheet, roles: ALL, commonData: true },
-      { to: '/schedule', label: 'Smena jadvali', icon: CalendarRange, roles: ALL },
-      { to: '/warehouse', label: 'Ombor', icon: Warehouse, roles: ADMIN, commonData: true },
+      { to: '/', label: 'Bosh sahifa', icon: LayoutDashboard, roles: EVERYONE, commonData: true },
+      { to: '/shift', label: 'Smena hisoboti', icon: ClipboardPen, roles: STAFF },
+      { to: '/shifts', label: 'Smenalar tarixi', icon: History, roles: STAFF },
+      { to: '/report', label: 'Oylik hisobot', icon: FileSpreadsheet, roles: STAFF, commonData: true },
+      { to: '/schedule', label: 'Smena jadvali', icon: CalendarRange, roles: STAFF },
+      { to: '/warehouse', label: 'Ombor', icon: Warehouse, roles: WAREHOUSE_VIEW, commonData: true },
     ],
   },
   {
@@ -52,7 +55,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { to: '/users', label: 'Foydalanuvchilar', icon: Users, roles: ADMIN },
       { to: '/settings', label: 'Sozlamalar', icon: Settings, roles: ADMIN },
       { to: '/audit', label: 'Audit', icon: ScrollText, roles: ADMIN },
-      { to: '/profile', label: 'Profil', icon: UserRound, roles: ALL },
+      { to: '/profile', label: 'Profil', icon: UserRound, roles: EVERYONE },
     ],
   },
 ];

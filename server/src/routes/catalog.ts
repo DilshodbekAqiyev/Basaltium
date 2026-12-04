@@ -4,7 +4,7 @@ import type { Model } from 'mongoose';
 import { PRODUCT_NATURAL_KEY, Product, RawMaterial } from '../models/Catalog.js';
 import { Entry } from '../models/Entry.js';
 import { AppError, notFound, ok, parse } from '../lib/http.js';
-import { currentUser, requireSuperadmin } from '../lib/auth.js';
+import { currentUser, requireRole, requireSuperadmin } from '../lib/auth.js';
 import { DAILY_SECTIONS, MAX_ALLOCATION_COLUMNS, NORM_DISPLAYS, PRODUCT_SECTIONS, RAW_SECTIONS } from '../domain/types.js';
 import { isSandboxedBrigadier } from '../services/settings.js';
 import { listProducts, listRaws, productToDto, rawToDto } from '../services/catalog.js';
@@ -155,7 +155,7 @@ catalogRouter.put('/raws/norms', requireSuperadmin, async (req, res) => {
 // ---- products ----
 // Any signed-in user may add a grade; an existing active one with the same dimensions is
 // returned instead (200) so the shared catalog never gets duplicates.
-catalogRouter.post('/products', async (req, res) => {
+catalogRouter.post('/products', requireRole('superadmin', 'brigadier'), async (req, res) => {
   const parsed = parse(productSchema, req.body);
   // Placement and visibility stay superadmin decisions: a brigadier's grade is appended, active.
   const user = currentUser(req);

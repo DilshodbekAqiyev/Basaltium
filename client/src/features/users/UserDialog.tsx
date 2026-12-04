@@ -18,7 +18,7 @@ const MIN_PASSWORD = 6;
 const baseSchema = z
   .object({
     fullName: z.string().trim().min(2, "To'liq ism kamida 2 belgidan iborat bo'lsin"),
-    role: z.enum(['superadmin', 'brigadier']),
+    role: z.enum(['superadmin', 'brigadier', 'director', 'warehouse', 'ceo']),
     // Options come from configured brigades (core 1–4 plus test brigades); the server checks the number exists.
     brigade: z.number().int().min(1, 'Brigadani tanlang').max(MAX_BRIGADE_NUMBER, 'Brigadani tanlang').nullable(),
   })
@@ -80,7 +80,7 @@ export function UserDialog({ open, onOpenChange, user }: Props) {
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>{user ? 'Foydalanuvchini tahrirlash' : 'Yangi foydalanuvchi'}</DialogTitle>
-          <DialogDescription>Brigadir faqat o'z brigadasining smena hisobotlarini tahrirlay oladi.</DialogDescription>
+          <DialogDescription>Brigadir faqat o'z brigadasining smena hisobotlarini tahrirlay oladi. Direktor va ombor mudiri hamma hisobotni faqat ko'radi (direktor smena jadvalini o'zgartira oladi). Bosh direktor faqat statistikani ko'radi.</DialogDescription>
         </DialogHeader>
         <div className="grid gap-4">
           <Field id="u-username" label="Login" help={user ? "Loginni o'zgartirib bo'lmaydi" : 'Tizimga kirish uchun'} error={errors.username}>

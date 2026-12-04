@@ -5,6 +5,7 @@ import { RemoteChangeAlert } from '@/components/common/RemoteChangeAlert';
 import { EmptyState } from '@/components/common/States';
 import { UnsavedChangesDialog } from '@/components/common/UnsavedChangesDialog';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { useAuth } from '@/features/auth/useAuth';
 import { EntryRow } from '@/features/shift-entry/EntryRow';
 import { SaveBar } from '@/features/shift-entry/SaveBar';
 import { useServerForm, type QtyGroup } from '@/hooks/useServerForm';
@@ -37,7 +38,8 @@ export function DailyWarehouseForm({ day, raws, products, rawHeader, productHead
   const [savedAt, setSavedAt] = useState<string | null>(null);
   const [hasSaveError, setHasSaveError] = useState(false);
   const save = useSaveWarehouseDay();
-  const readOnly = day.locked;
+  const { isSuperadmin } = useAuth();
+  const readOnly = day.locked || !isSuperadmin;
   const isDirty = !readOnly && form.isDirty;
   const blocker = useUnsavedChanges(isDirty && !save.isPending);
   const soldPacks = productIds.reduce((acc, id) => acc + numericValue(form.values.sale, id), 0);

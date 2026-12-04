@@ -5,12 +5,13 @@ import { AppError, notFound, ok, parse } from '../lib/http.js';
 import { currentUser, hashPassword } from '../lib/auth.js';
 import { audit } from '../services/audit.js';
 import { assertBrigade } from '../services/settings.js';
+import { ROLES } from '../domain/types.js';
 import { brigadeNumberSchema, objectIdSchema, passwordSchema, usernameSchema } from './schemas.js';
 import { userToDto } from './auth.js';
 
 export const usersRouter = Router();
 
-const roleSchema = z.enum(['superadmin', 'brigadier']);
+const roleSchema = z.enum(ROLES);
 
 const createSchema = z
   .object({
@@ -66,7 +67,7 @@ usersRouter.patch('/:id', async (req, res) => {
   }
   if (body.brigade !== undefined) user.brigade = body.brigade;
   if (body.active !== undefined) user.active = body.active;
-  if (user.role === 'superadmin') user.brigade = null;
+  if (user.role !== 'brigadier') user.brigade = null;
   if (user.role === 'brigadier' && user.brigade === null) throw new AppError('VALIDATION', 'Brigadirga brigada tanlang');
   if (body.password) {
     user.passwordHash = await hashPassword(body.password);

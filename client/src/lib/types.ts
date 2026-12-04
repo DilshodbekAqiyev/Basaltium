@@ -25,7 +25,8 @@ export function isCoreBrigade(brigade: number | null | undefined): brigade is Co
   return (BRIGADE_NUMBERS as readonly number[]).includes(brigade ?? 0);
 }
 
-export type Role = 'superadmin' | 'brigadier';
+/** director: production director, warehouse: warehouse manager (both read every report), ceo: statistics only. */
+export type Role = 'superadmin' | 'brigadier' | 'director' | 'warehouse' | 'ceo';
 export type Shift = 'day' | 'night';
 export type NormDisplay = 'number' | 'dash' | 'blank';
 export type RawSection = 'stone' | 'chemical' | 'utility';

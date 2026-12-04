@@ -6,6 +6,7 @@ import { UnsavedChangesDialog } from '@/components/common/UnsavedChangesDialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { useAuth } from '@/features/auth/useAuth';
 import { useSaveOpenings } from '@/features/monthly-report/api';
 import { useServerForm, type QtyGroup } from '@/hooks/useServerForm';
 import { useUnsavedChanges } from '@/hooks/useUnsavedChanges';
@@ -97,7 +98,9 @@ export function OpeningsPanel({ ym, period, raws, products }: Props) {
   };
   const form = useServerForm(period, groups);
   const save = useSaveOpenings();
-  const isDirty = !period.locked && form.isDirty;
+  const { isSuperadmin } = useAuth();
+  const readOnly = period.locked || !isSuperadmin;
+  const isDirty = !readOnly && form.isDirty;
   const blocker = useUnsavedChanges(isDirty && !save.isPending);
 
   const handleSave = () => {
@@ -135,7 +138,7 @@ export function OpeningsPanel({ ym, period, raws, products }: Props) {
           auto={period.rawOpeningAuto}
           values={form.values.raw}
           onChange={(id, v) => form.setValue('raw', id, v)}
-          disabled={period.locked}
+          disabled={readOnly}
         />
         <OpeningTable
           title="Tayyor mahsulot"
@@ -143,7 +146,7 @@ export function OpeningsPanel({ ym, period, raws, products }: Props) {
           auto={period.productOpeningAuto}
           values={form.values.product}
           onChange={(id, v) => form.setValue('product', id, v)}
-          disabled={period.locked}
+          disabled={readOnly}
         />
       </div>
       <div className="flex justify-end gap-2">

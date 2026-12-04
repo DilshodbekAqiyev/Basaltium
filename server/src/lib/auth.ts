@@ -91,6 +91,27 @@ export function requireSuperadmin(req: Request, _res: Response, next: NextFuncti
   next();
 }
 
+/** Route guard for the listed roles. */
+export function requireRole(...roles: Role[]) {
+  return (req: Request, _res: Response, next: NextFunction): void => {
+    if (!req.user || !roles.includes(req.user.role)) throw new AppError('FORBIDDEN', "Bu amal uchun ruxsatingiz yo'q");
+    next();
+  };
+}
+
+/** The general director reads the statistics only: the dashboard plus the reference data (catalog, settings) it is built from. */
+const CEO_READABLE = /^\/(dashboard|settings|catalog|shift\/current)\/?$/;
+
+export function restrictCeo(req: Request, _res: Response, next: NextFunction): void {
+  if (req.user?.role === 'ceo' && !(req.method === 'GET' && CEO_READABLE.test(req.path))) {
+    throw new AppError('FORBIDDEN', "Bosh direktor faqat statistikani ko'ra oladi");
+  }
+  next();
+}
+
+/** Schedule changes: the superadmin and the production director. */
+export const requireScheduleEditor = requireRole('superadmin', 'director');
+
 export function currentUser(req: Request): SessionUser {
   if (!req.user) throw new AppError('UNAUTHENTICATED', 'Tizimga kiring');
   return req.user;

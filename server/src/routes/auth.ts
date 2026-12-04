@@ -15,13 +15,14 @@ import {
   verifyPassword,
 } from '../lib/auth.js';
 import { audit } from '../services/audit.js';
+import type { Role } from '../domain/types.js';
 import { passwordSchema } from './schemas.js';
 
 export interface UserDto {
   id: string;
   username: string;
   fullName: string;
-  role: 'superadmin' | 'brigadier';
+  role: Role;
   brigade: number | null;
   active: boolean;
   lastLoginAt: string | null;

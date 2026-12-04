@@ -50,12 +50,12 @@ function ReportStatus({ report }: { report: ShiftReportDto }) {
 }
 
 export default function ShiftEntryPage() {
-  const { user, isSuperadmin } = useAuth();
+  const { user, canViewAll } = useAuth();
   const { ref, setRef, isLoading: paramsLoading } = useShiftParams();
   const catalog = useCatalog();
   const report = useShiftReport(ref);
 
-  if (!isSuperadmin && user.brigade === null) {
+  if (!canViewAll && user.brigade === null) {
     return (
       <EmptyState
         title="Brigada biriktirilmagan"
@@ -76,7 +76,7 @@ export default function ShiftEntryPage() {
         title="Smena hisoboti"
         description="Smena davomida sarflangan xom ashyo va ishlab chiqarilgan pachkalarni kiriting."
       />
-      {ref && <ShiftSelector value={ref} onChange={setRef} canPickBrigade={isSuperadmin} />}
+      {ref && <ShiftSelector value={ref} onChange={setRef} canPickBrigade={canViewAll} />}
       <div className="mt-4">
         {!error && (paramsLoading || catalog.isLoading || report.isLoading) && <ShiftFormSkeleton />}
         {error && (

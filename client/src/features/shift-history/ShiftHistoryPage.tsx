@@ -29,12 +29,12 @@ function ShiftIcon({ shift }: { shift: ShiftSummaryDto['shift'] }) {
 export default function ShiftHistoryPage() {
   const [ym, setYm] = useState(currentYearMonth);
   const [brigade, setBrigade] = useState<BrigadeNumber | null>(null);
-  const { user, isSuperadmin } = useAuth();
+  const { user, canViewAll } = useAuth();
   const { brigades: allBrigades } = useBrigades();
   // Mirrors the server's visibility: a test brigadier sees only their own brigade, core brigadiers the core ones.
   const sandboxed = useIsSandboxed(user);
   // Open brigades (core and shown added ones) see each other read-only; a hidden one sees itself only.
-  const brigades = isSuperadmin ? allBrigades : sandboxed ? allBrigades.filter((b) => b.number === user.brigade) : allBrigades.filter((b) => b.shown);
+  const brigades = canViewAll ? allBrigades : sandboxed ? allBrigades.filter((b) => b.number === user.brigade) : allBrigades.filter((b) => b.shown);
   const { data, isLoading, error, refetch } = useShiftList(ym.year, ym.month, brigade);
   const rows = [...(data ?? [])].sort((a, b) => (a.date === b.date ? (a.shift === 'day' ? -1 : 1) : a.date < b.date ? 1 : -1));
   // Totals follow the common report (core brigades); a hidden brigade's own list is all its rows.
