@@ -732,6 +732,21 @@ test('raw-material receipts: admin and director enter them, viewers read, stock 
   await admin.call('PUT', '/warehouse', { date: '2026-10-05', raw_in: { [raw]: 5 }, product_sale: {} });
   assert.equal((await admin.call<{ raw_in: Record<string, number> }>('GET', '/warehouse?date=2026-10-05')).data.raw_in[raw], 25900);
 
+  // The period's sheet: truck and rail deliveries are separate sections, with totals and signature lines.
+  const sheet = await manager.call<{ sections: { name: string; rows: unknown[]; totals: { acceptedQty: number } }[]; grandTotals: { acceptedQty: number } | null; signatures: string[] }>(
+    'GET',
+    '/receipts/sheet?from=2026-10-01&to=2026-10-31',
+  );
+  assert.equal(sheet.status, 200);
+  assert.equal(sheet.data.sections.length, 2);
+  assert.ok(sheet.data.sections[1].name.endsWith('(ТЕМИР ЙУЛ)'));
+  assert.deepEqual(sheet.data.sections.map((s) => s.rows.length), [2, 1]);
+  assert.equal(sheet.data.grandTotals?.acceptedQty, 50800);
+  assert.equal(sheet.data.signatures.length, 2);
+  const exported = await manager.call<ArrayBuffer>('GET', '/receipts/export?from=2026-10-01&to=2026-10-31');
+  assert.equal(exported.status, 200);
+  assert.ok(exported.data.byteLength > 1000);
+
   // Only the superadmin and the director write; the warehouse manager reads.
   assert.equal((await manager.call('POST', '/receipts', receipt)).status, 403);
   assert.equal((await manager.call('DELETE', `/receipts/${created.data.id}`)).status, 403);

@@ -242,6 +242,42 @@ export interface ReceiptListDto {
   lockedMonths: string[];
 }
 
+export interface ReceiptSheetRowDto {
+  number: number;
+  /** DD.MM.YYYY */
+  date: string;
+  invoiceQty: number;
+  acceptedQty: number;
+  diff: number;
+  supplier: string;
+  wagons: number | null;
+  note: string;
+}
+
+export interface ReceiptSheetTotalsDto {
+  count: number;
+  invoiceQty: number;
+  acceptedQty: number;
+  diff: number;
+  wagons: number;
+}
+
+export interface ReceiptSheetSectionDto {
+  name: string;
+  unit: string;
+  rows: ReceiptSheetRowDto[];
+  totals: ReceiptSheetTotalsDto;
+}
+
+/** Printable receipts sheet of a period; the Excel file is built from the same model. */
+export interface ReceiptSheetDto {
+  title: string;
+  filters: string[];
+  sections: ReceiptSheetSectionDto[];
+  grandTotals: ReceiptSheetTotalsDto | null;
+  signatures: string[];
+}
+
 export interface WarehouseDayInput {
   date: string;
   raw_in: QtyPatch;

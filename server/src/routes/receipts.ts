@@ -4,7 +4,9 @@ import { Router } from 'express';
 import { Types } from 'mongoose';
 import { z } from 'zod';
 import { Entry } from '../models/Entry.js';
+import { RawMaterial } from '../models/Catalog.js';
 import { Receipt } from '../models/Receipt.js';
+import { buildReceiptSheet, buildReceiptWorkbook } from '../export/receiptSheet.js';
 import { AppError, ok, parse } from '../lib/http.js';
 import { currentUser, type SessionUser } from '../lib/auth.js';
 import { parseIsoDate } from '../domain/time.js';
@@ -28,17 +30,48 @@ const listQuery = z.object({
   supplier: z.string().trim().min(1).max(120).optional(),
 });
 
-receiptsRouter.get('/', async (req, res) => {
-  const { from, to, item, supplier } = parse(listQuery, req.query);
+type ListQuery = z.infer<typeof listQuery>;
+
+async function findReceipts({ from, to, item, supplier }: ListQuery) {
   if (from > to) throw new AppError('VALIDATION', "Davr boshi oxiridan keyin bo'lishi mumkin emas");
   const filter: Record<string, unknown> = { date: { $gte: from, $lte: to } };
   if (item) filter.item = new Types.ObjectId(item);
   if (supplier) filter.supplier = supplier;
-  const [rows, suppliers] = await Promise.all([
-    Receipt.find(filter).sort({ date: 1, createdAt: 1 }).limit(MAX_ROWS + 1).lean(),
-    Receipt.distinct('supplier'),
-  ]);
+  const rows = await Receipt.find(filter).sort({ date: 1, createdAt: 1 }).limit(MAX_ROWS + 1).lean();
   if (rows.length > MAX_ROWS) throw new AppError('VALIDATION', 'Davr juda uzun: qisqaroq davr tanlang');
+  return rows;
+}
+
+/** The printable sheet of the chosen period and filters (shown for printing and written to Excel). */
+async function loadReceiptSheet(query: ListQuery) {
+  const rows = await findReceipts(query);
+  const raws = await RawMaterial.find({ _id: { $in: [...new Set(rows.map((r) => String(r.item)))] } }).lean();
+  const filters = [
+    query.item ? `Хом ашё: ${raws.find((r) => String(r._id) === query.item)?.name ?? ''}` : '',
+    query.supplier ? `Корхона: ${query.supplier}` : '',
+  ].filter(Boolean);
+  const items = raws.map((r) => ({ id: String(r._id), name: r.name, unit: r.unit, order: r.order }));
+  const source = rows.map((r) => ({ ...view(r), item: String(r.item), wagons: r.wagons ?? null, note: r.note ?? '' }));
+  return buildReceiptSheet(source, items, query.from, query.to, filters);
+}
+
+receiptsRouter.get('/sheet', async (req, res) => {
+  ok(res, await loadReceiptSheet(parse(listQuery, req.query)));
+});
+
+receiptsRouter.get('/export', async (req, res) => {
+  const query = parse(listQuery, req.query);
+  const buffer = await buildReceiptWorkbook(await loadReceiptSheet(query));
+  await audit(currentUser(req), 'export', 'receipts', { from: query.from, to: query.to });
+  res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  res.setHeader('Content-Disposition', `attachment; filename="xom_ashyo_kirim_${query.from}_${query.to}.xlsx"`);
+  res.setHeader('Cache-Control', 'no-store');
+  res.send(buffer);
+});
+
+receiptsRouter.get('/', async (req, res) => {
+  const query = parse(listQuery, req.query);
+  const [rows, suppliers] = await Promise.all([findReceipts(query), Receipt.distinct('supplier')]);
   const months = [...new Set(rows.map((r) => `${r.year}-${String(r.month).padStart(2, '0')}`))];
   const lockedMonths: string[] = [];
   for (const key of months) {
@@ -46,8 +79,8 @@ receiptsRouter.get('/', async (req, res) => {
     if (await isMonthLocked(year, month)) lockedMonths.push(key);
   }
   ok(res, {
-    from,
-    to,
+    from: query.from,
+    to: query.to,
     rows: rows.map((r) => view(r)),
     suppliers: suppliers.sort((a, b) => a.localeCompare(b)),
     lockedMonths,

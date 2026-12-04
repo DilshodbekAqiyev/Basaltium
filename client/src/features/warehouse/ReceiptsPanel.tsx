@@ -1,4 +1,4 @@
-import { Plus } from 'lucide-react';
+import { Download, Plus, Printer } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
@@ -17,6 +17,7 @@ import { RawMaterialSelect } from './RawMaterialSelect';
 import { ReceiptDialog } from './ReceiptDialog';
 import { groupReceipts, totalsOf, type GroupMode } from './receiptGroups';
 import { ReceiptGroupTable, ReceiptListTable } from './ReceiptTables';
+import { downloadReceiptSheet, printReceiptSheet } from './receiptSheet';
 import { useDeleteReceipt, useReceipts } from './receiptsApi';
 
 type View = 'list' | GroupMode;
@@ -42,12 +43,26 @@ export function ReceiptsPanel({ canEdit }: { canEdit: boolean }) {
   const [view, setView] = useState<View>('list');
   const [dialog, setDialog] = useState<DialogState>(null);
   const [toDelete, setToDelete] = useState<ReceiptDto | null>(null);
+  const [busy, setBusy] = useState<'excel' | 'print' | null>(null);
   const catalog = useCatalog();
-  const receipts = useReceipts({
+  const filter = {
     ...range,
     item: itemFilter === ALL ? undefined : itemFilter,
     supplier: supplierFilter === ALL ? undefined : supplierFilter,
-  });
+  };
+  const receipts = useReceipts(filter);
+
+  const exportSheet = async (kind: 'excel' | 'print') => {
+    setBusy(kind);
+    try {
+      if (kind === 'excel') await downloadReceiptSheet(filter);
+      else if (!(await printReceiptSheet(filter))) toast.error('Chop oynasi ochilmadi. Brauzerda qalqib chiquvchi oynalarga ruxsat bering.');
+    } catch (e) {
+      toast.error(errorMessage(e));
+    } finally {
+      setBusy(null);
+    }
+  };
   const remove = useDeleteReceipt();
 
   const raws = useMemo(() => catalog.data?.raws.filter((r) => r.active && r.trackStock) ?? [], [catalog.data]);
@@ -90,11 +105,19 @@ export function ReceiptsPanel({ canEdit }: { canEdit: boolean }) {
           <Button variant="outline" onClick={() => setRange(yearRange(currentYearMonth().year))}>
             Shu yil
           </Button>
-          {canEdit && (
-            <Button className="ml-auto" onClick={() => setDialog({ receipt: null })}>
-              <Plus /> Kirim qo'shish
+          <div className="ml-auto flex flex-wrap items-center gap-2">
+            <Button variant="outline" disabled={busy !== null} onClick={() => void exportSheet('excel')}>
+              <Download /> Excel
             </Button>
-          )}
+            <Button variant="outline" disabled={busy !== null} onClick={() => void exportSheet('print')}>
+              <Printer /> Chop etish
+            </Button>
+            {canEdit && (
+              <Button onClick={() => setDialog({ receipt: null })}>
+                <Plus /> Kirim qo'shish
+              </Button>
+            )}
+          </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <RawMaterialSelect
