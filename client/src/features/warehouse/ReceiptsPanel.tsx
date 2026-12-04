@@ -13,6 +13,7 @@ import { errorMessage } from '@/lib/api';
 import { addMonths, currentYearMonth, daysInMonth, formatDateShort, isoDate, todayYmd, type YearMonth } from '@/lib/dates';
 import { formatNumber } from '@/lib/format';
 import type { RawMaterialDto, ReceiptDto } from '@/lib/types';
+import { RawMaterialSelect } from './RawMaterialSelect';
 import { ReceiptDialog } from './ReceiptDialog';
 import { groupReceipts, totalsOf, type GroupMode } from './receiptGroups';
 import { ReceiptGroupTable, ReceiptListTable } from './ReceiptTables';
@@ -96,19 +97,13 @@ export function ReceiptsPanel({ canEdit }: { canEdit: boolean }) {
           )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Select value={itemFilter} onValueChange={setItemFilter}>
-            <SelectTrigger className="h-10 w-64" aria-label="Xom ashyo">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={ALL}>Barcha xom ashyo</SelectItem>
-              {raws.map((r) => (
-                <SelectItem key={r.id} value={r.id}>
-                  {r.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <RawMaterialSelect
+            value={itemFilter}
+            onValueChange={setItemFilter}
+            raws={raws}
+            allLabel={{ value: ALL, label: 'Barcha xom ashyo' }}
+            className="h-10 w-72"
+          />
           <Select value={supplierFilter} onValueChange={setSupplierFilter}>
             <SelectTrigger className="h-10 w-64" aria-label="Korxona">
               <SelectValue />

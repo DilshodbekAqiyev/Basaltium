@@ -61,6 +61,7 @@ const receiptBody = z.object({
   acceptedQty: z.number().finite().min(0, "Miqdor manfiy bo'lishi mumkin emas").max(MAX_QTY),
   supplier: z.string().trim().min(1, 'Korxona nomini kiriting').max(120),
   wagons: z.number().int().min(0).max(10_000).nullable().default(null),
+  note: z.string().trim().max(500, "Izoh 500 belgidan oshmasin").default(''),
 });
 
 async function assertWritable(user: SessionUser, date: string): Promise<{ year: number; month: number }> {
@@ -92,8 +93,9 @@ async function syncRawIn(date: string, item: string, user: SessionUser): Promise
   await writeEntries(entryOps({ date, shift: null, brigade: null }, 'raw_in', { [item]: row?.total ?? 0 }, user, year, month));
 }
 
-function view(r: { _id: Types.ObjectId; date: string; item: Types.ObjectId; invoiceQty: number; acceptedQty: number; supplier: string; wagons?: number | null }) {
+function view(r: { _id: Types.ObjectId; date: string; item: Types.ObjectId; invoiceQty: number; acceptedQty: number; supplier: string; wagons?: number | null; note?: string | null }) {
   return {
+    note: r.note ?? '',
     id: String(r._id),
     date: r.date,
     item: String(r.item),

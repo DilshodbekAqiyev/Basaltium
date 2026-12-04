@@ -60,6 +60,7 @@ export function ReceiptListTable({ rows, itemById, lockedMonths, canEdit, totals
           <TableHead className="text-right">Farq</TableHead>
           <TableHead>Korxona</TableHead>
           <TableHead className="text-right">Vagon</TableHead>
+          <TableHead>Izoh</TableHead>
           {canEdit && <TableHead className="w-24" />}
         </TableRow>
       </TableHeader>
@@ -79,6 +80,7 @@ export function ReceiptListTable({ rows, itemById, lockedMonths, canEdit, totals
               </TableCell>
               <TableCell>{row.supplier}</TableCell>
               <TableCell className={NUM}>{row.wagons ?? ''}</TableCell>
+              <TableCell className="max-w-64 min-w-32 whitespace-normal text-muted-foreground">{row.note}</TableCell>
               {canEdit && (
                 <TableCell className="text-right whitespace-nowrap">
                   {editable && (
@@ -97,7 +99,7 @@ export function ReceiptListTable({ rows, itemById, lockedMonths, canEdit, totals
           );
         })}
       </TableBody>
-      {totals && <TotalsFooter totals={totals} colSpan={3} trailing={canEdit ? 3 : 2} />}
+      {totals && <TotalsFooter totals={totals} colSpan={3} trailing={canEdit ? 4 : 3} />}
     </Table>
   );
 }

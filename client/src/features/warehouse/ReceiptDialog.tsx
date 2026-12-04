@@ -7,10 +7,11 @@ import { Field } from '@/components/common/Field';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Textarea } from '@/components/ui/textarea';
 import { errorMessage } from '@/lib/api';
 import { formatNumber, parseDecimal, toInputString } from '@/lib/format';
 import type { RawMaterialDto, ReceiptDto, ReceiptInput } from '@/lib/types';
+import { RawMaterialSelect } from './RawMaterialSelect';
 import { useCreateReceipt, useUpdateReceipt } from './receiptsApi';
 
 type Props = {
@@ -34,6 +35,7 @@ export function ReceiptDialog({ onOpenChange, receipt, defaultDate, raws, suppli
   const [acceptedTouched, setAcceptedTouched] = useState(receipt !== null);
   const [supplier, setSupplier] = useState(receipt?.supplier ?? '');
   const [wagons, setWagons] = useState(receipt?.wagons != null ? String(receipt.wagons) : '');
+  const [note, setNote] = useState(receipt?.note ?? '');
   const [errors, setErrors] = useState<Record<string, string>>({});
   const create = useCreateReceipt();
   const update = useUpdateReceipt();
@@ -59,7 +61,7 @@ export function ReceiptDialog({ onOpenChange, receipt, defaultDate, raws, suppli
     if (wagonCount !== null && (!Number.isInteger(wagonCount) || wagonCount < 0)) next.wagons = 'Butun son kiriting';
     setErrors(next);
     if (Object.keys(next).length > 0 || invoiceValue === null || acceptedValue === null) return null;
-    return { date, item, invoiceQty: invoiceValue, acceptedQty: acceptedValue, supplier: supplier.trim(), wagons: wagonCount };
+    return { date, item, invoiceQty: invoiceValue, acceptedQty: acceptedValue, supplier: supplier.trim(), wagons: wagonCount, note: note.trim() };
   };
 
   const submit = (keepOpen: boolean) => {
@@ -74,6 +76,7 @@ export function ReceiptDialog({ onOpenChange, receipt, defaultDate, raws, suppli
         setAccepted('');
         setAcceptedTouched(false);
         setWagons('');
+        setNote('');
       },
       onError: (error: unknown) => toast.error(errorMessage(error)),
     };
@@ -101,18 +104,7 @@ export function ReceiptDialog({ onOpenChange, receipt, defaultDate, raws, suppli
               <DatePicker id="r-date" value={date} onChange={setDate} className="w-full" />
             </Field>
             <Field id="r-item" label="Xom ashyo" error={errors.item}>
-              <Select value={item} onValueChange={setItem}>
-                <SelectTrigger id="r-item" className="h-11 w-full" aria-invalid={Boolean(errors.item)}>
-                  <SelectValue placeholder="Tanlang" />
-                </SelectTrigger>
-                <SelectContent>
-                  {raws.map((r) => (
-                    <SelectItem key={r.id} value={r.id}>
-                      {r.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <RawMaterialSelect id="r-item" value={item} onValueChange={setItem} raws={raws} invalid={Boolean(errors.item)} />
             </Field>
           </div>
           <Field id="r-supplier" label="Korxona (qayerdan olindi)" error={errors.supplier}>
@@ -159,6 +151,9 @@ export function ReceiptDialog({ onOpenChange, receipt, defaultDate, raws, suppli
               </span>
             </div>
           </div>
+          <Field id="r-note" label="Izoh" help="Ixtiyoriy" error={errors.note}>
+            <Textarea id="r-note" rows={2} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
+          </Field>
           <DialogFooter className="gap-2">
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               Bekor qilish

@@ -17,6 +17,8 @@ const receiptSchema = new Schema(
     supplier: { type: String, required: true, trim: true },
     /** Rail deliveries: number of wagons. */
     wagons: { type: Number, min: 0, default: null },
+    /** Free-text comment ("izoh"). */
+    note: { type: String, trim: true, default: '' },
     createdBy: { type: Schema.Types.ObjectId, ref: 'User', required: true },
     updatedBy: { type: Schema.Types.ObjectId, ref: 'User', required: true },
   },

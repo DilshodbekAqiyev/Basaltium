@@ -713,7 +713,7 @@ test('raw-material receipts: admin and director enter them, viewers read, stock 
 
   // A quantity typed by hand in the daily form is kept as its own receipt when ledger receipts take over that day.
   assert.equal((await admin.call('PUT', '/warehouse', { date: '2026-10-05', raw_in: { [raw]: 1000 }, product_sale: {} })).status, 200);
-  const receipt = { date: '2026-10-05', item: raw, invoiceQty: 25000, acceptedQty: 24900, supplier: 'MAPRAJ-BIZNES', wagons: null };
+  const receipt = { date: '2026-10-05', item: raw, invoiceQty: 25000, acceptedQty: 24900, supplier: 'MAPRAJ-BIZNES', wagons: null, note: 'Izoh matni' };
   const created = await director.call<{ id: string }>('POST', '/receipts', receipt);
   assert.equal(created.status, 200, JSON.stringify(created.error));
   assert.equal((await admin.call('POST', '/receipts', { ...receipt, date: '2026-10-06', wagons: 2 })).status, 200);
@@ -722,6 +722,7 @@ test('raw-material receipts: admin and director enter them, viewers read, stock 
   assert.equal(list.status, 200);
   assert.equal(list.data.rows.length, 3);
   assert.deepEqual(list.data.rows.map((r) => r.acceptedQty), [1000, 24900, 24900]);
+  assert.deepEqual((list.data.rows as unknown as { note: string }[]).map((r) => r.note), ['', 'Izoh matni', 'Izoh matni']);
   assert.equal((await manager.call<{ rows: unknown[] }>('GET', `/receipts?from=2026-10-01&to=2026-10-31&item=${raw}&supplier=MAPRAJ-BIZNES`)).data.rows.length, 2);
 
   const day = await admin.call<{ raw_in: Record<string, number>; receipted: string[] }>('GET', '/warehouse?date=2026-10-05');

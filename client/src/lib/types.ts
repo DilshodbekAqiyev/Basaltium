@@ -227,6 +227,8 @@ export interface ReceiptDto {
   acceptedQty: number;
   supplier: string;
   wagons: number | null;
+  /** Free-text comment. */
+  note: string;
 }
 
 export type ReceiptInput = Omit<ReceiptDto, 'id'>;
