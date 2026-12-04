@@ -29,7 +29,7 @@ export interface NavGroup {
   items: NavItem[];
 }
 
-/** Everyone who works with shifts and reports (the general director sees the dashboard and profile only). */
+/** Staff who work with shifts, the schedule and the warehouse (the general director only reads reports, see EVERYONE). */
 const STAFF: readonly Role[] = ['superadmin', 'brigadier', 'director', 'warehouse'];
 const EVERYONE: readonly Role[] = [...STAFF, 'ceo'];
 const WAREHOUSE_VIEW: readonly Role[] = ['superadmin', 'director', 'warehouse'];
@@ -40,9 +40,9 @@ export const NAV_GROUPS: NavGroup[] = [
     label: 'Ish',
     items: [
       { to: '/', label: 'Bosh sahifa', icon: LayoutDashboard, roles: EVERYONE, commonData: true },
-      { to: '/shift', label: 'Smena hisoboti', icon: ClipboardPen, roles: STAFF },
-      { to: '/shifts', label: 'Smenalar tarixi', icon: History, roles: STAFF },
-      { to: '/report', label: 'Oylik hisobot', icon: FileSpreadsheet, roles: STAFF, commonData: true },
+      { to: '/shift', label: 'Smena hisoboti', icon: ClipboardPen, roles: EVERYONE },
+      { to: '/shifts', label: 'Smenalar tarixi', icon: History, roles: EVERYONE },
+      { to: '/report', label: 'Oylik hisobot', icon: FileSpreadsheet, roles: EVERYONE, commonData: true },
       { to: '/schedule', label: 'Smena jadvali', icon: CalendarRange, roles: STAFF },
       { to: '/warehouse', label: 'Ombor', icon: Warehouse, roles: WAREHOUSE_VIEW, commonData: true },
     ],

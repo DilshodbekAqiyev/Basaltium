@@ -19,8 +19,9 @@ import {
 import { RouteError } from './RouteError';
 
 const ADMIN = ['superadmin'] as const;
-/** The general director (ceo) sees the dashboard and profile only. */
+/** The general director (ceo) only reads the dashboard, shift sheets and monthly report (no schedule, no warehouse). */
 const STAFF = ['superadmin', 'brigadier', 'director', 'warehouse'] as const;
+const REPORT_VIEWERS = [...STAFF, 'ceo'] as const;
 const WAREHOUSE_VIEW = ['superadmin', 'director', 'warehouse'] as const;
 
 export const router = createBrowserRouter([
@@ -39,7 +40,7 @@ export const router = createBrowserRouter([
         children: [{ index: true, element: <DashboardPage /> }],
       },
       {
-        element: <RequireRole roles={STAFF} />,
+        element: <RequireRole roles={REPORT_VIEWERS} />,
         children: [
           { path: 'shift', element: <ShiftEntryPage /> },
           { path: 'shifts', element: <ShiftHistoryPage /> },
@@ -47,8 +48,11 @@ export const router = createBrowserRouter([
             element: <RequireCommonAccess />,
             children: [{ path: 'report', element: <MonthlyReportPage /> }],
           },
-          { path: 'schedule', element: <SchedulePage /> },
         ],
+      },
+      {
+        element: <RequireRole roles={STAFF} />,
+        children: [{ path: 'schedule', element: <SchedulePage /> }],
       },
       { path: 'profile', element: <ProfilePage /> },
       {

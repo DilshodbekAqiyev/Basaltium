@@ -686,8 +686,13 @@ test('general director (ceo) reads the statistics only', async () => {
 
   assert.equal((await ceo.call('GET', '/auth/me')).status, 200);
   for (const path of ['/dashboard?year=2026&month=9', '/settings', '/catalog']) assert.equal((await ceo.call('GET', path)).status, 200, path);
-  for (const path of ['/reports/2026/9', '/warehouse?date=2026-09-08', '/periods/2026/9', '/shift-reports/list?year=2026&month=9', '/schedule?year=2026&month=9', '/users']) {
+  for (const path of ['/reports/2026/9', '/periods/2026/9', '/shift-reports/list?year=2026&month=9']) {
+    assert.equal((await ceo.call('GET', path)).status, 200, path);
+  }
+  for (const path of ['/warehouse?date=2026-09-08', '/schedule?year=2026&month=9', '/users', '/audit']) {
     assert.equal((await ceo.call('GET', path)).status, 403, path);
   }
+  assert.equal((await ceo.call('PUT', '/periods/2026/9/openings', { rawOpening: {}, productOpening: {} })).status, 403);
+  assert.equal((await ceo.call('PUT', '/shift-reports', { date: '2026-09-08', shift: 'day', brigade: 1, raw_use: {}, product_out: {} })).status, 403);
   assert.equal((await ceo.call('PUT', '/schedule', { assignments: [{ date: '2026-09-09', shift: 'day', brigade: 3 }] })).status, 403);
 });

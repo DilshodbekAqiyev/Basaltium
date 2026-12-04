@@ -99,8 +99,13 @@ export function requireRole(...roles: Role[]) {
   };
 }
 
-/** The general director reads the statistics only: the dashboard plus the reference data (catalog, settings) it is built from. */
-const CEO_READABLE = /^\/(dashboard|settings|catalog|shift\/current)\/?$/;
+/**
+ * The general director reads statistics only (GET): the dashboard, the monthly report with its sheets and exports,
+ * the shift reports (daily sheets), and the reference data (catalog, settings, period lock state) they are built from.
+ * No warehouse, schedule or user data.
+ */
+const CEO_READABLE =
+  /^\/(dashboard|settings|catalog|shift\/current|periods\/\d+\/\d+|shift-reports(\/(list|sheet(\/export)?))?|reports\/\d+\/\d+(\/(export|brigade-raw|brigade-product)(\/export)?)?)\/?$/;
 
 export function restrictCeo(req: Request, _res: Response, next: NextFunction): void {
   if (req.user?.role === 'ceo' && !(req.method === 'GET' && CEO_READABLE.test(req.path))) {

@@ -15,6 +15,6 @@ export function useAuth(): AuthState {
   const { data } = useMe();
   if (!data) throw new Error('useAuth must be used inside a protected route');
   const isSuperadmin = data.role === 'superadmin';
-  const isViewer = data.role === 'director' || data.role === 'warehouse';
+  const isViewer = data.role === 'director' || data.role === 'warehouse' || data.role === 'ceo';
   return { user: data, isSuperadmin, canViewAll: isSuperadmin || isViewer, canEditSchedule: isSuperadmin || data.role === 'director' };
 }
