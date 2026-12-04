@@ -27,28 +27,29 @@ function totalsHtml(label: string, t: ReceiptSheetTotalsDto): string {
   return `<tr class="sub"><td></td><td></td><td class="l">${label}</td><td class="num">${qty(t.invoiceQty)}</td><td class="num">${qty(t.acceptedQty)}</td><td class="num">${qty(t.diff)}</td><td></td><td class="c">${t.wagons || ''}</td><td></td></tr>`;
 }
 
-const HEAD = '<thead><tr><th>№</th><th>Сана</th><th>МАХСУЛОТ НОМИ</th><th>Кирим хати бўйича</th><th>Кабул қилиб олингани</th><th>Фарқ +/-</th><th>Корхона номи</th><th>ВАГОН</th><th>Изоҳ</th></tr></thead>';
-const COLGROUP =
-  '<colgroup><col style="width:30px"><col style="width:74px"><col><col style="width:96px"><col style="width:104px"><col style="width:76px"><col style="width:150px"><col style="width:52px"><col style="width:140px"></colgroup>';
+const HEAD = '<tr class="head"><th>№</th><th>Сана</th><th>МАХСУЛОТ НОМИ</th><th>Кирим хати бўйича</th><th>Кабул қилиб олингани</th><th>Фарқ +/-</th><th>Корхона номи</th><th>ВАГОН</th><th>Изоҳ</th></tr>';
+const SPACER = '<tr class="gap"><td colspan="9"></td></tr>';
 
 /** Print page laid out like the Excel file: A4 landscape, a table per material, signature lines at the end. */
 export function receiptSheetHtml(sheet: ReceiptSheetDto): string {
   const title = escapeHtml(sheet.title);
-  const tables = sheet.sections
-    .map((s) => `<table>${COLGROUP}${HEAD}<tbody>${s.rows.map((r) => rowHtml(s, r)).join('')}${totalsHtml('ЖАМИ:', s.totals)}</tbody></table>`)
+  // One table for every section so the columns line up; each cell stays on one line and the columns fit their text.
+  const sections = sheet.sections
+    .map((s) => `${HEAD}${s.rows.map((r) => rowHtml(s, r)).join('')}${totalsHtml('ЖАМИ:', s.totals)}${SPACER}`)
     .join('');
-  const grand = sheet.grandTotals ? `<table class="grand">${COLGROUP}<tbody>${totalsHtml('УМУМИЙ ЖАМИ:', sheet.grandTotals)}</tbody></table>` : '';
+  const grand = sheet.grandTotals ? totalsHtml('УМУМИЙ ЖАМИ:', sheet.grandTotals) : '';
+  const table = `<table><tbody>${sections}${grand}</tbody></table>`;
   const filters = sheet.filters.map((f) => `<p>${escapeHtml(f)}</p>`).join('');
   const signatures = sheet.signatures.map((s) => `<p>${escapeHtml(s)}</p>`).join('');
   return `<!doctype html><html><head><meta charset="utf-8"><title>${title}</title><style>
 @page { size: A4 landscape; margin: 12mm; }
-body { font-family: 'Times New Roman', serif; margin: 0; font-size: 10.5pt; }
+body { font-family: 'Times New Roman', serif; margin: 0; font-size: 10pt; }
 h1 { font-size: 14pt; text-align: center; margin: 0 0 6px; }
 .filters p { margin: 2px 0; }
-table { border-collapse: collapse; width: 100%; table-layout: fixed; margin-top: 12px; }
-.grand { margin-top: 0; }
-th, td { border: 1px solid #000; padding: 3px 5px; word-wrap: break-word; }
-th { background: #ff0; text-align: center; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+table { border-collapse: collapse; width: 100%; margin-top: 12px; }
+th, td { border: 1px solid #000; padding: 3px 5px; white-space: nowrap; }
+tr.gap td { border: 0; padding: 4px; }
+th { white-space: normal; background: #ff0; text-align: center; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 td.c { text-align: center; }
 td.l { text-align: left; }
 td.num { text-align: right; white-space: nowrap; }
@@ -59,7 +60,7 @@ thead { display: table-header-group; }
 .sign p { margin: 18px 0; }
 </style></head><body>
 <h1>${title}</h1><div class="filters">${filters}</div>
-${tables}${grand}
+${table}
 <div class="sign">${signatures}</div></body></html>`;
 }
 

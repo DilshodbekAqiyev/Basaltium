@@ -58,7 +58,6 @@ export interface ReceiptSheet {
 }
 
 export const RAIL_SUFFIX = '(ТЕМИР ЙУЛ)';
-export const RECEIPT_SIGNATURES = ['Омборчи: ______________________', 'Ишлаб чиқариш директори: ______________________'];
 
 /** 'YYYY-MM-DD' → 'DD.MM.YYYY'. */
 export const displayDate = (date: string): string => date.split('-').reverse().join('.');
@@ -85,7 +84,15 @@ function addTotals(a: ReceiptSheetTotals, b: ReceiptSheetTotals): ReceiptSheetTo
   };
 }
 
-export function buildReceiptSheet(rows: readonly ReceiptSource[], items: readonly ReceiptItemSource[], from: string, to: string, filters: string[]): ReceiptSheet {
+/** `signatures` are the lines of the Settings page; empty ones are dropped. */
+export function buildReceiptSheet(
+  rows: readonly ReceiptSource[],
+  items: readonly ReceiptItemSource[],
+  from: string,
+  to: string,
+  filters: string[],
+  signatures: readonly string[],
+): ReceiptSheet {
   const itemById = new Map(items.map((i) => [i.id, i]));
   const buckets = new Map<string, { item: ReceiptItemSource; rail: boolean; rows: ReceiptSource[] }>();
   for (const row of [...rows].sort((a, b) => a.date.localeCompare(b.date))) {
@@ -118,7 +125,7 @@ export function buildReceiptSheet(rows: readonly ReceiptSource[], items: readonl
     filters,
     sections,
     grandTotals: oneUnit && sections.length > 1 ? sections.map((s) => s.totals).reduce(addTotals, EMPTY) : null,
-    signatures: RECEIPT_SIGNATURES,
+    signatures: signatures.filter((s) => s.trim() !== ''),
   };
 }
 
@@ -127,8 +134,29 @@ const THIN = { style: 'thin', color: { argb: 'FF000000' } } as const;
 const BORDERS = { top: THIN, left: THIN, right: THIN, bottom: THIN };
 const YELLOW = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFFF00' } } as const;
 const HEADERS = ['№', 'Сана', 'МАХСУЛОТ НОМИ', 'Кирим хати бўйича', 'Кабул қилиб олингани', 'Фарқ +/-', 'Корхона номи', 'ВАГОН', 'Изоҳ'];
-const COLUMN_WIDTHS = [5, 12, 40, 16, 18, 12, 28, 9, 30];
+/** Minimum widths; the material, company and note columns grow to fit their longest text on one line. */
+const COLUMN_WIDTHS = [5, 12, 30, 16, 18, 12, 24, 9, 16];
+const NAME_COLUMN = 2;
+const SUPPLIER_COLUMN = 6;
+const NOTE_COLUMN = 8;
+const MAX_TEXT_WIDTH = 120;
+/** Capital Cyrillic in Times New Roman is wider than the digit the column width is counted in. */
+const CHAR_WIDTH = 1.15;
 const LAST_COLUMN = HEADERS.length;
+
+function fitWidth(minimum: number, texts: readonly string[]): number {
+  const longest = texts.reduce((max, t) => Math.max(max, t.length), 0);
+  return Math.min(MAX_TEXT_WIDTH, Math.max(minimum, Math.ceil(longest * CHAR_WIDTH) + 2));
+}
+
+function columnWidths(sheet: ReceiptSheet): number[] {
+  const rows = sheet.sections.flatMap((s) => s.rows.map((r) => ({ name: s.name, ...r })));
+  const widths = [...COLUMN_WIDTHS];
+  widths[NAME_COLUMN] = fitWidth(widths[NAME_COLUMN], [...rows.map((r) => r.name), 'УМУМИЙ ЖАМИ:']);
+  widths[SUPPLIER_COLUMN] = fitWidth(widths[SUPPLIER_COLUMN], rows.map((r) => r.supplier));
+  widths[NOTE_COLUMN] = fitWidth(widths[NOTE_COLUMN], rows.map((r) => r.note));
+  return widths;
+}
 /** Zero-based indexes of the cells in a row: quantities (invoice, accepted, difference) and the wagon count. */
 const QTY_FIRST = 3;
 const QTY_LAST = 5;
@@ -148,7 +176,7 @@ export async function buildReceiptWorkbook(sheet: ReceiptSheet): Promise<Buffer>
     },
     views: [{ showGridLines: false }],
   });
-  COLUMN_WIDTHS.forEach((width, i) => {
+  columnWidths(sheet).forEach((width, i) => {
     ws.getColumn(i + 1).width = width;
   });
 
@@ -178,7 +206,8 @@ export async function buildReceiptWorkbook(sheet: ReceiptSheet): Promise<Buffer>
       cell.alignment = {
         horizontal: options.header ? 'center' : isQuantity ? 'right' : i === 0 || i === 1 || i === WAGON_INDEX ? 'center' : 'left',
         vertical: 'middle',
-        wrapText: true,
+        // Data stays on one line (the columns are widened to fit); only the header may wrap.
+        wrapText: Boolean(options.header),
       };
     });
     ws.getRow(rowNo).height = options.header ? 36 : 20;

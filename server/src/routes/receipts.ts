@@ -12,6 +12,7 @@ import { currentUser, type SessionUser } from '../lib/auth.js';
 import { parseIsoDate } from '../domain/time.js';
 import { isMonthLocked } from '../services/reports.js';
 import { canWriteReceipts } from '../services/permissions.js';
+import { getSettings } from '../services/settings.js';
 import { audit } from '../services/audit.js';
 import { dateSchema, objectIdSchema } from './schemas.js';
 import { assertItemsExist, entryOps, writeEntries } from './shifts.js';
@@ -52,7 +53,7 @@ async function loadReceiptSheet(query: ListQuery) {
   ].filter(Boolean);
   const items = raws.map((r) => ({ id: String(r._id), name: r.name, unit: r.unit, order: r.order }));
   const source = rows.map((r) => ({ ...view(r), item: String(r.item), wagons: r.wagons ?? null, note: r.note ?? '' }));
-  return buildReceiptSheet(source, items, query.from, query.to, filters);
+  return buildReceiptSheet(source, items, query.from, query.to, filters, (await getSettings()).texts.receiptSignatures);
 }
 
 receiptsRouter.get('/sheet', async (req, res) => {

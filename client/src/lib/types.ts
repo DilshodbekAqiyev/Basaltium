@@ -139,6 +139,7 @@ export interface ReportTexts {
   productSignaturesRight: string[];
   shiftHandoverSignatures: string[];
   shiftChiefSignatures: string[];
+  receiptSignatures: string[];
 }
 
 export interface SettingsDto {

@@ -31,6 +31,7 @@ function normalize(s: SettingsDto): SettingsDto {
       productSignaturesRight: s.texts.productSignaturesRight.filter((l) => l.trim() !== ''),
       shiftHandoverSignatures: s.texts.shiftHandoverSignatures.filter((l) => l.trim() !== ''),
       shiftChiefSignatures: s.texts.shiftChiefSignatures.filter((l) => l.trim() !== ''),
+      receiptSignatures: s.texts.receiptSignatures.filter((l) => l.trim() !== ''),
     },
   };
 }

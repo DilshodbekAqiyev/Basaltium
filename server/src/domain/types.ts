@@ -138,6 +138,8 @@ export interface ReportTexts {
   shiftHandoverSignatures: string[];
   /** Daily shift sheets: the shift chief's report (shift chief, scale operator, energetic, laborant). */
   shiftChiefSignatures: string[];
+  /** Raw-material receipts sheet (Excel and print): signature lines at the end. */
+  receiptSignatures: string[];
 }
 
 export interface SettingsDto {
