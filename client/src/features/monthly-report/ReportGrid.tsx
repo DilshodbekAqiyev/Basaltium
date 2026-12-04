@@ -184,7 +184,7 @@ function ReportGridImpl({ caption, year, month, days, columns, dayCodes, rows, d
                     <div className="line-clamp-2 leading-snug" title={row.label}>
                       {row.label}
                     </div>
-                    {row.sublabel && <div className="hidden text-[11px] text-muted-foreground sm:block">{row.sublabel}</div>}
+                    {row.sublabel && <div className="text-[11px] leading-tight text-muted-foreground">{row.sublabel}</div>}
                   </th>
                   {row.cells.map((raw, i) => {
                     const cell = asCell(raw);
