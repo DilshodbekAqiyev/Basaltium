@@ -4,7 +4,7 @@ import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, Table
 import { formatDateShort, monthLabel } from '@/lib/dates';
 import { formatNumber } from '@/lib/format';
 import type { RawMaterialDto, ReceiptDto } from '@/lib/types';
-import type { GroupMode, ReceiptGroup, ReceiptTotals } from './receiptGroups';
+import { isRail, materialLabel, type GroupMode, type ReceiptGroup, type ReceiptTotals } from './receiptGroups';
 
 const NUM = 'num text-right whitespace-nowrap';
 const qty = (value: number): string => formatNumber(value, 2);
@@ -72,7 +72,7 @@ export function ReceiptListTable({ rows, itemById, lockedMonths, canEdit, totals
             <TableRow key={row.id}>
               <TableCell className="text-muted-foreground">{index + 1}</TableCell>
               <TableCell className="whitespace-nowrap">{formatDateShort(row.date)}</TableCell>
-              <TableCell>{item?.name ?? '—'}</TableCell>
+              <TableCell>{item ? materialLabel(item.name, isRail(row)) : '—'}</TableCell>
               <TableCell className={NUM}>{qty(row.invoiceQty)}</TableCell>
               <TableCell className={NUM}>{qty(row.acceptedQty)}</TableCell>
               <TableCell className={NUM}>
@@ -140,7 +140,7 @@ export function ReceiptGroupTable({ mode, groups, itemById, totals }: GroupProps
         {groups.map((group) => (
           <TableRow key={group.key}>
             {!isSource && <TableCell className="whitespace-nowrap">{periodLabel(mode, group.period)}</TableCell>}
-            <TableCell>{itemById.get(group.item)?.name ?? '—'}</TableCell>
+            <TableCell>{materialLabel(itemById.get(group.item)?.name ?? '—', group.rail)}</TableCell>
             {isSource && <TableCell>{group.supplier}</TableCell>}
             <TableCell className={NUM}>{group.count}</TableCell>
             <TableCell className={NUM}>{group.wagons || ''}</TableCell>

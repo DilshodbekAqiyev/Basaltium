@@ -141,7 +141,7 @@ export function ReceiptDialog({ onOpenChange, receipt, defaultDate, raws, suppli
             </Field>
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field id="r-wagons" label="Vagon soni" help="Temir yo'l orqali kelganda" error={errors.wagons}>
+            <Field id="r-wagons" label="Vagon soni" help="Vagon kiritilsa, xom ashyo nomiga «(ТЕМИР ЙУЛ)» qo'shib yoziladi" error={errors.wagons}>
               <DecimalInput id="r-wagons" className="h-11" value={wagons} aria-invalid={Boolean(errors.wagons)} onValueChange={setWagons} />
             </Field>
             <div className="grid content-end gap-1.5 pb-2 text-sm">

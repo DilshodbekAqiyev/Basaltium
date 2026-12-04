@@ -18,7 +18,17 @@ export interface ReceiptGroup extends ReceiptTotals {
   item: string;
   /** Source view only. */
   supplier: string | null;
+  /** Delivered by rail (wagons entered): summed apart from truck deliveries of the same material. */
+  rail: boolean;
 }
+
+/** Rail deliveries carry a wagon count; trucks do not. */
+export const isRail = (row: Pick<ReceiptDto, 'wagons'>): boolean => (row.wagons ?? 0) > 0;
+
+export const RAIL_SUFFIX = '(ТЕМИР ЙУЛ)';
+
+/** "Доломитовый щебень … (ТЕМИР ЙУЛ)" for rail deliveries, as on the paper sheets. */
+export const materialLabel = (name: string, rail: boolean): string => (rail ? `${name} ${RAIL_SUFFIX}` : name);
 
 const EMPTY: ReceiptTotals = { count: 0, invoice: 0, accepted: 0, wagons: 0 };
 
@@ -44,14 +54,16 @@ export function groupReceipts(rows: readonly ReceiptDto[], mode: GroupMode, item
   for (const row of rows) {
     const period = mode === 'day' ? row.date : mode === 'month' ? row.date.slice(0, 7) : null;
     const supplier = mode === 'source' ? row.supplier : null;
-    const key = `${period ?? ''}|${row.item}|${supplier ?? ''}`;
-    const prev = groups.get(key) ?? { ...EMPTY, key, period, item: row.item, supplier };
+    const rail = isRail(row);
+    const key = `${period ?? ''}|${row.item}|${supplier ?? ''}|${rail ? 'rail' : 'truck'}`;
+    const prev = groups.get(key) ?? { ...EMPTY, key, period, item: row.item, supplier, rail };
     groups.set(key, { ...prev, ...addReceipt(prev, row) });
   }
   return [...groups.values()].sort(
     (a, b) =>
       (a.period ?? '').localeCompare(b.period ?? '') ||
       itemOrder(a.item) - itemOrder(b.item) ||
-      (a.supplier ?? '').localeCompare(b.supplier ?? ''),
+      (a.supplier ?? '').localeCompare(b.supplier ?? '') ||
+      Number(a.rail) - Number(b.rail),
   );
 }
