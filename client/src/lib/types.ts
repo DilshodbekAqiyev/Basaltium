@@ -188,6 +188,7 @@ export interface ReportTexts {
   shiftHandoverSignatures: string[];
   shiftChiefSignatures: string[];
   receiptSignatures: string[];
+  attendanceSignatures: string[];
 }
 
 export interface SettingsDto {

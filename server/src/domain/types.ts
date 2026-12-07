@@ -148,6 +148,8 @@ export interface ReportTexts {
   shiftChiefSignatures: string[];
   /** Raw-material receipts sheet (Excel and print): signature lines at the end. */
   receiptSignatures: string[];
+  /** Attendance sheet (tabel, Excel and print): signature lines at the end. */
+  attendanceSignatures: string[];
 }
 
 export interface SettingsDto {

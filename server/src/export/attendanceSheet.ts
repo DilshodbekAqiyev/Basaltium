@@ -37,12 +37,6 @@ export interface AttendanceSheet {
   signatures: string[];
 }
 
-export const ATTENDANCE_SIGNATURES = [
-  'Бригада бошлиғи: ______________________',
-  'Кадрлар бўлими бошлиғи: ______________________',
-  'Ишлаб чиқариш директори: ______________________',
-];
-
 const MONTHS = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
 const CODES: Record<AttendanceStatus, string> = { day: 'К', night: 'Т', absent: 'Й', leave: 'Ж' };
 const LEGEND = 'К — кундузги смена, Т — тунги смена, Й — келмади, Ж — жавоб сўради. Соат 12 дан фарқ қилса, ҳарф ёнида ёзилади (масалан К8).';
@@ -53,7 +47,15 @@ function cellText(cell: AttendanceCellSource | undefined): string {
   return worked && cell.hours !== DEFAULT_SHIFT_HOURS ? `${CODES[cell.status]}${cell.hours}` : CODES[cell.status];
 }
 
-export function buildAttendanceSheet(brigade: number, year: number, month: number, days: number, workers: readonly AttendanceWorkerSource[]): AttendanceSheet {
+/** `signatures` are the lines of the Settings page; empty ones are dropped. */
+export function buildAttendanceSheet(
+  brigade: number,
+  year: number,
+  month: number,
+  days: number,
+  workers: readonly AttendanceWorkerSource[],
+  signatures: readonly string[],
+): AttendanceSheet {
   const rows = workers.map((w, index): AttendanceSheetRow => {
     const cells = Array.from({ length: days }, (_, i) => w.marks[i + 1]);
     const worked = cells.filter((c): c is AttendanceCellSource => c?.status === 'day' || c?.status === 'night');
@@ -69,7 +71,7 @@ export function buildAttendanceSheet(brigade: number, year: number, month: numbe
       leave: cells.filter((c) => c?.status === 'leave').length,
     };
   });
-  return { title: `${brigade}-бригада ишчи ходимлари ТАБЕЛИ — ${MONTHS[month - 1]} ${year}`, days, rows, legend: LEGEND, signatures: ATTENDANCE_SIGNATURES };
+  return { title: `${brigade}-бригада ишчи ходимлари ТАБЕЛИ — ${MONTHS[month - 1]} ${year}`, days, rows, legend: LEGEND, signatures: signatures.filter((s) => s.trim() !== '') };
 }
 
 const FONT = 'Times New Roman';

@@ -12,6 +12,7 @@ import { AppError, notFound, ok, parse } from '../lib/http.js';
 import { currentUser, type SessionUser } from '../lib/auth.js';
 import { canReadAttendance, canWriteAttendance } from '../services/permissions.js';
 import { audit } from '../services/audit.js';
+import { getSettings, textsForBrigade } from '../services/settings.js';
 import { brigadeNumberSchema, dateSchema, objectIdSchema, yearMonthSchema } from './schemas.js';
 
 export const attendanceRouter = Router();
@@ -124,7 +125,9 @@ attendanceRouter.get('/', async (req, res) => {
 /** The printable sheet of the chosen brigade and month (shown for printing and written to Excel). */
 async function loadPrintable(req: Request) {
   const data = await loadSheet(req);
-  return { data, sheet: buildAttendanceSheet(data.brigade, data.year, data.month, data.days, data.workers) };
+  // The brigade's own signature lines (e.g. its brigadier's name) win over the common ones.
+  const { attendanceSignatures } = textsForBrigade(await getSettings(), data.brigade);
+  return { data, sheet: buildAttendanceSheet(data.brigade, data.year, data.month, data.days, data.workers, attendanceSignatures) };
 }
 
 attendanceRouter.get('/sheet', async (req, res) => {

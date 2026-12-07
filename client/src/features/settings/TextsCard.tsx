@@ -51,6 +51,7 @@ const LIST_FIELDS: { key: ListKey; label: string; help: string }[] = [
   { key: 'shiftHandoverSignatures', label: "Smena topshirish varag'i: imzolar", help: "Brigada boshlig'i topshiradi, omborchi qabul qiladi" },
   { key: 'shiftChiefSignatures', label: "Smena boshlig'i varag'i: imzolar", help: "Smena boshlig'i, torozibon, bosh energetik, laborant" },
   { key: 'receiptSignatures', label: 'Xom ashyo kirimi: imzolar', help: "Kirim jurnalidan Excel va chop etishda varaq oxirida" },
+  { key: 'attendanceSignatures', label: 'Tabel: imzolar', help: "Tabeldan Excel va chop etishda varaq oxirida" },
 ];
 
 export function TextsCard({ value, onChange, brigades, onBrigadesChange }: Props) {

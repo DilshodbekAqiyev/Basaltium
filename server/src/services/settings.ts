@@ -30,6 +30,7 @@ const textsFields = {
   shiftHandoverSignatures: z.array(text).max(3),
   shiftChiefSignatures: z.array(text).max(5),
   receiptSignatures: z.array(text).max(5),
+  attendanceSignatures: z.array(text).max(5),
 };
 
 /** Common texts; older clients and stored documents lack the newer fields, so those take the defaults. */
@@ -39,6 +40,7 @@ const textsSchema = z.object({
   shiftHandoverSignatures: textsFields.shiftHandoverSignatures.default(DEFAULT_SETTINGS.texts.shiftHandoverSignatures),
   shiftChiefSignatures: textsFields.shiftChiefSignatures.default(DEFAULT_SETTINGS.texts.shiftChiefSignatures),
   receiptSignatures: textsFields.receiptSignatures.default(DEFAULT_SETTINGS.texts.receiptSignatures),
+  attendanceSignatures: textsFields.attendanceSignatures.default(DEFAULT_SETTINGS.texts.attendanceSignatures),
 });
 
 /** A brigade keeps its own texts, field by field; a field it does not have follows the common texts. No defaults here. */
