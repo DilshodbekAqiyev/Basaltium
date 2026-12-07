@@ -1,4 +1,4 @@
-import { Download, Pencil, Printer, UserPlus } from 'lucide-react';
+import { CalendarDays, Download, ListChecks, Pencil, Printer, UserPlus } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { BrigadeChip } from '@/components/common/BrigadeChip';
@@ -9,35 +9,48 @@ import { Button } from '@/components/ui/button';
 import { useAuth } from '@/features/auth/useAuth';
 import { errorMessage } from '@/lib/api';
 import { ATTENDANCE_CODE, ATTENDANCE_OPTIONS, attendanceStyle, attendanceTotals } from '@/lib/attendance';
-import { WEEKDAY_SHORT, currentYearMonth, isoDate, todayYmd, weekdayIndex } from '@/lib/dates';
+import { WEEKDAY_SHORT, currentYearMonth, isoDate, parseYmd, todayYmd, weekdayIndex, type YearMonth } from '@/lib/dates';
 import { BRIGADE_NUMBERS, type AttendanceWorkerDto, type BrigadeNumber } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { useAttendance } from './api';
 import { downloadAttendanceSheet, printAttendanceSheet } from './attendanceSheet';
 import { CellDialog } from './CellDialog';
+import { DayView } from './DayView';
 import { WorkerDialog } from './WorkerDialog';
 
 type CellTarget = { worker: AttendanceWorkerDto; date: string };
 type WorkerTarget = { worker?: AttendanceWorkerDto };
+type View = 'day' | 'month';
 
 const STICKY = 'sticky left-0 z-10 bg-card';
+const HEAD_CELL = 'sticky top-0 z-20 bg-muted';
 
 export default function AttendancePage() {
   const { user } = useAuth();
   const ownBrigade = user.role === 'brigadier' ? user.brigade : null;
-  const [ym, setYm] = useState(currentYearMonth);
+  // Known from the role before the sheet loads (a brigadier only ever sees the own brigade); the server decides anyway.
+  const roleCanEdit = user.role === 'superadmin' || user.role === 'brigadier';
+  // The chosen day also fixes the month; editors start on today's marking, viewers on the whole month.
+  const [date, setDate] = useState(todayYmd);
+  const [view, setView] = useState<View>(roleCanEdit ? 'day' : 'month');
   const [picked, setPicked] = useState<BrigadeNumber>(user.brigade ?? 1);
   const brigade = ownBrigade ?? picked;
   const [cellTarget, setCellTarget] = useState<CellTarget | null>(null);
   const [workerTarget, setWorkerTarget] = useState<WorkerTarget | null>(null);
+  const [busy, setBusy] = useState(false);
 
+  const { year, month } = parseYmd(date);
+  const ym: YearMonth = { year, month };
   const { data, isLoading, error, refetch } = useAttendance({ ...ym, brigade });
   const today = todayYmd();
-  // Known from the role before the sheet loads (a brigadier only ever sees the own brigade); the server decides anyway.
-  const canEdit = data?.canEdit ?? (user.role === 'superadmin' || user.role === 'brigadier');
+  const canEdit = data?.canEdit ?? roleCanEdit;
   const days = Array.from({ length: data?.days ?? 0 }, (_, i) => i + 1);
   const hasWorkers = (data?.workers.length ?? 0) > 0;
-  const [busy, setBusy] = useState(false);
+
+  const changeMonth = (next: YearMonth) => {
+    const current = currentYearMonth();
+    setDate(next.year === current.year && next.month === current.month ? today : isoDate(next.year, next.month, 1));
+  };
 
   const exportSheet = async (kind: 'excel' | 'print') => {
     const filter = { ...ym, brigade };
@@ -45,8 +58,8 @@ export default function AttendancePage() {
     try {
       if (kind === 'excel') await downloadAttendanceSheet(filter);
       else if (!(await printAttendanceSheet(filter))) toast.error('Chop oynasi ochilmadi. Brauzerda qalqib chiquvchi oynalarga ruxsat bering.');
-    } catch (error) {
-      toast.error(errorMessage(error));
+    } catch (err) {
+      toast.error(errorMessage(err));
     } finally {
       setBusy(false);
     }
@@ -75,7 +88,7 @@ export default function AttendancePage() {
                 Xodim qo'shish
               </Button>
             )}
-            <MonthPicker value={ym} onChange={setYm} />
+            <MonthPicker value={ym} onChange={changeMonth} />
           </>
         }
       />
@@ -83,53 +96,77 @@ export default function AttendancePage() {
       <div className="mb-4 flex flex-wrap items-center gap-2">
         {ownBrigade === null ? (
           BRIGADE_NUMBERS.map((n) => (
-            <Button key={n} variant={n === brigade ? 'default' : 'outline'} size="sm" onClick={() => setPicked(n)}>
+            <Button key={n} variant={n === brigade ? 'default' : 'outline'} size="sm" className="h-10 lg:h-8" onClick={() => setPicked(n)}>
               {n}-brigada
             </Button>
           ))
         ) : (
           <BrigadeChip brigade={ownBrigade} />
         )}
-        <div className="ml-auto flex flex-wrap gap-2 text-xs">
-          {ATTENDANCE_OPTIONS.map((o) => (
-            <span key={o.status} className="inline-flex items-center gap-1.5">
-              <span className={cn('inline-flex size-5 items-center justify-center rounded font-bold', attendanceStyle(o.status))}>{o.code}</span>
-              {o.label}
-            </span>
-          ))}
+        <div className="inline-flex rounded-lg border p-0.5" role="group" aria-label="Ko'rinish">
+          <Button variant={view === 'day' ? 'default' : 'ghost'} size="sm" className="h-9 lg:h-7" aria-pressed={view === 'day'} onClick={() => setView('day')}>
+            <ListChecks />
+            Kunlik
+          </Button>
+          <Button variant={view === 'month' ? 'default' : 'ghost'} size="sm" className="h-9 lg:h-7" aria-pressed={view === 'month'} onClick={() => setView('month')}>
+            <CalendarDays />
+            Oylik jadval
+          </Button>
         </div>
+        {view === 'month' && (
+          <div className="ml-auto flex flex-wrap gap-x-3 gap-y-1 text-xs">
+            {ATTENDANCE_OPTIONS.map((o) => (
+              <span key={o.status} className="inline-flex items-center gap-1.5">
+                <span className={cn('inline-flex size-5 items-center justify-center rounded font-bold', attendanceStyle(o.status))}>{o.code}</span>
+                {o.label}
+              </span>
+            ))}
+          </div>
+        )}
       </div>
 
-      {isLoading && <TableSkeleton rows={8} cols={8} />}
+      {isLoading && <TableSkeleton rows={8} cols={view === 'day' ? 3 : 8} />}
       {error && <ErrorState error={error} onRetry={() => void refetch()} />}
-      {data && data.workers.length === 0 && (
+      {data && !hasWorkers && (
         <EmptyState
           title="Xodimlar ro'yxati bo'sh"
           description={canEdit ? "«Xodim qo'shish» tugmasi bilan brigada xodimlarini kiriting" : "Brigadir hali xodim kiritmagan"}
         />
       )}
 
-      {data && data.workers.length > 0 && (
-        <div className="overflow-x-auto rounded-lg border bg-card">
+      {data && hasWorkers && view === 'day' && <DayView sheet={data} brigade={brigade} date={date} canEdit={canEdit} onDateChange={setDate} />}
+
+      {data && hasWorkers && view === 'month' && (
+        <div className="max-h-[calc(100svh-15rem)] min-h-64 overflow-auto rounded-lg border bg-card">
           <table className="w-full border-collapse text-sm">
             <thead>
-              <tr className="bg-muted/50 text-xs text-muted-foreground">
-                <th className={cn(STICKY, 'min-w-56 px-3 py-2 text-left font-medium')}>F.I.O / Lavozimi</th>
+              <tr className="text-xs text-muted-foreground">
+                <th className={cn(HEAD_CELL, 'left-0 z-30 min-w-44 px-3 py-2 text-left font-medium sm:min-w-56')}>F.I.O / Lavozimi</th>
                 {days.map((d) => {
-                  const date = isoDate(ym.year, ym.month, d);
-                  const weekend = weekdayIndex(date) >= 5;
+                  const cellDate = isoDate(year, month, d);
+                  const weekend = weekdayIndex(cellDate) >= 5;
                   return (
-                    <th key={d} className={cn('min-w-9 px-0.5 py-1 text-center font-medium', weekend && 'text-red-600 dark:text-red-400')}>
-                      <div className="num">{d}</div>
-                      <div className="text-[10px] font-normal">{WEEKDAY_SHORT[weekdayIndex(date)]}</div>
+                    <th key={d} className={cn(HEAD_CELL, 'p-0 font-medium', cellDate === today && 'text-primary')}>
+                      <button
+                        type="button"
+                        title="Shu kunni belgilash"
+                        onClick={() => {
+                          setDate(cellDate);
+                          setView('day');
+                        }}
+                        className={cn('w-full min-w-10 px-0.5 py-1.5 text-center hover:bg-accent', weekend && 'text-red-600 dark:text-red-400', cellDate === today && 'bg-primary/10 font-bold')}
+                      >
+                        <div className="num">{d}</div>
+                        <div className="text-[10px] font-normal">{WEEKDAY_SHORT[weekdayIndex(cellDate)]}</div>
+                      </button>
                     </th>
                   );
                 })}
-                <th className="px-2 text-center font-medium">Kun</th>
-                <th className="px-2 text-center font-medium">Soat</th>
-                <th className="px-2 text-center font-medium">Tun</th>
-                <th className="px-2 text-center font-medium">Yo'q</th>
-                <th className="px-2 text-center font-medium">Javob</th>
+                <th className={cn(HEAD_CELL, 'px-2 text-center font-medium')}>Kun</th>
+                <th className={cn(HEAD_CELL, 'px-2 text-center font-medium')}>Soat</th>
+                <th className={cn(HEAD_CELL, 'px-2 text-center font-medium')}>Tun</th>
+                <th className={cn(HEAD_CELL, 'px-2 text-center font-medium')}>Yo'q</th>
+                <th className={cn(HEAD_CELL, 'px-2 text-center font-medium')}>Javob</th>
               </tr>
             </thead>
             <tbody>
@@ -152,18 +189,18 @@ export default function AttendancePage() {
                       </div>
                     </td>
                     {days.map((d) => {
-                      const date = isoDate(ym.year, ym.month, d);
+                      const cellDate = isoDate(year, month, d);
                       const cell = worker.marks[d];
-                      const clickable = canEdit && date <= today;
+                      const clickable = canEdit && cellDate <= today;
                       return (
-                        <td key={d} className="p-0.5 text-center">
+                        <td key={d} className={cn('p-0.5 text-center', cellDate === today && 'bg-primary/5')}>
                           <button
                             type="button"
                             disabled={!clickable}
                             aria-label={`${worker.fullName}, ${d}-kun`}
-                            onClick={() => setCellTarget({ worker, date })}
+                            onClick={() => setCellTarget({ worker, date: cellDate })}
                             className={cn(
-                              'flex h-9 w-full min-w-8 flex-col items-center justify-center rounded text-xs font-semibold leading-tight',
+                              'flex h-11 w-full min-w-10 flex-col items-center justify-center rounded text-sm font-semibold leading-tight',
                               cell ? attendanceStyle(cell.status) : 'text-muted-foreground/40',
                               clickable && 'hover:ring-2 hover:ring-ring',
                               !clickable && 'cursor-default',

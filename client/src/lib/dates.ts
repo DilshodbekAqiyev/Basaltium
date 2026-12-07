@@ -49,6 +49,13 @@ export function fromYmd(date: string): Date {
   return new Date(year, month - 1, day);
 }
 
+/** 'YYYY-MM-DD' shifted by whole days (month and year borders handled by the calendar). */
+export function addDaysYmd(date: string, delta: number): string {
+  const shifted = fromYmd(date);
+  shifted.setDate(shifted.getDate() + delta);
+  return toYmd(shifted);
+}
+
 export function addMonths(ym: YearMonth, delta: number): YearMonth {
   const index = ym.year * 12 + (ym.month - 1) + delta;
   return { year: Math.floor(index / 12), month: (index % 12) + 1 };
