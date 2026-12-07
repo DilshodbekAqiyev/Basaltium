@@ -33,7 +33,8 @@ export default function AttendancePage() {
 
   const { data, isLoading, error, refetch } = useAttendance({ ...ym, brigade });
   const today = todayYmd();
-  const canEdit = data?.canEdit ?? false;
+  // Known from the role before the sheet loads (a brigadier only ever sees the own brigade); the server decides anyway.
+  const canEdit = data?.canEdit ?? (user.role === 'superadmin' || user.role === 'brigadier');
   const days = Array.from({ length: data?.days ?? 0 }, (_, i) => i + 1);
   const hasWorkers = (data?.workers.length ?? 0) > 0;
   const [busy, setBusy] = useState(false);
@@ -57,26 +58,24 @@ export default function AttendancePage() {
         title="Tabel"
         description="Xodimlarning kelgan, kelmagan va javob so'ragan kunlari hamda ishlagan soatlari"
         actions={
+          // The buttons are always rendered (disabled until the sheet loads) and the month picker comes last, so nothing
+          // shifts while the sheet loads or the month changes.
           <>
-            <MonthPicker value={ym} onChange={setYm} />
-            {hasWorkers && (
-              <>
-                <Button variant="outline" disabled={busy} onClick={() => void exportSheet('excel')}>
-                  <Download />
-                  Excel
-                </Button>
-                <Button variant="outline" disabled={busy} onClick={() => void exportSheet('print')}>
-                  <Printer />
-                  Chop etish
-                </Button>
-              </>
-            )}
+            <Button variant="outline" disabled={busy || !hasWorkers} onClick={() => void exportSheet('excel')}>
+              <Download />
+              Excel
+            </Button>
+            <Button variant="outline" disabled={busy || !hasWorkers} onClick={() => void exportSheet('print')}>
+              <Printer />
+              Chop etish
+            </Button>
             {canEdit && (
               <Button onClick={() => setWorkerTarget({})}>
                 <UserPlus />
                 Xodim qo'shish
               </Button>
             )}
+            <MonthPicker value={ym} onChange={setYm} />
           </>
         }
       />
