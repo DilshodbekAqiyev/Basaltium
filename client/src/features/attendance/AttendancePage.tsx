@@ -1,16 +1,19 @@
-import { Pencil, UserPlus } from 'lucide-react';
+import { Download, Pencil, Printer, UserPlus } from 'lucide-react';
 import { useState } from 'react';
+import { toast } from 'sonner';
 import { BrigadeChip } from '@/components/common/BrigadeChip';
 import { MonthPicker } from '@/components/common/MonthPicker';
 import { PageHeader } from '@/components/common/PageHeader';
 import { EmptyState, ErrorState, TableSkeleton } from '@/components/common/States';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/features/auth/useAuth';
+import { errorMessage } from '@/lib/api';
 import { ATTENDANCE_CODE, ATTENDANCE_OPTIONS, attendanceStyle, attendanceTotals } from '@/lib/attendance';
 import { WEEKDAY_SHORT, currentYearMonth, isoDate, todayYmd, weekdayIndex } from '@/lib/dates';
 import { BRIGADE_NUMBERS, type AttendanceWorkerDto, type BrigadeNumber } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { useAttendance } from './api';
+import { downloadAttendanceSheet, printAttendanceSheet } from './attendanceSheet';
 import { CellDialog } from './CellDialog';
 import { WorkerDialog } from './WorkerDialog';
 
@@ -32,6 +35,21 @@ export default function AttendancePage() {
   const today = todayYmd();
   const canEdit = data?.canEdit ?? false;
   const days = Array.from({ length: data?.days ?? 0 }, (_, i) => i + 1);
+  const hasWorkers = (data?.workers.length ?? 0) > 0;
+  const [busy, setBusy] = useState(false);
+
+  const exportSheet = async (kind: 'excel' | 'print') => {
+    const filter = { ...ym, brigade };
+    setBusy(true);
+    try {
+      if (kind === 'excel') await downloadAttendanceSheet(filter);
+      else if (!(await printAttendanceSheet(filter))) toast.error('Chop oynasi ochilmadi. Brauzerda qalqib chiquvchi oynalarga ruxsat bering.');
+    } catch (error) {
+      toast.error(errorMessage(error));
+    } finally {
+      setBusy(false);
+    }
+  };
 
   return (
     <div>
@@ -41,6 +59,18 @@ export default function AttendancePage() {
         actions={
           <>
             <MonthPicker value={ym} onChange={setYm} />
+            {hasWorkers && (
+              <>
+                <Button variant="outline" disabled={busy} onClick={() => void exportSheet('excel')}>
+                  <Download />
+                  Excel
+                </Button>
+                <Button variant="outline" disabled={busy} onClick={() => void exportSheet('print')}>
+                  <Printer />
+                  Chop etish
+                </Button>
+              </>
+            )}
             {canEdit && (
               <Button onClick={() => setWorkerTarget({})}>
                 <UserPlus />

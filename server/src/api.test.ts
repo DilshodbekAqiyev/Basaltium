@@ -809,6 +809,17 @@ test('attendance sheet: only the own brigadier and the admin write, the viewers 
   assert.equal((await brig2.call('GET', '/attendance?year=2026&month=9&brigade=1')).status, 403, 'a brigadier reads only the own brigade');
   assert.equal((await hr.call('GET', '/receipts?from=2026-09-01&to=2026-09-30')).status, 403, 'the HR head reaches the attendance sheet only');
 
+  type Printable = { title: string; rows: { cells: string[]; days: number; hours: number; nightDays: number; absent: number; leave: number }[]; signatures: string[] };
+  for (const client of [director, hr, brig1, admin]) {
+    const printable = await client.call<Printable>('GET', '/attendance/sheet?year=2026&month=9&brigade=1');
+    assert.equal(printable.status, 200);
+    const row = printable.data.rows.find((r) => r.cells[1] === 'К');
+    assert.deepEqual([row?.cells[2], row?.cells[3], row?.cells[4]], ['Т8', 'Ж', 'Й'], 'hours other than 12 are written beside the letter');
+    assert.deepEqual([row?.days, row?.hours, row?.nightDays, row?.absent, row?.leave], [2, 20, 1, 1, 1]);
+    assert.ok(printable.data.signatures.length >= 2);
+  }
+  assert.equal((await brig2.call('GET', '/attendance/sheet?year=2026&month=9&brigade=1')).status, 403);
+
   assert.equal((await brig1.call('PUT', '/attendance/marks', mark(null))).status, 200);
   const cleared = await brig1.call<Sheet>('GET', '/attendance?year=2026&month=9&brigade=1');
   assert.equal(cleared.data.workers.find((w) => w.id === worker)?.marks[2], undefined);

@@ -1,9 +1,10 @@
 // Attendance sheet (табел): who came, who did not, who asked for leave and how many hours, per brigade and month.
 // Everyone with access reads it; only the brigade's own brigadier and the superadmin write.
-import { Router } from 'express';
+import { Router, type Request } from 'express';
 import { Types } from 'mongoose';
 import { z } from 'zod';
 import { AttendanceMark, AttendanceWorker } from '../models/Attendance.js';
+import { buildAttendanceSheet, buildAttendanceWorkbook } from '../export/attendanceSheet.js';
 import { ATTENDANCE_STATUSES, DEFAULT_SHIFT_HOURS, type AttendanceStatus } from '../domain/types.js';
 import { daysInMonth, isoDate, localClock, parseIsoDate } from '../domain/time.js';
 import { config } from '../config.js';
@@ -58,7 +59,8 @@ function assertCanWrite(user: SessionUser, brigade: number): void {
   if (!decision.allowed) throw new AppError('FORBIDDEN', decision.reason ?? "O'zgartirish taqiqlangan");
 }
 
-attendanceRouter.get('/', async (req, res) => {
+/** The workers of a brigade with their marks of one month; checks that the user may read that brigade. */
+async function loadSheet(req: Request) {
   const user = currentUser(req);
   const query = parse(sheetQuery, req.query);
   const brigade = query.brigade ?? user.brigade ?? 1;
@@ -79,7 +81,7 @@ attendanceRouter.get('/', async (req, res) => {
     cells[parseIsoDate(m.date).day] = { status: m.status as AttendanceStatus, hours: m.hours ?? 0 };
     byWorker.set(String(m.worker), cells);
   }
-  ok(res, {
+  return {
     brigade,
     year: query.year,
     month: query.month,
@@ -92,7 +94,31 @@ attendanceRouter.get('/', async (req, res) => {
       active: w.active,
       marks: byWorker.get(String(w._id)) ?? {},
     })),
-  });
+  };
+}
+
+attendanceRouter.get('/', async (req, res) => {
+  ok(res, await loadSheet(req));
+});
+
+/** The printable sheet of the chosen brigade and month (shown for printing and written to Excel). */
+async function loadPrintable(req: Request) {
+  const data = await loadSheet(req);
+  return { data, sheet: buildAttendanceSheet(data.brigade, data.year, data.month, data.days, data.workers) };
+}
+
+attendanceRouter.get('/sheet', async (req, res) => {
+  ok(res, (await loadPrintable(req)).sheet);
+});
+
+attendanceRouter.get('/export', async (req, res) => {
+  const { data, sheet } = await loadPrintable(req);
+  const buffer = await buildAttendanceWorkbook(sheet);
+  await audit(currentUser(req), 'export', 'attendance', { brigade: data.brigade, year: data.year, month: data.month });
+  res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  res.setHeader('Content-Disposition', `attachment; filename="tabel_${data.brigade}-brigada_${data.year}-${String(data.month).padStart(2, '0')}.xlsx"`);
+  res.setHeader('Cache-Control', 'no-store');
+  res.send(buffer);
 });
 
 attendanceRouter.post('/workers', async (req, res) => {

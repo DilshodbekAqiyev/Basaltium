@@ -50,6 +50,24 @@ export interface AttendanceSheetDto {
   canEdit: boolean;
   workers: AttendanceWorkerDto[];
 }
+/** The printable sheet (the same model feeds the Excel file). */
+export interface AttendancePrintDto {
+  title: string;
+  days: number;
+  rows: {
+    number: number;
+    fullName: string;
+    position: string;
+    cells: string[];
+    days: number;
+    hours: number;
+    nightDays: number;
+    absent: number;
+    leave: number;
+  }[];
+  legend: string;
+  signatures: string[];
+}
 /** status null clears the cell. */
 export interface AttendanceMarkInput {
   worker: string;

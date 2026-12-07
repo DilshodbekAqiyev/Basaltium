@@ -105,10 +105,10 @@ export function requireRole(...roles: Role[]) {
  * No warehouse, schedule or user data.
  */
 const CEO_READABLE =
-  /^\/(dashboard|settings|catalog|attendance|shift\/current|periods\/\d+\/\d+|shift-reports(\/(list|sheet(\/export)?))?|reports\/\d+\/\d+(\/(export|brigade-raw|brigade-product)(\/export)?)?)\/?$/;
+  /^\/(dashboard|settings|catalog|attendance(\/(sheet|export))?|shift\/current|periods\/\d+\/\d+|shift-reports(\/(list|sheet(\/export)?))?|reports\/\d+\/\d+(\/(export|brigade-raw|brigade-product)(\/export)?)?)\/?$/;
 
 /** The HR head only reads the attendance sheets (plus the settings and clock the app shell loads). */
-const HR_READABLE = /^\/(settings|shift\/current|attendance)\/?$/;
+const HR_READABLE = /^\/(settings|shift\/current|attendance(\/(sheet|export))?)\/?$/;
 
 export function restrictReadOnlyRoles(req: Request, _res: Response, next: NextFunction): void {
   const role = req.user?.role;
