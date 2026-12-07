@@ -30,5 +30,9 @@ const markSchema = new Schema(
 markSchema.index({ worker: 1, date: 1 }, { unique: true });
 markSchema.index({ brigade: 1, date: 1 });
 
+/** A position typed in by hand once: from then on it is offered in the position picker of every brigade. */
+const positionSchema = new Schema({ name: { type: String, required: true, unique: true, trim: true } }, { timestamps: true });
+
+export const AttendancePosition = model('AttendancePosition', positionSchema);
 export const AttendanceWorker = model('AttendanceWorker', workerSchema);
 export const AttendanceMark = model('AttendanceMark', markSchema);

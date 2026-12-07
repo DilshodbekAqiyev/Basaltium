@@ -3,7 +3,7 @@
 import { Router, type Request } from 'express';
 import { Types } from 'mongoose';
 import { z } from 'zod';
-import { AttendanceMark, AttendanceWorker } from '../models/Attendance.js';
+import { AttendanceMark, AttendancePosition, AttendanceWorker } from '../models/Attendance.js';
 import { buildAttendanceSheet, buildAttendanceWorkbook } from '../export/attendanceSheet.js';
 import { ATTENDANCE_STATUSES, DEFAULT_SHIFT_HOURS, type AttendanceStatus } from '../domain/types.js';
 import { daysInMonth, isoDate, localClock, parseIsoDate } from '../domain/time.js';
@@ -15,6 +15,26 @@ import { audit } from '../services/audit.js';
 import { brigadeNumberSchema, dateSchema, objectIdSchema, yearMonthSchema } from './schemas.js';
 
 export const attendanceRouter = Router();
+
+/** Positions of the plant's paper tabel, always offered; hand-typed ones are added to them. */
+export const DEFAULT_POSITIONS = [
+  'Бригадир',
+  'Лаборант (навбатчи)',
+  'Шихталовчи',
+  'Шихтачи (эритувчи)',
+  'Тола ҳосил қилиш қурилмаси оператори',
+  'Линия оператори',
+  'Сараловчи ОТК',
+  'Ёрдамчи ишчи',
+  'Кадокловчи',
+  'Юк ортувчи хайдовчиси',
+  'Механик',
+  'Тарозибон белгиловчи',
+  'Электромантёр',
+  'Фенолчи',
+  'Насосчи',
+  'Оператор',
+];
 
 const MAX_WORKERS = 200;
 const MAX_MARKS_PER_CALL = 500;
@@ -121,9 +141,23 @@ attendanceRouter.get('/export', async (req, res) => {
   res.send(buffer);
 });
 
+/** Remembers a hand-typed position so it appears in the picker from now on. */
+async function rememberPosition(position: string | undefined): Promise<void> {
+  const name = position?.replace(/\s+/g, ' ').trim();
+  if (!name || DEFAULT_POSITIONS.includes(name)) return;
+  await AttendancePosition.updateOne({ name }, { $setOnInsert: { name } }, { upsert: true });
+}
+
+attendanceRouter.get('/positions', async (_req, res) => {
+  const stored = await AttendancePosition.find().lean();
+  const all = new Set([...DEFAULT_POSITIONS, ...stored.map((p) => p.name)]);
+  ok(res, [...all].sort((a, b) => a.localeCompare(b, 'uz')));
+});
+
 attendanceRouter.post('/workers', async (req, res) => {
   const body = parse(workerCreate, req.body);
   assertCanWrite(currentUser(req), body.brigade);
+  await rememberPosition(body.position);
   const count = await AttendanceWorker.countDocuments({ brigade: body.brigade, active: true });
   if (count >= MAX_WORKERS) throw new AppError('VALIDATION', `Brigadada ${MAX_WORKERS} tadan ortiq xodim bo'lishi mumkin emas`);
   const last = await AttendanceWorker.findOne({ brigade: body.brigade }).sort({ order: -1 }).lean();
@@ -138,6 +172,7 @@ attendanceRouter.put('/workers/:id', async (req, res) => {
   const worker = await AttendanceWorker.findById(id);
   if (!worker) throw notFound('Xodim');
   assertCanWrite(currentUser(req), worker.brigade);
+  await rememberPosition(patch.position);
   worker.set(patch);
   await worker.save();
   await audit(currentUser(req), 'update', 'attendance-worker', { id, ...patch });

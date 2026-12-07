@@ -17,6 +17,15 @@ export function useAttendance(filter: AttendanceFilter) {
   });
 }
 
+/** Positions offered in the picker: the plant's standard ones plus every one ever typed in by hand. */
+export function usePositions() {
+  return useQuery({
+    queryKey: [key, 'positions'],
+    queryFn: ({ signal }) => api.get<string[]>('/attendance/positions', undefined, signal),
+    staleTime: 60_000,
+  });
+}
+
 function useRefresh() {
   const qc = useQueryClient();
   return () => void qc.invalidateQueries({ queryKey: [key] });

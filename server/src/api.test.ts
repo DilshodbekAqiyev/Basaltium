@@ -783,6 +783,11 @@ test('attendance sheet: only the own brigadier and the admin write, the viewers 
 
   const created = await brig1.call<{ id: string }>('POST', '/attendance/workers', { brigade: 1, fullName: 'Test Ishchi', position: 'Operator' });
   assert.equal(created.status, 201);
+  assert.equal((await brig1.call('POST', '/attendance/workers', { brigade: 1, fullName: 'Qolda Kiritilgan', position: '  Yangi   lavozim X ' })).status, 201);
+  const positions = await brig2.call<string[]>('GET', '/attendance/positions');
+  assert.ok(positions.data.includes('Бригадир'), 'the plant positions are always offered');
+  assert.ok(positions.data.includes('Yangi lavozim X'), 'a hand-typed position joins the picker of every brigade');
+  assert.equal(positions.data.filter((p) => p === 'Yangi lavozim X').length, 1);
   assert.equal((await brig2.call('POST', '/attendance/workers', { brigade: 1, fullName: 'Begona', position: '' })).status, 403, 'another brigade cannot add');
   assert.equal((await hr.call('POST', '/attendance/workers', { brigade: 1, fullName: 'Begona', position: '' })).status, 403);
 
