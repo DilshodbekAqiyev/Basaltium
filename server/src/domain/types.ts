@@ -20,8 +20,16 @@ export function isCoreBrigade(brigade: number | null | undefined): brigade is Co
  * director) and warehouse (warehouse manager): read-only viewers of every report; the director also
  * edits the shift schedule. ceo (general director) sees the statistics (dashboard) only.
  */
-export const ROLES = ['superadmin', 'brigadier', 'director', 'warehouse', 'ceo'] as const;
+export const ROLES = ['superadmin', 'brigadier', 'director', 'warehouse', 'ceo', 'hr'] as const;
 export type Role = (typeof ROLES)[number];
+
+/**
+ * Attendance sheet (табел) marks of a worker for one date. Blank = a day off.
+ * day/night: came to that shift (default 12 h), absent: did not come, leave: asked for leave.
+ */
+export const ATTENDANCE_STATUSES = ['day', 'night', 'absent', 'leave'] as const;
+export type AttendanceStatus = (typeof ATTENDANCE_STATUSES)[number];
+export const DEFAULT_SHIFT_HOURS = 12;
 
 /** 08:00-20:00 = day, 20:00-08:00 (next morning) = night. A night shift belongs to the date it starts on. */
 export const SHIFTS = ['day', 'night'] as const;

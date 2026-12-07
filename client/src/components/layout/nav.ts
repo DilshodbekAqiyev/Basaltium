@@ -9,6 +9,7 @@ import {
   Scale,
   ScrollText,
   Settings,
+  UserCheck,
   UserRound,
   Users,
   Warehouse,
@@ -34,6 +35,8 @@ const STAFF: readonly Role[] = ['superadmin', 'brigadier', 'director', 'warehous
 const EVERYONE: readonly Role[] = [...STAFF, 'ceo'];
 const WAREHOUSE_VIEW: readonly Role[] = ['superadmin', 'director', 'warehouse'];
 const ADMIN: readonly Role[] = ['superadmin'];
+/** Attendance sheet: brigadiers and the admin fill it; the production director, the HR head and the general director read it. */
+const ATTENDANCE: readonly Role[] = ['superadmin', 'brigadier', 'director', 'ceo', 'hr'];
 
 export const NAV_GROUPS: NavGroup[] = [
   {
@@ -45,6 +48,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { to: '/report', label: 'Oylik hisobot', icon: FileSpreadsheet, roles: EVERYONE, commonData: true },
       { to: '/schedule', label: 'Smena jadvali', icon: CalendarRange, roles: STAFF },
       { to: '/warehouse', label: 'Ombor', icon: Warehouse, roles: WAREHOUSE_VIEW, commonData: true },
+      { to: '/attendance', label: 'Tabel', icon: UserCheck, roles: ATTENDANCE },
     ],
   },
   {
@@ -55,7 +59,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { to: '/users', label: 'Foydalanuvchilar', icon: Users, roles: ADMIN },
       { to: '/settings', label: 'Sozlamalar', icon: Settings, roles: ADMIN },
       { to: '/audit', label: 'Audit', icon: ScrollText, roles: ADMIN },
-      { to: '/profile', label: 'Profil', icon: UserRound, roles: EVERYONE },
+      { to: '/profile', label: 'Profil', icon: UserRound, roles: [...EVERYONE, 'hr'] },
     ],
   },
 ];

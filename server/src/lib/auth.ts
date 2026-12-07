@@ -105,11 +105,18 @@ export function requireRole(...roles: Role[]) {
  * No warehouse, schedule or user data.
  */
 const CEO_READABLE =
-  /^\/(dashboard|settings|catalog|shift\/current|periods\/\d+\/\d+|shift-reports(\/(list|sheet(\/export)?))?|reports\/\d+\/\d+(\/(export|brigade-raw|brigade-product)(\/export)?)?)\/?$/;
+  /^\/(dashboard|settings|catalog|attendance|shift\/current|periods\/\d+\/\d+|shift-reports(\/(list|sheet(\/export)?))?|reports\/\d+\/\d+(\/(export|brigade-raw|brigade-product)(\/export)?)?)\/?$/;
 
-export function restrictCeo(req: Request, _res: Response, next: NextFunction): void {
-  if (req.user?.role === 'ceo' && !(req.method === 'GET' && CEO_READABLE.test(req.path))) {
+/** The HR head only reads the attendance sheets (plus the settings and clock the app shell loads). */
+const HR_READABLE = /^\/(settings|shift\/current|attendance)\/?$/;
+
+export function restrictReadOnlyRoles(req: Request, _res: Response, next: NextFunction): void {
+  const role = req.user?.role;
+  if (role === 'ceo' && !(req.method === 'GET' && CEO_READABLE.test(req.path))) {
     throw new AppError('FORBIDDEN', "Bosh direktor faqat statistikani ko'ra oladi");
+  }
+  if (role === 'hr' && !(req.method === 'GET' && HR_READABLE.test(req.path))) {
+    throw new AppError('FORBIDDEN', "Kadrlar bo'limi faqat tabelni ko'ra oladi");
   }
   next();
 }

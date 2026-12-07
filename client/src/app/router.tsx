@@ -2,6 +2,7 @@ import { createBrowserRouter, Navigate } from 'react-router-dom';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { RequireAuth, RequireRole, RequireCommonAccess } from './guards';
 import {
+  AttendancePage,
   AuditPage,
   CatalogPage,
   DashboardPage,
@@ -23,6 +24,8 @@ const ADMIN = ['superadmin'] as const;
 const STAFF = ['superadmin', 'brigadier', 'director', 'warehouse'] as const;
 const REPORT_VIEWERS = [...STAFF, 'ceo'] as const;
 const WAREHOUSE_VIEW = ['superadmin', 'director', 'warehouse'] as const;
+/** Attendance sheet: edited by the brigade's brigadier and the admin, read by the director, the HR head and the general director. */
+const ATTENDANCE = ['superadmin', 'brigadier', 'director', 'ceo', 'hr'] as const;
 
 export const router = createBrowserRouter([
   { path: '/login', element: <LoginPage />, errorElement: <RouteError /> },
@@ -53,6 +56,10 @@ export const router = createBrowserRouter([
       {
         element: <RequireRole roles={STAFF} />,
         children: [{ path: 'schedule', element: <SchedulePage /> }],
+      },
+      {
+        element: <RequireRole roles={ATTENDANCE} />,
+        children: [{ path: 'attendance', element: <AttendancePage /> }],
       },
       { path: 'profile', element: <ProfilePage /> },
       {

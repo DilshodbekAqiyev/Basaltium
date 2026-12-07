@@ -38,6 +38,7 @@ export function RequireAuth({ children }: { children: ReactNode }) {
 export function RequireCommonAccess() {
   const { data: user } = useMe();
   const sandboxed = useIsSandboxed(user);
+  if (user?.role === 'hr') return <Navigate to="/attendance" replace />;
   if (sandboxed) return <Navigate to="/shift" replace />;
   return <Outlet />;
 }

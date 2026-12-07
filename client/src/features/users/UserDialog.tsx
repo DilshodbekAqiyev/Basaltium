@@ -18,7 +18,7 @@ const MIN_PASSWORD = 6;
 const baseSchema = z
   .object({
     fullName: z.string().trim().min(2, "To'liq ism kamida 2 belgidan iborat bo'lsin"),
-    role: z.enum(['superadmin', 'brigadier', 'director', 'warehouse', 'ceo']),
+    role: z.enum(['superadmin', 'brigadier', 'director', 'warehouse', 'ceo', 'hr']),
     // Options come from configured brigades (core 1–4 plus test brigades); the server checks the number exists.
     brigade: z.number().int().min(1, 'Brigadani tanlang').max(MAX_BRIGADE_NUMBER, 'Brigadani tanlang').nullable(),
   })

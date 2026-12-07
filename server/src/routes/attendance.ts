@@ -1,0 +1,147 @@
+// Attendance sheet (табел): who came, who did not, who asked for leave and how many hours, per brigade and month.
+// Everyone with access reads it; only the brigade's own brigadier and the superadmin write.
+import { Router } from 'express';
+import { Types } from 'mongoose';
+import { z } from 'zod';
+import { AttendanceMark, AttendanceWorker } from '../models/Attendance.js';
+import { ATTENDANCE_STATUSES, DEFAULT_SHIFT_HOURS, type AttendanceStatus } from '../domain/types.js';
+import { daysInMonth, isoDate, localClock, parseIsoDate } from '../domain/time.js';
+import { config } from '../config.js';
+import { AppError, notFound, ok, parse } from '../lib/http.js';
+import { currentUser, type SessionUser } from '../lib/auth.js';
+import { canReadAttendance, canWriteAttendance } from '../services/permissions.js';
+import { audit } from '../services/audit.js';
+import { brigadeNumberSchema, dateSchema, objectIdSchema, yearMonthSchema } from './schemas.js';
+
+export const attendanceRouter = Router();
+
+const MAX_WORKERS = 200;
+const MAX_MARKS_PER_CALL = 500;
+
+const text = (max: number) => z.string().trim().max(max);
+
+const sheetQuery = yearMonthSchema.extend({ brigade: z.coerce.number().int().pipe(brigadeNumberSchema).optional() });
+
+const workerCreate = z.object({
+  brigade: brigadeNumberSchema,
+  fullName: text(120).min(2, 'F.I.O kiriting'),
+  position: text(120).default(''),
+});
+
+const workerPatch = z.object({
+  fullName: text(120).min(2).optional(),
+  position: text(120).optional(),
+  active: z.boolean().optional(),
+});
+
+const markSchema = z.object({
+  worker: objectIdSchema,
+  date: dateSchema,
+  /** null clears the cell (a day off). */
+  status: z.enum(ATTENDANCE_STATUSES).nullable(),
+  hours: z.number().finite().min(0).max(24).nullable().default(null),
+});
+
+const marksBody = z.object({
+  brigade: brigadeNumberSchema,
+  marks: z.array(markSchema).min(1).max(MAX_MARKS_PER_CALL),
+});
+
+/** Hours a status carries when none is given: a full shift for day/night, nothing otherwise. */
+function resolveHours(status: AttendanceStatus, hours: number | null): number {
+  if (status === 'absent' || status === 'leave') return 0;
+  return hours ?? DEFAULT_SHIFT_HOURS;
+}
+
+function assertCanWrite(user: SessionUser, brigade: number): void {
+  const decision = canWriteAttendance(user, brigade);
+  if (!decision.allowed) throw new AppError('FORBIDDEN', decision.reason ?? "O'zgartirish taqiqlangan");
+}
+
+attendanceRouter.get('/', async (req, res) => {
+  const user = currentUser(req);
+  const query = parse(sheetQuery, req.query);
+  const brigade = query.brigade ?? user.brigade ?? 1;
+  if (!canReadAttendance(user, brigade)) throw new AppError('FORBIDDEN', "Boshqa brigadaning tabelini ko'ra olmaysiz");
+
+  const days = daysInMonth(query.year, query.month);
+  const first = isoDate(query.year, query.month, 1);
+  const last = isoDate(query.year, query.month, days);
+  const marks = await AttendanceMark.find({ brigade, date: { $gte: first, $lte: last } }).lean();
+  const marked = [...new Set(marks.map((m) => String(m.worker)))].map((id) => new Types.ObjectId(id));
+  const workers = await AttendanceWorker.find({ brigade, $or: [{ active: true }, { _id: { $in: marked } }] })
+    .sort({ order: 1, createdAt: 1 })
+    .lean();
+
+  const byWorker = new Map<string, Record<number, { status: AttendanceStatus; hours: number }>>();
+  for (const m of marks) {
+    const cells = byWorker.get(String(m.worker)) ?? {};
+    cells[parseIsoDate(m.date).day] = { status: m.status as AttendanceStatus, hours: m.hours ?? 0 };
+    byWorker.set(String(m.worker), cells);
+  }
+  ok(res, {
+    brigade,
+    year: query.year,
+    month: query.month,
+    days,
+    canEdit: canWriteAttendance(user, brigade).allowed,
+    workers: workers.map((w) => ({
+      id: String(w._id),
+      fullName: w.fullName,
+      position: w.position ?? '',
+      active: w.active,
+      marks: byWorker.get(String(w._id)) ?? {},
+    })),
+  });
+});
+
+attendanceRouter.post('/workers', async (req, res) => {
+  const body = parse(workerCreate, req.body);
+  assertCanWrite(currentUser(req), body.brigade);
+  const count = await AttendanceWorker.countDocuments({ brigade: body.brigade, active: true });
+  if (count >= MAX_WORKERS) throw new AppError('VALIDATION', `Brigadada ${MAX_WORKERS} tadan ortiq xodim bo'lishi mumkin emas`);
+  const last = await AttendanceWorker.findOne({ brigade: body.brigade }).sort({ order: -1 }).lean();
+  const worker = await AttendanceWorker.create({ ...body, order: (last?.order ?? 0) + 1 });
+  await audit(currentUser(req), 'create', 'attendance-worker', { brigade: body.brigade, fullName: body.fullName });
+  ok(res, { id: String(worker._id) }, 201);
+});
+
+attendanceRouter.put('/workers/:id', async (req, res) => {
+  const id = parse(objectIdSchema, req.params.id);
+  const patch = parse(workerPatch, req.body);
+  const worker = await AttendanceWorker.findById(id);
+  if (!worker) throw notFound('Xodim');
+  assertCanWrite(currentUser(req), worker.brigade);
+  worker.set(patch);
+  await worker.save();
+  await audit(currentUser(req), 'update', 'attendance-worker', { id, ...patch });
+  ok(res, { id });
+});
+
+attendanceRouter.put('/marks', async (req, res) => {
+  const user = currentUser(req);
+  const body = parse(marksBody, req.body);
+  assertCanWrite(user, body.brigade);
+
+  const today = localClock(new Date(), config.timeZone).date;
+  if (body.marks.some((m) => m.date > today)) throw new AppError('VALIDATION', "Kelajak sanasiga belgi qo'yib bo'lmaydi");
+
+  const ids = [...new Set(body.marks.map((m) => m.worker))];
+  const found = await AttendanceWorker.countDocuments({ _id: { $in: ids }, brigade: body.brigade });
+  if (found !== ids.length) throw new AppError('VALIDATION', "Xodim bu brigadaga tegishli emas");
+
+  const ops = body.marks.map((m) =>
+    m.status === null
+      ? { deleteOne: { filter: { worker: m.worker, date: m.date } } }
+      : {
+          updateOne: {
+            filter: { worker: m.worker, date: m.date },
+            update: { $set: { brigade: body.brigade, status: m.status, hours: resolveHours(m.status, m.hours), updatedBy: user.username } },
+            upsert: true,
+          },
+        },
+  );
+  await AttendanceMark.bulkWrite(ops);
+  await audit(user, 'update', 'attendance', { brigade: body.brigade, cells: body.marks.length });
+  ok(res, { updated: body.marks.length });
+});

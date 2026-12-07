@@ -2,7 +2,7 @@ import express, { type NextFunction, type Request, type Response } from 'express
 import cookieParser from 'cookie-parser';
 import { connectDb } from './db.js';
 import { AppError, errorHandler, ok } from './lib/http.js';
-import { denySandboxedBrigadier, requireAuth, requireRole, requireSuperadmin, restrictCeo } from './lib/auth.js';
+import { denySandboxedBrigadier, requireAuth, requireRole, requireSuperadmin, restrictReadOnlyRoles } from './lib/auth.js';
 import { ensureBootstrap } from './services/bootstrap.js';
 import { authRouter } from './routes/auth.js';
 import { usersRouter } from './routes/users.js';
@@ -11,6 +11,7 @@ import { settingsRouter, auditRouter } from './routes/admin.js';
 import { shiftsRouter } from './routes/shifts.js';
 import { periodsRouter, reportsRouter, warehouseRouter } from './routes/warehouse.js';
 import { receiptsRouter } from './routes/receipts.js';
+import { attendanceRouter } from './routes/attendance.js';
 
 const MUTATING = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
@@ -54,13 +55,14 @@ export function createApp(): express.Express {
   api.use(withDatabase);
   api.use('/auth', authRouter);
   api.use(requireAuth);
-  api.use(restrictCeo);
+  api.use(restrictReadOnlyRoles);
   api.use('/users', requireSuperadmin, usersRouter);
   api.use('/settings', settingsRouter);
   api.use('/catalog', catalogRouter);
   api.use(['/warehouse', '/periods', '/reports', '/dashboard', '/receipts'], denySandboxedBrigadier);
   api.use('/warehouse', warehouseRouter);
   api.use('/receipts', requireRole('superadmin', 'director', 'warehouse'), receiptsRouter);
+  api.use('/attendance', requireRole('superadmin', 'brigadier', 'director', 'ceo', 'hr'), attendanceRouter);
   api.use('/periods', periodsRouter);
   api.use('/audit', auditRouter);
   api.use(shiftsRouter);

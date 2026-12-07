@@ -765,3 +765,51 @@ test('raw-material receipts: admin and director enter them, viewers read, stock 
   assert.equal((await director.call('DELETE', `/receipts/${created.data.id}`)).status, 200);
   assert.equal((await admin.call<{ raw_in: Record<string, number> }>('GET', '/warehouse?date=2026-10-05')).data.raw_in[raw], 1000);
 });
+
+test('attendance sheet: only the own brigadier and the admin write, the viewers read', async () => {
+  const admin = new Client();
+  assert.equal((await admin.call('POST', '/auth/login', { username: 'admin', password: 'admin-pass-123' })).status, 200);
+  assert.equal((await admin.call('POST', '/users', { username: 'kadr', fullName: 'Kadrlar boshligi', password: 'secret12', role: 'hr' })).status, 201);
+  assert.equal((await admin.call('POST', '/users', { username: 'tabeldir', fullName: 'Direktor', password: 'secret12', role: 'director' })).status, 201);
+  const login = async (username: string): Promise<Client> => {
+    const client = new Client();
+    assert.equal((await client.call('POST', '/auth/login', { username, password: 'secret12' })).status, 200);
+    return client;
+  };
+  for (const brigade of [1, 2]) {
+    assert.equal((await admin.call('POST', '/users', { username: `tabel${brigade}`, fullName: `Tabel ${brigade}`, password: 'secret12', role: 'brigadier', brigade })).status, 201);
+  }
+  const [brig1, brig2, hr, director] = [await login('tabel1'), await login('tabel2'), await login('kadr'), await login('tabeldir')];
+
+  const created = await brig1.call<{ id: string }>('POST', '/attendance/workers', { brigade: 1, fullName: 'Test Ishchi', position: 'Operator' });
+  assert.equal(created.status, 201);
+  assert.equal((await brig2.call('POST', '/attendance/workers', { brigade: 1, fullName: 'Begona', position: '' })).status, 403, 'another brigade cannot add');
+  assert.equal((await hr.call('POST', '/attendance/workers', { brigade: 1, fullName: 'Begona', position: '' })).status, 403);
+
+  const worker = created.data.id;
+  const mark = (status: string | null, date = '2026-09-02', hours: number | null = null) => ({ brigade: 1, marks: [{ worker, date, status, hours }] });
+  assert.equal((await brig1.call('PUT', '/attendance/marks', mark('day'))).status, 200);
+  assert.equal((await brig1.call('PUT', '/attendance/marks', mark('night', '2026-09-03', 8))).status, 200);
+  assert.equal((await brig1.call('PUT', '/attendance/marks', mark('leave', '2026-09-04', 12))).status, 200);
+  assert.equal((await brig1.call('PUT', '/attendance/marks', mark('day', '2099-01-01'))).status, 400, 'the future cannot be marked');
+  for (const client of [brig2, hr, director]) assert.equal((await client.call('PUT', '/attendance/marks', mark('absent'))).status, 403);
+  assert.equal((await admin.call('PUT', '/attendance/marks', mark('absent', '2026-09-05'))).status, 200, 'the admin writes every brigade');
+
+  type Sheet = { canEdit: boolean; workers: { id: string; marks: Record<string, { status: string; hours: number }> }[] };
+  for (const [client, canEdit] of [[director, false], [hr, false], [brig1, true], [admin, true]] as const) {
+    const sheet = await client.call<Sheet>('GET', '/attendance?year=2026&month=9&brigade=1');
+    assert.equal(sheet.status, 200);
+    assert.equal(sheet.data.canEdit, canEdit);
+    const marks = sheet.data.workers.find((w) => w.id === worker)?.marks;
+    assert.deepEqual(marks?.[2], { status: 'day', hours: 12 }, 'a shift defaults to 12 hours');
+    assert.deepEqual(marks?.[3], { status: 'night', hours: 8 });
+    assert.deepEqual(marks?.[4], { status: 'leave', hours: 0 }, 'leave carries no hours');
+    assert.deepEqual(marks?.[5], { status: 'absent', hours: 0 });
+  }
+  assert.equal((await brig2.call('GET', '/attendance?year=2026&month=9&brigade=1')).status, 403, 'a brigadier reads only the own brigade');
+  assert.equal((await hr.call('GET', '/receipts?from=2026-09-01&to=2026-09-30')).status, 403, 'the HR head reaches the attendance sheet only');
+
+  assert.equal((await brig1.call('PUT', '/attendance/marks', mark(null))).status, 200);
+  const cleared = await brig1.call<Sheet>('GET', '/attendance?year=2026&month=9&brigade=1');
+  assert.equal(cleared.data.workers.find((w) => w.id === worker)?.marks[2], undefined);
+});

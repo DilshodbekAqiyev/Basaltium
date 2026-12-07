@@ -26,7 +26,37 @@ export function isCoreBrigade(brigade: number | null | undefined): brigade is Co
 }
 
 /** director: production director, warehouse: warehouse manager (both read every report), ceo: statistics only. */
-export type Role = 'superadmin' | 'brigadier' | 'director' | 'warehouse' | 'ceo';
+export type Role = 'superadmin' | 'brigadier' | 'director' | 'warehouse' | 'ceo' | 'hr';
+
+/** Attendance sheet: came on the day / night shift, did not come, asked for leave. No mark = a day off. */
+export type AttendanceStatus = 'day' | 'night' | 'absent' | 'leave';
+export interface AttendanceCell {
+  status: AttendanceStatus;
+  hours: number;
+}
+export interface AttendanceWorkerDto {
+  id: string;
+  fullName: string;
+  position: string;
+  active: boolean;
+  /** Keyed by day of the month. */
+  marks: Record<string, AttendanceCell>;
+}
+export interface AttendanceSheetDto {
+  brigade: BrigadeNumber;
+  year: number;
+  month: number;
+  days: number;
+  canEdit: boolean;
+  workers: AttendanceWorkerDto[];
+}
+/** status null clears the cell. */
+export interface AttendanceMarkInput {
+  worker: string;
+  date: string;
+  status: AttendanceStatus | null;
+  hours: number | null;
+}
 export type Shift = 'day' | 'night';
 export type NormDisplay = 'number' | 'dash' | 'blank';
 export type RawSection = 'stone' | 'chemical' | 'utility';

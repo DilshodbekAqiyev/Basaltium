@@ -44,6 +44,23 @@ export function canReadShift(user: Pick<SessionUser, 'role' | 'brigade'>, brigad
   return open.has(user.brigade ?? 0) && open.has(brigade);
 }
 
+/**
+ * Attendance sheet (табел): the superadmin, the production director, the HR head and the general director read
+ * every brigade; a brigadier reads only the own brigade.
+ */
+export function canReadAttendance(user: Pick<SessionUser, 'role' | 'brigade'>, brigade: BrigadeNumber): boolean {
+  if (user.role === 'brigadier') return user.brigade === brigade;
+  return user.role === 'superadmin' || user.role === 'director' || user.role === 'hr' || user.role === 'ceo';
+}
+
+/** Only the superadmin and the brigade's own brigadier write the sheet. */
+export function canWriteAttendance(user: Pick<SessionUser, 'role' | 'brigade'>, brigade: BrigadeNumber): Decision {
+  if (user.role === 'superadmin') return allow;
+  if (user.role !== 'brigadier') return deny("Tabelni faqat brigadir va admin o'zgartiradi");
+  if (user.brigade !== brigade) return deny("Boshqa brigadaning tabelini o'zgartira olmaysiz");
+  return allow;
+}
+
 /** Raw-material receipts (the intake ledger): the superadmin and the production director. */
 export function canWriteReceipts(user: Pick<SessionUser, 'role'>, monthLocked: boolean): Decision {
   if (monthLocked) return deny("Bu oy yopilgan. O'zgartirish uchun superadmin oyni ochishi kerak");
