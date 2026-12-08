@@ -1,4 +1,4 @@
-import { CalendarDays, Download, ListChecks, Pencil, Printer, UserPlus } from 'lucide-react';
+import { CalendarDays, Download, ListChecks, Pencil, Printer, Send, UserPlus } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { BrigadeChip } from '@/components/common/BrigadeChip';
@@ -7,6 +7,8 @@ import { PageHeader } from '@/components/common/PageHeader';
 import { EmptyState, ErrorState, TableSkeleton } from '@/components/common/States';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/features/auth/useAuth';
+import { NotifyDialog } from '@/features/telegram/NotifyDialog';
+import { useTelegramStatus } from '@/features/telegram/api';
 import { errorMessage } from '@/lib/api';
 import { ATTENDANCE_CODE, ATTENDANCE_OPTIONS, attendanceStyle, attendanceTotals } from '@/lib/attendance';
 import { WEEKDAY_SHORT, currentYearMonth, isoDate, parseYmd, todayYmd, weekdayIndex, type YearMonth } from '@/lib/dates';
@@ -38,6 +40,8 @@ export default function AttendancePage() {
   const [cellTarget, setCellTarget] = useState<CellTarget | null>(null);
   const [workerTarget, setWorkerTarget] = useState<WorkerTarget | null>(null);
   const [busy, setBusy] = useState(false);
+  const [notifyOpen, setNotifyOpen] = useState(false);
+  const { data: telegramStatus } = useTelegramStatus();
 
   const { year, month } = parseYmd(date);
   const ym: YearMonth = { year, month };
@@ -82,6 +86,12 @@ export default function AttendancePage() {
               <Printer />
               Chop etish
             </Button>
+            {canEdit && (
+              <Button variant="outline" disabled={!hasWorkers || telegramStatus?.enabled === false} onClick={() => setNotifyOpen(true)}>
+                <Send />
+                Xabar
+              </Button>
+            )}
             {canEdit && (
               <Button onClick={() => setWorkerTarget({})}>
                 <UserPlus />
@@ -236,6 +246,14 @@ export default function AttendancePage() {
           date={cellTarget.date}
           cell={cellTarget.worker.marks[Number(cellTarget.date.slice(8))]}
           onOpenChange={(open) => !open && setCellTarget(null)}
+        />
+      )}
+      {notifyOpen && data && (
+        <NotifyDialog
+          brigade={brigade}
+          linked={data.workers.filter((w) => w.active && w.telegram).length}
+          total={data.workers.filter((w) => w.active).length}
+          onOpenChange={setNotifyOpen}
         />
       )}
       {workerTarget && <WorkerDialog brigade={brigade} worker={workerTarget.worker} onOpenChange={(open) => !open && setWorkerTarget(null)} />}

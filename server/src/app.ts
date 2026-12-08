@@ -12,6 +12,7 @@ import { shiftsRouter } from './routes/shifts.js';
 import { periodsRouter, reportsRouter, warehouseRouter } from './routes/warehouse.js';
 import { receiptsRouter } from './routes/receipts.js';
 import { attendanceRouter } from './routes/attendance.js';
+import { telegramPublicRouter, telegramRouter } from './routes/telegram.js';
 
 const MUTATING = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
@@ -54,6 +55,8 @@ export function createApp(): express.Express {
   api.get('/health', (_req, res) => ok(res, { status: 'ok', time: new Date().toISOString() }));
   api.use(withDatabase);
   api.use('/auth', authRouter);
+  // The webhook and the cron have no session: each proves itself with a secret instead.
+  api.use('/telegram', telegramPublicRouter);
   api.use(requireAuth);
   api.use(restrictReadOnlyRoles);
   api.use('/users', requireSuperadmin, usersRouter);
@@ -63,6 +66,7 @@ export function createApp(): express.Express {
   api.use('/warehouse', warehouseRouter);
   api.use('/receipts', requireRole('superadmin', 'director', 'warehouse'), receiptsRouter);
   api.use('/attendance', requireRole('superadmin', 'brigadier', 'director', 'ceo', 'hr'), attendanceRouter);
+  api.use('/telegram', telegramRouter);
   api.use('/periods', periodsRouter);
   api.use('/audit', auditRouter);
   api.use(shiftsRouter);

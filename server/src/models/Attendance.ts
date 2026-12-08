@@ -10,10 +10,13 @@ const workerSchema = new Schema(
     order: { type: Number, default: 0 },
     /** Removed workers stay (their past marks are kept) but leave the sheet of later months. */
     active: { type: Boolean, default: true },
+    /** Telegram chat of the worker (set when he opens the invite link his brigadier gave him); receives the brigadier's messages. */
+    telegramChatId: { type: String, default: null },
   },
   { timestamps: true },
 );
 workerSchema.index({ brigade: 1, active: 1, order: 1 });
+workerSchema.index({ telegramChatId: 1 }, { unique: true, partialFilterExpression: { telegramChatId: { $type: 'string' } } });
 
 /** One cell of the sheet: a worker's status and hours on a date (YYYY-MM-DD). No row = no mark. */
 const markSchema = new Schema(

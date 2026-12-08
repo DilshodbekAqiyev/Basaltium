@@ -15,6 +15,7 @@ import {
   verifyPassword,
 } from '../lib/auth.js';
 import { audit } from '../services/audit.js';
+import { pollLogin, startLogin, telegramEnabled } from '../services/telegram.js';
 import type { Role } from '../domain/types.js';
 import { passwordSchema } from './schemas.js';
 
@@ -69,6 +70,33 @@ authRouter.post('/login', async (req, res) => {
   issueSession(res, String(user._id), user.tokenVersion ?? 0);
   await audit({ id: String(user._id), username: user.username, fullName: user.fullName, role: user.role, brigade: null }, 'login', 'auth');
   ok(res, { user: userToDto(user) });
+});
+
+// Sign in with a Telegram account that was linked from the profile: the browser opens the bot link, the person confirms
+// there (seeing the IP and device that asked), and the waiting browser picks the session up.
+authRouter.get('/telegram/config', (_req, res) => {
+  ok(res, { enabled: telegramEnabled() });
+});
+
+authRouter.post('/telegram/start', async (req, res) => {
+  if (!telegramEnabled()) throw new AppError('VALIDATION', 'Telegram bot hali sozlanmagan');
+  const device = `IP: ${req.ip ?? "noma'lum"}\nQurilma: ${(req.get('user-agent') ?? '').slice(0, 80) || "noma'lum"}`;
+  ok(res, await startLogin(device));
+});
+
+const telegramPollSchema = z.object({ token: z.string().regex(/^[A-Za-z0-9_-]{20,64}$/) });
+
+authRouter.get('/telegram/poll', async (req, res) => {
+  const { token } = parse(telegramPollSchema, req.query);
+  const poll = await pollLogin(token);
+  if (poll.status !== 'done') return ok(res, { status: poll.status });
+  const user = await User.findById(poll.userId);
+  if (!user || !user.active) throw new AppError('UNAUTHENTICATED', 'Hisob faol emas');
+  user.lastLoginAt = new Date();
+  await user.save();
+  issueSession(res, String(user._id), user.tokenVersion ?? 0);
+  await audit({ id: String(user._id), username: user.username, fullName: user.fullName, role: user.role, brigade: null }, 'login', 'auth', { via: 'telegram' });
+  ok(res, { status: 'done', user: userToDto(user) });
 });
 
 authRouter.post('/logout', (_req, res) => {

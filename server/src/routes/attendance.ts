@@ -75,7 +75,7 @@ function resolveHours(status: AttendanceStatus, hours: number | null): number {
   return hours ?? DEFAULT_SHIFT_HOURS;
 }
 
-function assertCanWrite(user: SessionUser, brigade: number): void {
+export function assertCanWrite(user: SessionUser, brigade: number): void {
   const decision = canWriteAttendance(user, brigade);
   if (!decision.allowed) throw new AppError('FORBIDDEN', decision.reason ?? "O'zgartirish taqiqlangan");
 }
@@ -113,6 +113,8 @@ async function loadSheet(req: Request) {
       fullName: w.fullName,
       position: w.position ?? '',
       active: w.active,
+      // Only the fact is sent: the chat id itself never leaves the server.
+      telegram: Boolean(w.telegramChatId),
       marks: byWorker.get(String(w._id)) ?? {},
     })),
   };

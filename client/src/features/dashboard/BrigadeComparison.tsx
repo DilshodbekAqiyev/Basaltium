@@ -25,7 +25,7 @@ export function BrigadeComparison({ brigades: core, extraBrigades }: Props) {
     <Card>
       <CardHeader>
         <CardTitle>Brigadalar taqqoslamasi</CardTitle>
-        <CardDescription>Oy davomida ishlab chiqarilgan tonna</CardDescription>
+        <CardDescription>Oy davomida ishlab chiqarilgan tonna va tabeldagi ishchi-soatga nisbatan unumdorlik (kg/soat)</CardDescription>
       </CardHeader>
       <CardContent className="grid gap-4">
         <div className="h-56" role="img" aria-label="Brigadalar bo'yicha tonna diagrammasi">
@@ -59,6 +59,10 @@ export function BrigadeComparison({ brigades: core, extraBrigades }: Props) {
               <div className="mt-2 flex items-baseline justify-between gap-2 text-sm">
                 <span className="num font-semibold">{formatTons(b.tons)} tn</span>
                 <span className="num text-muted-foreground">{formatPacks(b.packs)} pachka</span>
+              </div>
+              <div className="mt-1 flex items-baseline justify-between gap-2 text-xs text-muted-foreground">
+                <span className="num font-medium text-foreground">{b.kgPerHour !== null ? `${formatNumber(b.kgPerHour, 1)} kg/soat` : 'kg/soat: —'}</span>
+                <span className="num">{formatNumber(b.workedHours, 0)} ishchi-soat</span>
               </div>
               <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted">
                 <div

@@ -1,4 +1,4 @@
-import { Loader2 } from 'lucide-react';
+import { Copy, Loader2 } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { Field } from '@/components/common/Field';
@@ -7,6 +7,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { errorMessage } from '@/lib/api';
+import { useTelegramStatus, useWorkerInvite, useWorkerUnlink } from '@/features/telegram/api';
 import type { AttendanceWorkerDto, BrigadeNumber } from '@/lib/types';
 import { useCreateWorker, usePositions, useUpdateWorker } from './api';
 
@@ -31,6 +32,12 @@ export function WorkerDialog({ brigade, worker, onOpenChange }: Props) {
   const create = useCreateWorker();
   const update = useUpdateWorker();
   const pending = create.isPending || update.isPending;
+  // The worker's Telegram: the invite link the brigadier hands over, and whether it is already joined.
+  const { data: telegramStatus } = useTelegramStatus();
+  const invite = useWorkerInvite();
+  const unlinkTelegram = useWorkerUnlink();
+  const [inviteUrl, setInviteUrl] = useState<string | null>(null);
+  const [telegramLinked, setTelegramLinked] = useState(worker?.telegram ?? false);
   const invalid = fullName.trim().length < 2 || (choice === CUSTOM && custom.trim() === '');
 
   const options = {
@@ -91,6 +98,56 @@ export function WorkerDialog({ brigade, worker, onOpenChange }: Props) {
               <Input className="mt-2 h-10" placeholder="Lavozim nomini yozing" value={custom} onChange={(e) => setCustom(e.target.value)} maxLength={120} autoFocus />
             )}
           </Field>
+          {worker && telegramStatus?.enabled && (
+            <Field id="w-telegram" label="Telegram" help="Havolani xodimga yuboring. U botda «Start» bossa, sizning xabarlaringiz unga keladi">
+              {telegramLinked ? (
+                <div className="flex items-center justify-between gap-2 rounded-lg border px-3 py-1.5 text-sm">
+                  <span>Ulangan ✓</span>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    disabled={unlinkTelegram.isPending}
+                    onClick={() =>
+                      unlinkTelegram.mutate(worker.id, {
+                        onSuccess: () => {
+                          setTelegramLinked(false);
+                          toast.success('Telegram ulanishi uzildi');
+                        },
+                        onError: (error) => toast.error(errorMessage(error)),
+                      })
+                    }
+                  >
+                    Uzish
+                  </Button>
+                </div>
+              ) : inviteUrl ? (
+                <div className="flex gap-2">
+                  <Input id="w-telegram" readOnly className="h-10" value={inviteUrl} onFocus={(e) => e.currentTarget.select()} />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="h-10"
+                    aria-label="Havolani nusxalash"
+                    onClick={() => void navigator.clipboard.writeText(inviteUrl).then(() => toast.success('Havola nusxalandi'))}
+                  >
+                    <Copy />
+                  </Button>
+                </div>
+              ) : (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="h-10 w-fit"
+                  disabled={invite.isPending}
+                  onClick={() => invite.mutate(worker.id, { onSuccess: ({ url }) => setInviteUrl(url), onError: (error) => toast.error(errorMessage(error)) })}
+                >
+                  {invite.isPending && <Loader2 className="animate-spin" />}
+                  Telegram havolasini olish
+                </Button>
+              )}
+            </Field>
+          )}
           <DialogFooter className="mt-4 gap-2 sm:justify-between">
             {worker ? (
               <Button type="button" variant="outline" className="text-destructive" disabled={pending} onClick={remove}>

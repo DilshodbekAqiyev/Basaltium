@@ -1,6 +1,7 @@
 // Warehouse daily inputs (КИРИМ / СОТУВ), month periods (opening balances, lock), reports and export.
 import { Router } from 'express';
 import { z } from 'zod';
+import { AttendanceMark } from '../models/Attendance.js';
 import { Entry } from '../models/Entry.js';
 import { Period, ShiftAssignment } from '../models/Period.js';
 import { Receipt } from '../models/Receipt.js';
@@ -197,8 +198,14 @@ reportsRouter.get('/reports/:year/:month/brigade-product/export', async (req, re
 reportsRouter.get('/dashboard', async (req, res) => {
   const { year, month } = parse(yearMonthSchema, req.query);
   const settings = await getSettings();
-  const [data, shiftCounts, extras] = await Promise.all([
+  const monthPrefix = `${year}-${String(month).padStart(2, '0')}`;
+  const [data, workedHours, shiftCounts, extras] = await Promise.all([
     new ReportLoader().month(year, month),
+    // Person-hours worked per brigade, from the tabel: the fair base to compare brigades of different size.
+    AttendanceMark.aggregate<{ _id: number; hours: number }>([
+      { $match: { date: { $gte: `${monthPrefix}-01`, $lte: `${monthPrefix}-31` }, status: { $in: ['day', 'night'] } } },
+      { $group: { _id: '$brigade', hours: { $sum: '$hours' } } },
+    ]),
     // Shift counts per brigade; only core and visible extra brigades are reported below.
     Entry.aggregate<{ _id: number; shifts: number }>([
       { $match: { year, month, kind: { $in: ['raw_use', 'product_out'] } } },
@@ -209,6 +216,12 @@ reportsRouter.get('/dashboard', async (req, res) => {
   ]);
   const { report } = data;
   const productRows = report.productSections.flatMap((s) => s.rows);
+  const hoursOf = (brigade: number): number => workedHours.find((h) => h._id === brigade)?.hours ?? 0;
+  /** Kilograms made per person-hour; null while the tabel has no hours for the brigade. */
+  const productivity = (brigade: number, tons: number) => {
+    const hours = hoursOf(brigade);
+    return { workedHours: hours, kgPerHour: hours > 0 ? (tons * 1000) / hours : null };
+  };
   const tonsPerPack = (row: (typeof productRows)[number]): number =>
     ((row.item.length * row.item.width * row.item.thickness * row.item.perPack) / 1e9) * (row.item.density / 1000);
   const daily = Array.from({ length: report.days }, (_, dayIndex) => {
@@ -240,6 +253,7 @@ reportsRouter.get('/dashboard', async (req, res) => {
       code: b.code,
       packs: productRows.reduce((acc, r) => acc + r.byBrigade[i], 0),
       tons: report.brigadeProductionTons[i],
+      ...productivity(b.number, report.brigadeProductionTons[i]),
       shifts: shiftCounts.find((s) => s._id === b.number)?.shifts ?? 0,
       // Display only: the totals above still include a core brigade the superadmin hid here.
       shown: b.showInDashboard,
@@ -248,6 +262,7 @@ reportsRouter.get('/dashboard', async (req, res) => {
       ...b,
       packs: extras.productTotals.byBrigade[j],
       tons: extras.brigadeProductionTons[j],
+      ...productivity(b.number, extras.brigadeProductionTons[j]),
       shifts: shiftCounts.find((s) => s._id === b.number)?.shifts ?? 0,
     })),
     producedTonsWithExtras: producedTons + extras.productTotals.tons,

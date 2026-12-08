@@ -825,7 +825,114 @@ test('attendance sheet: only the own brigadier and the admin write, the viewers 
   }
   assert.equal((await brig2.call('GET', '/attendance/sheet?year=2026&month=9&brigade=1')).status, 403);
 
+  // The dashboard compares brigades per person-hour from the tabel: brigade 1 worked 12 + 8 = 20 h in September.
+  const dashboard = await admin.call<{ brigades: { number: number; workedHours: number; kgPerHour: number | null }[] }>('GET', '/dashboard?year=2026&month=9');
+  assert.equal(dashboard.status, 200);
+  const [first, second] = [1, 2].map((n) => dashboard.data.brigades.find((b) => b.number === n));
+  assert.equal(first?.workedHours, 20);
+  assert.equal(second?.workedHours, 0);
+  assert.equal(second?.kgPerHour, null, 'no hours in the tabel, no productivity figure');
+
   assert.equal((await brig1.call('PUT', '/attendance/marks', mark(null))).status, 200);
   const cleared = await brig1.call<Sheet>('GET', '/attendance?year=2026&month=9&brigade=1');
   assert.equal(cleared.data.workers.find((w) => w.id === worker)?.marks[2], undefined);
+});
+
+test('telegram: link, sign in with it, shift reminder to the brigadier, brigadier message to a worker', async () => {
+  process.env.TELEGRAM_BOT_TOKEN = '123456:test-token';
+  process.env.TELEGRAM_BOT_USERNAME = 'basalt_test_bot';
+  process.env.CRON_SECRET = 'cron-secret-for-tests';
+  const { config } = await import('./config.js');
+  const { createHash } = await import('node:crypto');
+  const { ShiftAssignment } = await import('./models/Period.js');
+  const { lastEndedShift } = await import('./services/telegram.js');
+  const webhookSecret = createHash('sha256').update(`telegram-webhook:${config.jwtSecret}`).digest('hex');
+
+  const sent: { method: string; body: Record<string, unknown> }[] = [];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = ((input: Parameters<typeof fetch>[0], init?: Parameters<typeof fetch>[1]) => {
+    const url = String(input instanceof Request ? input.url : input);
+    if (!url.startsWith('https://api.telegram.org/')) return realFetch(input, init);
+    sent.push({ method: url.split('/').pop() ?? '', body: JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown> });
+    return Promise.resolve(new Response(JSON.stringify({ ok: true, result: {} }), { headers: { 'content-type': 'application/json' } }));
+  }) as typeof fetch;
+  const webhook = (update: object, secret = webhookSecret) =>
+    fetch(`${base}/telegram/webhook`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-telegram-bot-api-secret-token': secret }, body: JSON.stringify(update) });
+  const textTo = (chat: string): string[] => sent.filter((s) => s.method === 'sendMessage' && s.body.chat_id === chat).map((s) => String(s.body.text));
+  const tokenOf = (url: string): string => url.split('start=')[1].slice(2);
+
+  try {
+    const admin = new Client();
+    assert.equal((await admin.call('POST', '/auth/login', { username: 'admin', password: 'admin-pass-123' })).status, 200);
+    assert.equal((await admin.call('POST', '/users', { username: 'tg3', fullName: 'Telegram Brigadir', password: 'secret12', role: 'brigadier', brigade: 3 })).status, 201);
+    assert.equal((await admin.call('POST', '/users', { username: 'tg4', fullName: 'Boshqa Brigadir', password: 'secret12', role: 'brigadier', brigade: 4 })).status, 201);
+    const brig = new Client();
+    assert.equal((await brig.call('POST', '/auth/login', { username: 'tg3', password: 'secret12' })).status, 200);
+    const other = new Client();
+    assert.equal((await other.call('POST', '/auth/login', { username: 'tg4', password: 'secret12' })).status, 200);
+
+    // the webhook only answers to Telegram's secret
+    assert.equal((await webhook({}, 'wrong')).status, 403);
+
+    // link the brigadier's own chat from the profile
+    assert.equal((await brig.call<{ enabled: boolean; linked: boolean }>('GET', '/telegram/status')).data.linked, false);
+    const link = await brig.call<{ url: string }>('POST', '/telegram/link');
+    assert.match(link.data.url, /^https:\/\/t\.me\/basalt_test_bot\?start=u_/);
+    assert.equal((await webhook({ message: { chat: { id: 111, type: 'private' }, text: `/start u_${tokenOf(link.data.url)}` } })).status, 200);
+    assert.equal((await brig.call<{ linked: boolean }>('GET', '/telegram/status')).data.linked, true);
+    assert.ok(textTo('111').some((t) => t.includes('ulandi')));
+    // a code works once
+    await webhook({ message: { chat: { id: 222, type: 'private' }, text: `/start u_${tokenOf(link.data.url)}` } });
+    assert.ok(textTo('222').some((t) => t.includes('eskirgan')));
+
+    // a brigadier invites a worker of the own brigade; another brigade's brigadier cannot
+    const worker = await brig.call<{ id: string }>('POST', '/attendance/workers', { brigade: 3, fullName: 'Telegram Ishchi', position: 'Оператор' });
+    assert.equal(worker.status, 201);
+    assert.equal((await other.call('POST', `/telegram/workers/${worker.data.id}/link`)).status, 403);
+    const invite = await brig.call<{ url: string }>('POST', `/telegram/workers/${worker.data.id}/link`);
+    assert.match(invite.data.url, /start=w_/);
+    await webhook({ message: { chat: { id: 333, type: 'private' }, text: `/start w_${tokenOf(invite.data.url)}` } });
+    const sheet = await brig.call<{ workers: { id: string; telegram: boolean }[] }>('GET', '/attendance?year=2026&month=9&brigade=3');
+    assert.equal(sheet.data.workers.find((w) => w.id === worker.data.id)?.telegram, true);
+    assert.ok(!JSON.stringify(sheet.data).includes('333'), 'the chat id never reaches the browser');
+
+    // brigadier -> own workers only
+    const notified = await brig.call<{ linked: number; sent: number }>('POST', '/telegram/notify', { brigade: 3, text: 'Ertaga 08:00 da smena' });
+    assert.deepEqual([notified.data.linked, notified.data.sent], [1, 1]);
+    assert.ok(textTo('333').some((t) => t.includes('Ertaga 08:00 da smena') && t.includes('3-brigada')));
+    assert.equal((await other.call('POST', '/telegram/notify', { brigade: 3, text: 'x' })).status, 403);
+
+    // sign in with the linked Telegram
+    const anon = new Client();
+    assert.equal((await anon.call<{ enabled: boolean }>('GET', '/auth/telegram/config')).data.enabled, true);
+    const start = await anon.call<{ token: string; url: string }>('POST', '/auth/telegram/start');
+    assert.equal((await anon.call<{ status: string }>('GET', `/auth/telegram/poll?token=${start.data.token}`)).data.status, 'pending');
+    await webhook({ message: { chat: { id: 999, type: 'private' }, text: `/start l_${start.data.token}` } });
+    assert.ok(textTo('999').some((t) => t.includes('ulanmagan')), 'an unlinked chat cannot confirm a login');
+    await webhook({ message: { chat: { id: 111, type: 'private' }, text: `/start l_${start.data.token}` } });
+    const ask = sent.filter((s) => s.method === 'sendMessage' && s.body.chat_id === '111' && s.body.reply_markup).pop();
+    assert.match(String(ask?.body.text), /IP:/, 'the confirmation shows where the request came from');
+    assert.equal((await anon.call<{ status: string }>('GET', `/auth/telegram/poll?token=${start.data.token}`)).data.status, 'pending', 'asking is not confirming');
+    await webhook({ callback_query: { id: 'cb1', data: `y_${start.data.token}`, message: { chat: { id: 111, type: 'private' } } } });
+    const done = await anon.call<{ status: string; user: { username: string } }>('GET', `/auth/telegram/poll?token=${start.data.token}`);
+    assert.deepEqual([done.data.status, done.data.user.username], ['done', 'tg3']);
+    assert.equal((await anon.call('GET', '/auth/me')).status, 200);
+    assert.equal((await new Client().call<{ status: string }>('GET', `/auth/telegram/poll?token=${start.data.token}`)).data.status, 'expired', 'a confirmed code works once');
+
+    // reminder after the shift ends: only unmarked workers, once per shift
+    const ended = lastEndedShift(new Date());
+    await ShiftAssignment.create({ ...ended, brigade: 3 });
+    const noSecret = await fetch(`${base}/telegram/cron`);
+    assert.equal(noSecret.status, 403);
+    const cron = () => fetch(`${base}/telegram/cron`, { headers: { authorization: `Bearer ${process.env.CRON_SECRET}` } }).then((r) => r.json() as Promise<{ data: { brigade: number; unmarked: number; sent: number; skipped: string | null } }>);
+    const first = await cron();
+    assert.deepEqual([first.data.brigade, first.data.unmarked, first.data.sent], [3, 1, 1]);
+    assert.ok(textTo('111').some((t) => t.includes('Tabel eslatmasi') && t.includes('1 ta')));
+    assert.equal((await cron()).data.skipped, 'duplicate');
+  } finally {
+    globalThis.fetch = realFetch;
+    delete process.env.TELEGRAM_BOT_TOKEN;
+    delete process.env.TELEGRAM_BOT_USERNAME;
+    delete process.env.CRON_SECRET;
+  }
 });

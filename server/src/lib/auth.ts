@@ -110,8 +110,12 @@ const CEO_READABLE =
 /** The HR head only reads the attendance sheets (plus the settings and clock the app shell loads). */
 const HR_READABLE = /^\/(settings|shift\/current|attendance(\/(sheet|export))?)\/?$/;
 
+/** Linking the own Telegram chat is open to everyone, read-only roles included (it changes nothing but the person's own login). */
+const OWN_TELEGRAM = /^\/telegram\/(status|link)\/?$/;
+
 export function restrictReadOnlyRoles(req: Request, _res: Response, next: NextFunction): void {
   const role = req.user?.role;
+  if (OWN_TELEGRAM.test(req.path)) return next();
   if (role === 'ceo' && !(req.method === 'GET' && CEO_READABLE.test(req.path))) {
     throw new AppError('FORBIDDEN', "Bosh direktor faqat statistikani ko'ra oladi");
   }

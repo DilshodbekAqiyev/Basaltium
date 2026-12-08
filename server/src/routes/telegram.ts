@@ -1,0 +1,124 @@
+// Telegram bot routes. Public: the webhook Telegram posts to and the cron that sends shift reminders (each guarded by a secret).
+// Signed in: link/unlink the own chat, invite a brigade's workers, message them.
+import { createHash, timingSafeEqual } from 'node:crypto';
+import { Router, type Request } from 'express';
+import { z } from 'zod';
+import { config } from '../config.js';
+import { currentUser, requireSuperadmin } from '../lib/auth.js';
+import { AppError, notFound, ok, parse } from '../lib/http.js';
+import { AttendanceWorker } from '../models/Attendance.js';
+import { User } from '../models/User.js';
+import { audit } from '../services/audit.js';
+import {
+  botUsername,
+  handleUpdate,
+  inviteLink,
+  isWebhookSecret,
+  notifyWorkers,
+  registerWebhook,
+  remindUnmarkedAttendance,
+  telegramEnabled,
+  webhookUrl,
+} from '../services/telegram.js';
+import { assertCanWrite } from './attendance.js';
+import { brigadeNumberSchema, objectIdSchema } from './schemas.js';
+
+const MAX_MESSAGE_CHARS = 1_000;
+
+function requireBot(): void {
+  if (!telegramEnabled()) throw new AppError('VALIDATION', 'Telegram bot hali sozlanmagan');
+}
+
+/** Compares two secrets without leaking where they differ. */
+function sameSecret(given: string, expected: string): boolean {
+  const hash = (value: string) => createHash('sha256').update(value).digest();
+  return timingSafeEqual(hash(given), hash(expected));
+}
+
+export const telegramPublicRouter = Router();
+
+telegramPublicRouter.post('/webhook', async (req, res) => {
+  if (!isWebhookSecret(req.headers['x-telegram-bot-api-secret-token'])) throw new AppError('FORBIDDEN', "Ruxsat yo'q");
+  try {
+    await handleUpdate(req.body);
+  } catch (error) {
+    // Always answer 200: Telegram would redeliver the same update over and over.
+    console.error('telegram webhook failed', error);
+  }
+  ok(res, {});
+});
+
+/** Called by Vercel Cron after each shift ends. */
+telegramPublicRouter.get('/cron', async (req, res) => {
+  const secret = config.cronSecret;
+  if (!secret) throw new AppError('FORBIDDEN', 'Cron sozlanmagan');
+  if (!sameSecret(req.headers.authorization ?? '', `Bearer ${secret}`)) throw new AppError('FORBIDDEN', "Ruxsat yo'q");
+  ok(res, await remindUnmarkedAttendance());
+});
+
+export const telegramRouter = Router();
+
+telegramRouter.get('/status', async (req, res) => {
+  const user = currentUser(req);
+  const enabled = telegramEnabled();
+  const [row, username, webhook] = await Promise.all([
+    User.findById(user.id).select('telegramChatId').lean(),
+    enabled ? botUsername() : null,
+    enabled && user.role === 'superadmin' ? webhookUrl() : null,
+  ]);
+  ok(res, { enabled, username, linked: Boolean(row?.telegramChatId), webhook });
+});
+
+telegramRouter.post('/link', async (req, res) => {
+  requireBot();
+  ok(res, { url: await inviteLink('user', currentUser(req).id) });
+});
+
+telegramRouter.delete('/link', async (req, res) => {
+  await User.updateOne({ _id: currentUser(req).id }, { $set: { telegramChatId: null } });
+  ok(res, {});
+});
+
+/** Tells Telegram where to post updates; run once after the token is set (and again if the address changes). */
+telegramRouter.post('/webhook/register', requireSuperadmin, async (req, res) => {
+  requireBot();
+  const url = `${req.protocol}://${req.get('host')}/api/telegram/webhook`;
+  const reply = await registerWebhook(url);
+  if (!reply.ok) throw new AppError('VALIDATION', reply.description ?? 'Webhook ulanmadi');
+  await audit(currentUser(req), 'update', 'telegram-webhook', { url });
+  ok(res, { url });
+});
+
+/** A worker of a brigade the signed-in user may edit (its own brigadier, or the superadmin). */
+async function writableWorker(req: Request) {
+  const worker = await AttendanceWorker.findById(parse(objectIdSchema, req.params.id));
+  if (!worker) throw notFound('Xodim');
+  assertCanWrite(currentUser(req), worker.brigade);
+  return worker;
+}
+
+/** The invite link the brigadier hands to a worker; opening it joins the worker's Telegram to the brigade's bot. */
+telegramRouter.post('/workers/:id/link', async (req, res) => {
+  requireBot();
+  const worker = await writableWorker(req);
+  ok(res, { url: await inviteLink('worker', String(worker._id)) });
+});
+
+telegramRouter.delete('/workers/:id/link', async (req, res) => {
+  const worker = await writableWorker(req);
+  worker.telegramChatId = null;
+  await worker.save();
+  ok(res, {});
+});
+
+const notifyBody = z.object({ brigade: brigadeNumberSchema, text: z.string().trim().min(1, 'Xabar matnini yozing').max(MAX_MESSAGE_CHARS) });
+
+telegramRouter.post('/notify', async (req, res) => {
+  requireBot();
+  const user = currentUser(req);
+  const body = parse(notifyBody, req.body);
+  assertCanWrite(user, body.brigade);
+  const result = await notifyWorkers(body.brigade, body.text, user.fullName);
+  await audit(user, 'notify', 'telegram', { brigade: body.brigade, sent: result.sent, failed: result.failed });
+  ok(res, result);
+});

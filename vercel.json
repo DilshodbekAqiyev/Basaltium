@@ -9,6 +9,10 @@
       "maxDuration": 60
     }
   },
+  "crons": [
+    { "path": "/api/telegram/cron?run=evening", "schedule": "30 15 * * *" },
+    { "path": "/api/telegram/cron?run=morning", "schedule": "30 3 * * *" }
+  ],
   "rewrites": [
     { "source": "/api/(.*)", "destination": "/api" },
     { "source": "/((?!api/).*)", "destination": "/index.html" }

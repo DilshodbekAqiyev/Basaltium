@@ -10,6 +10,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input';
 import { useChangePassword } from '@/features/auth/api';
 import { useAuth } from '@/features/auth/useAuth';
+import { TelegramCard } from '@/features/telegram/TelegramCard';
 import { errorMessage } from '@/lib/api';
 import { formatDateTime } from '@/lib/dates';
 import { ROLE_LABELS } from '@/lib/labels';
@@ -122,6 +123,9 @@ export default function ProfilePage() {
             </form>
           </CardContent>
         </Card>
+      </div>
+      <div className="mt-6">
+        <TelegramCard />
       </div>
     </div>
   );

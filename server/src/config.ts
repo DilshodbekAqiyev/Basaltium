@@ -42,4 +42,25 @@ export const config = {
       return process.env.SUPERADMIN_PASSWORD;
     },
   },
+  /** Telegram bot (optional): without a token the bot features stay off and everything else works as before. */
+  telegram: {
+    get botToken(): string | undefined {
+      return process.env.TELEGRAM_BOT_TOKEN?.trim() || undefined;
+    },
+    /** Looked up from Telegram when not set. */
+    get botUsername(): string | undefined {
+      return process.env.TELEGRAM_BOT_USERNAME?.trim().replace(/^@/, '') || undefined;
+    },
+  },
+  /** Vercel Cron sends `Authorization: Bearer <CRON_SECRET>`; without it the reminder endpoint stays closed. */
+  get cronSecret(): string | undefined {
+    return process.env.CRON_SECRET?.trim() || undefined;
+  },
+  /** Public address of the web app, used in links inside bot messages. */
+  get appUrl(): string {
+    const explicit = process.env.APP_URL?.trim();
+    if (explicit) return explicit.replace(/\/+$/, '');
+    const vercel = process.env.VERCEL_PROJECT_PRODUCTION_URL?.trim();
+    return vercel ? `https://${vercel}` : '';
+  },
 };

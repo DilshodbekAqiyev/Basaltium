@@ -39,6 +39,8 @@ export interface AttendanceWorkerDto {
   fullName: string;
   position: string;
   active: boolean;
+  /** The worker has joined the Telegram bot (the chat id itself stays on the server). */
+  telegram: boolean;
   /** Keyed by day of the month. */
   marks: Record<string, AttendanceCell>;
 }
@@ -434,9 +436,20 @@ export interface DashboardDto {
   producedPacks: number;
   producedM3: number;
   /** Core brigades only: test brigades never reach the dashboard. */
-  brigades: { number: CoreBrigadeNumber; name: string; code: string; packs: number; tons: number; shifts: number; shown: boolean }[];
+  brigades: {
+    number: CoreBrigadeNumber;
+    name: string;
+    code: string;
+    packs: number;
+    tons: number;
+    /** Person-hours worked in the month (from the tabel) and kilograms made per person-hour (null without hours). */
+    workedHours: number;
+    kgPerHour: number | null;
+    shifts: number;
+    shown: boolean;
+  }[];
   /** Added brigades shown in reports, beside the core figures (not in producedTons). */
-  extraBrigades: { number: BrigadeNumber; name: string; code: string; packs: number; tons: number; shifts: number }[];
+  extraBrigades: { number: BrigadeNumber; name: string; code: string; packs: number; tons: number; workedHours: number; kgPerHour: number | null; shifts: number }[];
   producedTonsWithExtras: number;
   daily: { date: string; tons: number; byBrigade: number[]; extraByBrigade: number[] }[];
   norms: { id: string; name: string; unit: string; norm: number | null; actual: number | null }[];

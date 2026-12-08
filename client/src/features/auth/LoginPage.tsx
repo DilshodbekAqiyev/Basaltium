@@ -1,4 +1,4 @@
-import { AlertCircle, Eye, EyeOff, Loader2, LogIn } from 'lucide-react';
+import { AlertCircle, Eye, EyeOff, Loader2, LogIn, Send } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { Logo } from '@/components/layout/Logo';
@@ -7,6 +7,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { useTelegramLogin, useTelegramLoginEnabled } from '@/features/telegram/api';
 import { errorMessage } from '@/lib/api';
 import { useLogin, useMe } from './api';
 
@@ -42,6 +43,8 @@ export default function LoginPage() {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const { data: telegramConfig } = useTelegramLoginEnabled();
+  const telegram = useTelegramLogin(() => navigate(target, { replace: true }));
 
   if (me) return <Navigate to={target} replace />;
 
@@ -135,6 +138,43 @@ export default function LoginPage() {
               Kirish
             </Button>
           </form>
+
+          {telegramConfig?.enabled && (
+            <div className="mt-6 grid gap-3">
+              <div className="flex items-center gap-3 text-xs text-muted-foreground">
+                <span className="h-px flex-1 bg-border" />
+                yoki
+                <span className="h-px flex-1 bg-border" />
+              </div>
+              {telegram.error && (
+                <Alert variant="destructive">
+                  <AlertCircle />
+                  <AlertDescription>{telegram.error}</AlertDescription>
+                </Alert>
+              )}
+              {telegram.waiting ? (
+                <div className="grid gap-2 rounded-lg border p-3 text-sm">
+                  <p className="flex items-center gap-2">
+                    <Loader2 className="size-4 animate-spin" aria-hidden /> Telegram'da tasdiqlashni kutyapmiz…
+                  </p>
+                  {telegram.url && (
+                    <a className="font-medium text-primary underline" href={telegram.url} target="_blank" rel="noopener noreferrer">
+                      Telegram ochilmadimi? Botni ochish
+                    </a>
+                  )}
+                  <Button type="button" variant="ghost" size="sm" onClick={telegram.cancel}>
+                    Bekor qilish
+                  </Button>
+                </div>
+              ) : (
+                <Button type="button" variant="outline" className="h-11 text-base" onClick={() => void telegram.start()}>
+                  <Send />
+                  Telegram orqali kirish
+                </Button>
+              )}
+              <p className="text-xs text-muted-foreground">Avval Profil sahifasida Telegramni ulagan bo'lishingiz kerak.</p>
+            </div>
+          )}
         </div>
       </section>
     </div>

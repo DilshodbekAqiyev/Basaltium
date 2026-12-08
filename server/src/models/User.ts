@@ -12,9 +12,13 @@ const userSchema = new Schema(
     lastLoginAt: { type: Date, default: null },
     /** Bumped on password change/reset: sessions signed with an older version are rejected. */
     tokenVersion: { type: Number, default: 0 },
+    /** Telegram chat of the person (set by opening the bot link from the profile); gets reminders and may sign in with it. */
+    telegramChatId: { type: String, default: null },
   },
   { timestamps: true },
 );
+// One chat belongs to one user; users without Telegram (null) are not indexed.
+userSchema.index({ telegramChatId: 1 }, { unique: true, partialFilterExpression: { telegramChatId: { $type: 'string' } } });
 
 /** Failed-login counters shared by all serverless instances; MongoDB's TTL monitor deletes expired rows. */
 const loginAttemptSchema = new Schema({
