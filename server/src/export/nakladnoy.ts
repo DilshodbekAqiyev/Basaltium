@@ -14,10 +14,13 @@ const LAST_COLUMN = WIDTHS.length;
 const MIN_LINE_ROWS = 6;
 const SIGNATURE = 'Имзо: ____________';
 const FILL = { type: 'pattern' as const, pattern: 'solid' as const, fgColor: { argb: 'FFF2F2F2' } };
+/** Product names, addresses and the cargo block stand out: Calibri bold, one point larger than the rest. */
+const STRONG = { bold: true, size: 11, font: 'Calibri' } as const;
 
 interface CellStyle {
   bold?: boolean;
   size?: number;
+  font?: string;
   align?: 'left' | 'center' | 'right';
   numFmt?: string;
   fill?: boolean;
@@ -28,7 +31,7 @@ function put(ws: ExcelJS.Worksheet, [r1, c1, r2, c2]: [number, number, number, n
   for (let r = r1; r <= r2; r++) for (let c = c1; c <= c2; c++) ws.getCell(r, c).border = BORDERS;
   const cell = ws.getCell(r1, c1);
   cell.value = value;
-  cell.font = { name: FONT, size: style.size ?? 10, bold: Boolean(style.bold) };
+  cell.font = { name: style.font ?? FONT, size: style.size ?? 10, bold: Boolean(style.bold) };
   cell.alignment = { horizontal: style.align ?? 'left', vertical: 'middle', wrapText: true };
   if (style.numFmt) cell.numFmt = style.numFmt;
   if (style.fill) cell.fill = FILL;
@@ -58,14 +61,14 @@ function writeCopy(ws: ExcelJS.Worksheet, top: number, sale: SaleView): number {
   left(top + 3, `Корхона номи: ${SELLER.name}`);
   right(top + 3, `Корхона: ${sale.customer}`);
   height(top + 3, 28);
-  put(ws, [top + 4, 1, top + 5, 2], `Манзил: ${SELLER.address}`);
-  put(ws, [top + 4, 3, top + 5, LAST_COLUMN], `Манзил: ${sale.customerAddress}`);
-  height(top + 4, 16);
-  height(top + 5, 16);
+  put(ws, [top + 4, 1, top + 5, 2], `Манзил: ${SELLER.address}`, STRONG);
+  put(ws, [top + 4, 3, top + 5, LAST_COLUMN], `Манзил: ${sale.customerAddress}`, STRONG);
+  height(top + 4, 18);
+  height(top + 5, 18);
 
   const header = top + 6;
   ['№', 'Товар номи', 'Ўлчов бирлиги', 'Пачка ичи', 'Миқдори (м³)', 'Пачка сони', 'Жами сумма'].forEach((text, i) =>
-    put(ws, [header, i + 1, header, i + 1], text, { bold: true, align: 'center', fill: true }),
+    put(ws, [header, i + 1, header, i + 1], text, i === 1 ? { ...STRONG, align: 'center', fill: true } : { bold: true, align: 'center', fill: true }),
   );
   height(header, 26);
 
@@ -74,7 +77,7 @@ function writeCopy(ws: ExcelJS.Worksheet, top: number, sale: SaleView): number {
     const row = header + 1 + i;
     const line = sale.lines[i];
     put(ws, [row, 1, row, 1], i + 1, { align: 'center' });
-    put(ws, [row, 2, row, 2], line?.name ?? null);
+    put(ws, [row, 2, row, 2], line?.name ?? null, STRONG);
     put(ws, [row, 3, row, 3], 'м.куб', { align: 'center' });
     put(ws, [row, 4, row, 4], line ? `${line.perPack} ш` : null, { align: 'center' });
     put(ws, [row, 5, row, 5], line ? line.m3 : null, { align: 'right', numFmt: '0.000' });
@@ -92,19 +95,19 @@ function writeCopy(ws: ExcelJS.Worksheet, top: number, sale: SaleView): number {
   height(total, 18);
 
   const cargo = total + 1;
-  left(cargo, 'Юк маълумотлари', { bold: true, fill: true });
+  left(cargo, 'Юк маълумотлари', { ...STRONG, fill: true });
   right(cargo, 'Топширдим / Қабул қилдим', { bold: true, align: 'center', fill: true });
-  left(cargo + 1, `Юк оғирлиги: ${sale.totals.tons.toFixed(2)} т`);
+  left(cargo + 1, `Юк оғирлиги: ${sale.totals.tons.toFixed(2)} т`, STRONG);
   right(cargo + 1, 'Топширди (омборчи):', { bold: true });
-  left(cargo + 2, `Транспорт тури: ${sale.transport}`);
+  left(cargo + 2, `Транспорт тури: ${sale.transport}`, STRONG);
   right(cargo + 2, `ФИШ: ${sale.handedBy}`);
-  left(cargo + 3, `Автомашина рақами: ${sale.vehicle}`);
+  left(cargo + 3, `Автомашина рақами: ${sale.vehicle}`, STRONG);
   right(cargo + 3, SIGNATURE);
-  left(cargo + 4, `ФИШ: ${sale.driver}`);
+  left(cargo + 4, `ФИШ: ${sale.driver}`, STRONG);
   right(cargo + 4, 'Қабул қилди (олувчи):', { bold: true });
-  left(cargo + 5, `Tел: ${sale.driverPhone}`);
+  left(cargo + 5, `Tел: ${sale.driverPhone}`, STRONG);
   right(cargo + 5, `ФИШ: ${sale.receiver}`);
-  left(cargo + 6, `Охрана: ${sale.guard}`);
+  left(cargo + 6, `Охрана: ${sale.guard}`, STRONG);
   right(cargo + 6, SIGNATURE);
   for (let row = cargo; row <= cargo + 6; row++) height(row, 18);
   return cargo + 7;
