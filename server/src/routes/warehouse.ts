@@ -10,7 +10,7 @@ import { currentUser, requireSuperadmin } from '../lib/auth.js';
 import { config } from '../config.js';
 import { currentShift, parseIsoDate } from '../domain/time.js';
 import { ReportLoader, isMonthLocked } from '../services/reports.js';
-import { canWriteProductSales, canWriteWarehouse } from '../services/permissions.js';
+import { canSeeWarehouseStats, canWriteProductSales, canWriteWarehouse } from '../services/permissions.js';
 import { finishedGoodsStock, stockDateOf } from '../services/stock.js';
 import { salesOverview } from '../services/sales.js';
 import { getSettings, textsForBrigade, withCoreBrigades } from '../services/settings.js';
@@ -250,7 +250,10 @@ reportsRouter.get('/dashboard', async (req, res) => {
   const producedTons = report.brigadeProductionTons.reduce((a, b) => a + b, 0);
   const now = currentShift(new Date(), config.timeZone);
   const onDuty = await ShiftAssignment.findOne({ date: now.date, shift: now.shift }).lean();
-  const [stockSheet, sales] = await Promise.all([finishedGoodsStock(stockDateOf(year, month, now.date)), salesOverview(year, month)]);
+  // The warehouse part is not computed (nor sent) for roles that may not see it.
+  const [stockSheet, sales] = canSeeWarehouseStats(currentUser(req))
+    ? await Promise.all([finishedGoodsStock(stockDateOf(year, month, now.date)), salesOverview(year, month)])
+    : [null, null];
   ok(res, {
     year,
     month,
@@ -289,7 +292,7 @@ reportsRouter.get('/dashboard', async (req, res) => {
     ),
     // The warehouse: nakladnoy sales of the month and the finished goods in stock at its end (or today).
     sales,
-    stock: {
+    stock: stockSheet && {
       date: stockSheet.date,
       totals: { packs: stockSheet.totals.balance, m3: stockSheet.totals.m3, tons: stockSheet.totals.tons },
       rows: stockSheet.rows

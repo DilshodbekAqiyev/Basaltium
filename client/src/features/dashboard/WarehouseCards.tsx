@@ -4,7 +4,9 @@ import { formatDateLong } from '@/lib/dates';
 import { formatNumber, formatPacks, formatTons } from '@/lib/format';
 import type { DashboardDto } from '@/lib/types';
 
-type Share = DashboardDto['sales']['byProduct'][number];
+type Sales = NonNullable<DashboardDto['sales']>;
+type Stock = NonNullable<DashboardDto['stock']>;
+type Share = Sales['byProduct'][number];
 
 function Figure({ label, value, unit }: { label: string; value: string; unit: string }) {
   return (
@@ -49,7 +51,7 @@ function ShareTable({ title, nameHead, rows }: { title: string; nameHead: string
 }
 
 /** Warehouse side of the dashboard: finished goods in stock and the month's nakladnoy sales. */
-export function WarehouseCards({ sales, stock }: Pick<DashboardDto, 'sales' | 'stock'>) {
+export function WarehouseCards({ sales, stock }: { sales: Sales; stock: Stock }) {
   return (
     <div className="grid gap-4 xl:grid-cols-2">
       <Card>

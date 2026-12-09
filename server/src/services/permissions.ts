@@ -82,6 +82,11 @@ export function canWriteProductSales(user: Pick<SessionUser, 'role'>): boolean {
   return user.role === 'superadmin';
 }
 
+/** The dashboard's warehouse part (stock and sales figures, with money) is for the superadmin, the production director and the general director. */
+export function canSeeWarehouseStats(user: Pick<SessionUser, 'role'>): boolean {
+  return user.role === 'superadmin' || user.role === 'director' || user.role === 'ceo';
+}
+
 /** Sales (nakladnoy): the superadmin, the warehouse manager and the sales department record, edit and cancel them. */
 export function canWriteSales(user: Pick<SessionUser, 'role'>, monthLocked: boolean): Decision {
   if (monthLocked) return deny("Bu oy yopilgan. O'zgartirish uchun superadmin oyni ochishi kerak");

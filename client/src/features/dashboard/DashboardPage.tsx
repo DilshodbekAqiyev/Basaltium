@@ -41,7 +41,7 @@ export default function DashboardPage() {
             <BrigadeComparison brigades={data.brigades} extraBrigades={data.extraBrigades ?? []} />
             <DailyProduction daily={data.daily} />
           </div>
-          <WarehouseCards sales={data.sales} stock={data.stock} />
+          {data.sales && data.stock && <WarehouseCards sales={data.sales} stock={data.stock} />}
           <NormsTable norms={data.norms} />
         </div>
       )}

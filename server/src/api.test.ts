@@ -950,6 +950,17 @@ test('sales: nakladnoys take packs out of the stock, number per month, cancel pu
   assert.deepEqual(dash.data.sales.byCustomer.map((c) => [c.name, c.packs]), [['BOSHQA MCHJ', 3]]);
   assert.equal(dash.data.stock.date, '2028-07-01');
   assert.equal(dash.data.stock.rows.find((r) => r.id === product)?.packs, 20);
+  // Only the superadmin, the production director and the general director see them; the warehouse manager and brigadiers do not.
+  assert.equal((await admin.call('POST', '/users', { username: 'bosh-dir', fullName: 'Bosh direktor', password: 'secret12', role: 'ceo' })).status, 201);
+  const ceo = await login('bosh-dir');
+  type Warehouse = { sales: unknown; stock: unknown };
+  const seen = async (client: Client): Promise<boolean[]> => {
+    const response = await client.call<Warehouse>('GET', '/dashboard?year=2028&month=7');
+    assert.equal(response.status, 200, JSON.stringify(response.error));
+    return [response.data.sales !== null, response.data.stock !== null];
+  };
+  assert.deepEqual([await seen(director), await seen(ceo)], [[true, true], [true, true]]);
+  assert.deepEqual(await seen(keeper), [false, false]);
   const { stockDateOf } = await import('./services/stock.js');
   assert.deepEqual([stockDateOf(2026, 12, '2026-12-09'), stockDateOf(2026, 11, '2026-12-09'), stockDateOf(2027, 1, '2026-12-09'), stockDateOf(2028, 2, '2030-01-01')], ['2026-12-09', '2026-11-30', '2027-01-01', '2028-02-29']);
   const meta = await sales.call<{ lookups: Record<string, { value: string; extra: string }[]>; products: { id: string }[] }>('GET', '/sales/meta');
