@@ -142,7 +142,7 @@ export function SaleDialog({ onOpenChange, sale, defaultDate, meta }: Props) {
               submit();
             }}
           >
-            <section className="grid gap-4 sm:grid-cols-2">
+            <section className="grid items-start gap-4 sm:grid-cols-2">
               <Field id="s-date" label="Sana">
                 <DatePicker id="s-date" value={date} onChange={setDate} className="w-full" />
               </Field>
@@ -164,7 +164,7 @@ export function SaleDialog({ onOpenChange, sale, defaultDate, meta }: Props) {
                 const product = productById.get(line.product);
                 const figure = figures[index];
                 return (
-                  <div key={line.key} className="grid gap-3 rounded-lg border p-3 sm:grid-cols-[1fr_7rem_9rem_auto]">
+                  <div key={line.key} className="grid items-start gap-3 rounded-lg border p-3 sm:grid-cols-[minmax(0,1fr)_7rem_10rem_8.5rem]">
                     <Field id={`s-product-${line.key}`} label="Mahsulot" error={errors[`product-${line.key}`]} help={product ? `${product.perPack} dona/pachka` : undefined}>
                       <Select value={line.product} onValueChange={(v) => patchLine(line.key, { product: v })}>
                         <SelectTrigger id={`s-product-${line.key}`} className="h-11 w-full" aria-invalid={Boolean(errors[`product-${line.key}`])}>
@@ -197,8 +197,8 @@ export function SaleDialog({ onOpenChange, sale, defaultDate, meta }: Props) {
                         onValueChange={(v) => patchLine(line.key, { price: v })}
                       />
                     </Field>
-                    <div className="flex items-end justify-between gap-3 sm:flex-col sm:items-end">
-                      <span className="num text-xs text-muted-foreground">{figure ? `${formatNumber(figure.m3, 3, 3)} m³ · ${formatNumber(figure.tons, 3)} t` : '—'}</span>
+                    <div className="flex items-center justify-between gap-3 sm:flex-col sm:items-end sm:justify-between sm:self-stretch">
+                      <span className="num whitespace-nowrap text-xs text-muted-foreground">{figure ? `${formatNumber(figure.m3, 3, 3)} m³ · ${formatNumber(figure.tons, 3)} t` : '—'}</span>
                       <Button
                         type="button"
                         variant="ghost"
@@ -226,7 +226,7 @@ export function SaleDialog({ onOpenChange, sale, defaultDate, meta }: Props) {
               </div>
             </section>
 
-            <section className="grid gap-4 sm:grid-cols-2">
+            <section className="grid items-start gap-4 sm:grid-cols-2">
               <LookupField id="s-transport" label="Transport turi" value={transport} onChange={setTransport} options={lookups.transport} />
               <LookupField id="s-vehicle" label="Avtomashina raqami" value={vehicle} onChange={setVehicle} options={lookups.vehicle} />
               <LookupField id="s-driver" label="Haydovchi (F.I.SH.)" value={driver} onChange={setDriver} options={lookups.driver} onMatch={setDriverPhone} />
