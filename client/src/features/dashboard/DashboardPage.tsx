@@ -10,6 +10,7 @@ import { BrigadeComparison } from './BrigadeComparison';
 import { DailyProduction } from './DailyProduction';
 import { KpiCards } from './KpiCards';
 import { NormsTable } from './NormsTable';
+import { WarehouseCards } from './WarehouseCards';
 
 export default function DashboardPage() {
   const [ym, setYm] = useState(currentYearMonth);
@@ -40,6 +41,7 @@ export default function DashboardPage() {
             <BrigadeComparison brigades={data.brigades} extraBrigades={data.extraBrigades ?? []} />
             <DailyProduction daily={data.daily} />
           </div>
+          <WarehouseCards sales={data.sales} stock={data.stock} />
           <NormsTable norms={data.norms} />
         </div>
       )}

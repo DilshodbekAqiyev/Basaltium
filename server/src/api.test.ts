@@ -939,6 +939,19 @@ test('sales: nakladnoys take packs out of the stock, number per month, cancel pu
   assert.equal(list.data.totals.sales, 1);
   assert.equal(list.data.totals.packs, 3);
   assert.deepEqual(list.data.byCustomer.map((c) => [c.name, c.packs]), [['BOSHQA MCHJ', 3]]);
+
+  // The dashboard shows the month's nakladnoy sales and the stock; July 2028 is ahead, so the stock is that of its first day.
+  const dash = await admin.call<{
+    sales: { sales: number; packs: number; byCustomer: { name: string; packs: number }[]; byProduct: { packs: number }[] };
+    stock: { date: string; totals: { packs: number }; rows: { id: string; packs: number }[] };
+  }>('GET', '/dashboard?year=2028&month=7');
+  assert.equal(dash.status, 200, JSON.stringify(dash.error));
+  assert.deepEqual([dash.data.sales.sales, dash.data.sales.packs, dash.data.sales.byProduct[0].packs], [1, 3, 3], 'the cancelled one is not counted');
+  assert.deepEqual(dash.data.sales.byCustomer.map((c) => [c.name, c.packs]), [['BOSHQA MCHJ', 3]]);
+  assert.equal(dash.data.stock.date, '2028-07-01');
+  assert.equal(dash.data.stock.rows.find((r) => r.id === product)?.packs, 20);
+  const { stockDateOf } = await import('./services/stock.js');
+  assert.deepEqual([stockDateOf(2026, 12, '2026-12-09'), stockDateOf(2026, 11, '2026-12-09'), stockDateOf(2027, 1, '2026-12-09'), stockDateOf(2028, 2, '2030-01-01')], ['2026-12-09', '2026-11-30', '2027-01-01', '2028-02-29']);
   const meta = await sales.call<{ lookups: Record<string, { value: string; extra: string }[]>; products: { id: string }[] }>('GET', '/sales/meta');
   assert.ok(meta.data.products.some((p) => p.id === product));
   assert.deepEqual(meta.data.lookups.customer.find((c) => c.value === 'FAROVON INVEST TERMIZ MCHJ'), { value: 'FAROVON INVEST TERMIZ MCHJ', extra: 'TERMIZ' });

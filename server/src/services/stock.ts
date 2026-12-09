@@ -43,6 +43,18 @@ const sum = (values: readonly number[]): number => values.reduce((acc, v) => acc
 const soldIn = (cells: (number | null)[]): number => cells[0] ?? 0;
 const producedIn = (cells: (number | null)[]): number => sum(cells.slice(1).map((v) => v ?? 0));
 
+/**
+ * The day whose closing stock stands for a month: today while the month runs, its last day once it is over,
+ * its first day while it is still ahead.
+ */
+export function stockDateOf(year: number, month: number, today: string): string {
+  const prefix = `${year}-${String(month).padStart(2, '0')}`;
+  const current = today.slice(0, 7);
+  if (current === prefix) return today;
+  if (current < prefix) return `${prefix}-01`;
+  return `${prefix}-${String(new Date(Date.UTC(year, month, 0)).getUTCDate()).padStart(2, '0')}`;
+}
+
 export async function finishedGoodsStock(date: string): Promise<StockSheet> {
   const { year, month, day } = parseIsoDate(date);
   // The stock ledger, not the monthly report: its sales are the nakladnoys, so the report's own sales never touch stock.

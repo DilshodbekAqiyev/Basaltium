@@ -4,7 +4,7 @@ import { Types } from 'mongoose';
 import { lineFigures, saleNumber, type LookupKind } from '../domain/sales.js';
 import { AppError } from '../lib/http.js';
 import { Product } from '../models/Catalog.js';
-import { Counter, Lookup, type SaleRecord } from '../models/Sale.js';
+import { Counter, Lookup, Sale, type SaleRecord } from '../models/Sale.js';
 import { finishedGoodsStock } from './stock.js';
 
 type SaleDoc = SaleRecord & { _id: Types.ObjectId };
@@ -89,6 +89,55 @@ export function saleView(sale: SaleDoc, products: Map<string, ProductDoc>): Sale
       tons: lines.reduce((acc, l) => acc + l.tons, 0),
       amount: amounts.length ? amounts.reduce((acc, a) => acc + a, 0) : null,
     },
+  };
+}
+
+export interface SalesShare {
+  name: string;
+  packs: number;
+  m3: number;
+  tons: number;
+}
+
+/** What the dashboard shows of a month's nakladnoys (cancelled ones are left out). */
+export interface SalesOverview {
+  sales: number;
+  packs: number;
+  m3: number;
+  tons: number;
+  amount: number | null;
+  byProduct: SalesShare[];
+  /** The biggest buyers by volume. */
+  byCustomer: SalesShare[];
+}
+
+const TOP_CUSTOMERS = 5;
+
+function addShare(shares: Map<string, SalesShare>, name: string, packs: number, m3: number, tons: number): void {
+  const share = shares.get(name) ?? { name, packs: 0, m3: 0, tons: 0 };
+  shares.set(name, { name, packs: share.packs + packs, m3: share.m3 + m3, tons: share.tons + tons });
+}
+
+const byVolume = (shares: Map<string, SalesShare>): SalesShare[] => [...shares.values()].sort((a, b) => b.m3 - a.m3);
+
+export async function salesOverview(year: number, month: number): Promise<SalesOverview> {
+  const docs = await Sale.find({ year, month, status: 'active' }).lean();
+  const views = await viewsOf(docs);
+  const products = new Map<string, SalesShare>();
+  const customers = new Map<string, SalesShare>();
+  for (const sale of views) {
+    addShare(customers, sale.customer, sale.totals.packs, sale.totals.m3, sale.totals.tons);
+    for (const line of sale.lines) addShare(products, line.name, line.packs, line.m3, line.tons);
+  }
+  const amounts = views.map((s) => s.totals.amount).filter((a): a is number => a !== null);
+  return {
+    sales: views.length,
+    packs: views.reduce((acc, s) => acc + s.totals.packs, 0),
+    m3: views.reduce((acc, s) => acc + s.totals.m3, 0),
+    tons: views.reduce((acc, s) => acc + s.totals.tons, 0),
+    amount: amounts.length ? amounts.reduce((acc, a) => acc + a, 0) : null,
+    byProduct: byVolume(products),
+    byCustomer: byVolume(customers).slice(0, TOP_CUSTOMERS),
   };
 }
 

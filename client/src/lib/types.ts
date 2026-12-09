@@ -553,6 +553,22 @@ export interface DashboardDto {
   producedTonsWithExtras: number;
   daily: { date: string; tons: number; byBrigade: number[]; extraByBrigade: number[] }[];
   norms: { id: string; name: string; unit: string; norm: number | null; actual: number | null }[];
+  /** The month's nakladnoy sales (cancelled ones left out). */
+  sales: {
+    sales: number;
+    packs: number;
+    m3: number;
+    tons: number;
+    amount: number | null;
+    byProduct: { name: string; packs: number; m3: number; tons: number }[];
+    byCustomer: { name: string; packs: number; m3: number; tons: number }[];
+  };
+  /** Finished goods in the warehouse at the end of `date` (today while the month runs, else its last or first day). */
+  stock: {
+    date: string;
+    totals: { packs: number; m3: number; tons: number };
+    rows: { id: string; name: string; packs: number; m3: number; tons: number }[];
+  };
   current: { date: string; shift: Shift; brigade: BrigadeNumber | null };
   locked: boolean;
 }
