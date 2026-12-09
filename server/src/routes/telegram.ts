@@ -19,6 +19,7 @@ import {
   registerWebhook,
   remindUnmarkedAttendance,
   telegramEnabled,
+  testBot,
   webhookUrl,
 } from '../services/telegram.js';
 import { assertCanWrite } from './attendance.js';
@@ -99,6 +100,16 @@ telegramRouter.post('/webhook/register', requireSuperadmin, async (req, res) => 
   if (!reply.ok) throw new AppError('VALIDATION', reply.description ?? 'Webhook ulanmadi');
   await audit(currentUser(req), 'update', 'telegram-webhook', { url });
   ok(res, { url });
+});
+
+/** Superadmin's bot check: token, webhook, a test message to the own chat and the cron secret. */
+telegramRouter.post('/test', requireSuperadmin, async (req, res) => {
+  const user = currentUser(req);
+  const row = await User.findById(user.id).select('telegramChatId').lean();
+  const checks = await testBot(row?.telegramChatId || null, req.get('host') ?? '');
+  const allOk = checks.every((c) => c.ok);
+  await audit(user, 'test', 'telegram', { ok: allOk });
+  ok(res, { ok: allOk, checks });
 });
 
 /** A worker of a brigade the signed-in user may edit (its own brigadier, or the superadmin). */

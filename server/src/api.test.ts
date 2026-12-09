@@ -1047,13 +1047,16 @@ test('telegram: link, sign in with it, shift reminder to the brigadier, brigadie
   const webhookSecret = createHash('sha256').update(`telegram-webhook:${config.jwtSecret}`).digest('hex');
 
   const sent: { method: string; body: Record<string, unknown> }[] = [];
+  /** Canned answers of the fake Telegram API by method name; everything else answers `ok`. */
+  const replies: Record<string, object> = {};
   const realFetch = globalThis.fetch;
   globalThis.fetch = ((input: Parameters<typeof fetch>[0], init?: Parameters<typeof fetch>[1]) => {
     const url = String(input instanceof Request ? input.url : input);
     if (!url.startsWith('https://api.telegram.org/')) return realFetch(input, init);
     const body = init?.body instanceof FormData ? Object.fromEntries(init.body.entries()) : (JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>);
     sent.push({ method: url.split('/').pop() ?? '', body });
-    return Promise.resolve(new Response(JSON.stringify({ ok: true, result: {} }), { headers: { 'content-type': 'application/json' } }));
+    const reply = replies[url.split('/').pop() ?? ''] ?? { ok: true, result: {} };
+    return Promise.resolve(new Response(JSON.stringify(reply), { headers: { 'content-type': 'application/json' } }));
   }) as typeof fetch;
   const webhook = (update: object, secret = webhookSecret) =>
     fetch(`${base}/telegram/webhook`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-telegram-bot-api-secret-token': secret }, body: JSON.stringify(update) });
@@ -1146,6 +1149,29 @@ test('telegram: link, sign in with it, shift reminder to the brigadier, brigadie
     const restored = parseDump(readBackup(file, 'backup-password-for-tests'));
     assert.ok((restored.get('users') ?? []).some((u) => u.username === 'tg3'), 'users are in the dump');
     assert.ok(!restored.has('telegramtokens') && !restored.has('reminderlogs'), 'short-lived collections are skipped');
+
+    // the superadmin's bot check: token, webhook, a test message to the own chat, the cron secret
+    type Check = { id: string; ok: boolean; detail: string };
+    const runTest = async () => (await admin.call<{ ok: boolean; checks: Check[] }>('POST', '/telegram/test')).data;
+    const okOf = (result: { checks: Check[] }, id: string) => result.checks.find((c) => c.id === id)?.ok;
+    assert.equal((await brig.call('POST', '/telegram/test')).status, 403, 'only the superadmin tests the bot');
+    const host = new URL(base).host;
+    replies.getMe = { ok: true, result: { username: 'basalt_test_bot' } };
+    const unhooked = await runTest();
+    assert.deepEqual([unhooked.ok, okOf(unhooked, 'token'), okOf(unhooked, 'webhook'), okOf(unhooked, 'message')], [false, true, false, true], 'no webhook yet');
+    replies.getWebhookInfo = { ok: true, result: { url: `https://${host}/api/telegram/webhook`, pending_update_count: 0 } };
+    const healthy = await runTest();
+    assert.deepEqual([healthy.ok, healthy.checks.length], [true, 4]);
+    assert.ok(textTo('777').some((t) => t.includes('test xabari')), 'the test message reached the superadmin chat');
+    replies.getWebhookInfo = { ok: true, result: { url: `https://${host}/api/telegram/webhook`, last_error_date: Math.floor(Date.now() / 1000), last_error_message: 'Connection timed out' } };
+    const failing = await runTest();
+    assert.equal(okOf(failing, 'webhook'), false);
+    assert.match(failing.checks.find((c) => c.id === 'webhook')?.detail ?? '', /Connection timed out/);
+    replies.getWebhookInfo = { ok: true, result: { url: 'https://elsewhere.example/api/telegram/webhook' } };
+    assert.equal(okOf(await runTest(), 'webhook'), false, 'connected to another address');
+    replies.getMe = { ok: false, description: 'Unauthorized' };
+    const badToken = await runTest();
+    assert.deepEqual([badToken.ok, badToken.checks.length, badToken.checks[0].detail], [false, 1, 'Unauthorized']);
   } finally {
     globalThis.fetch = realFetch;
     delete process.env.BACKUP_PASSWORD;

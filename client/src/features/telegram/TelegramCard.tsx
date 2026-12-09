@@ -1,4 +1,4 @@
-import { ExternalLink, Loader2, Send } from 'lucide-react';
+import { CheckCircle2, ExternalLink, Loader2, Send, XCircle } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { Badge } from '@/components/ui/badge';
@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { useAuth } from '@/features/auth/useAuth';
 import { errorMessage } from '@/lib/api';
-import { useRegisterWebhook, useTelegramLink, useTelegramStatus, useTelegramUnlink } from './api';
+import { useRegisterWebhook, useTelegramLink, useTelegramStatus, useTelegramUnlink, useTestBot } from './api';
 
 /** Profile card: link the own Telegram (reminders, sign-in) and, for the superadmin, connect the bot's webhook. */
 export function TelegramCard() {
@@ -15,6 +15,7 @@ export function TelegramCard() {
   const link = useTelegramLink();
   const unlink = useTelegramUnlink();
   const register = useRegisterWebhook();
+  const test = useTestBot();
   const [url, setUrl] = useState<string | null>(null);
   const isAdmin = user.role === 'superadmin';
 
@@ -91,6 +92,37 @@ export function TelegramCard() {
               {register.isPending && <Loader2 className="animate-spin" />}
               {status.webhook ? "Botni qayta ulash" : 'Botni saytga ulash'}
             </Button>
+            <div className="grid gap-2 border-t pt-3">
+              <p className="text-muted-foreground">Botni sinash: token, webhook va o'zingizning Telegramingizga test xabari tekshiriladi.</p>
+              <Button
+                variant="outline"
+                className="h-10 w-fit"
+                disabled={test.isPending}
+                onClick={() => test.mutate(undefined, { onError: (error) => toast.error(errorMessage(error)) })}
+              >
+                {test.isPending ? <Loader2 className="animate-spin" /> : <Send />}
+                Botni sinash
+              </Button>
+              {test.data && (
+                <ul className="grid gap-2" aria-live="polite">
+                  {test.data.checks.map((check) => (
+                    <li key={check.id} className="flex items-start gap-2">
+                      {check.ok ? (
+                        <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-primary" aria-label="Ishlayapti" />
+                      ) : (
+                        <XCircle className="mt-0.5 size-4 shrink-0 text-destructive" aria-label="Xato" />
+                      )}
+                      <span>
+                        <span className="font-medium">{check.title}.</span> <span className="text-muted-foreground">{check.detail}</span>
+                      </span>
+                    </li>
+                  ))}
+                  <li className={test.data.ok ? 'font-medium text-foreground' : 'font-medium text-destructive'}>
+                    {test.data.ok ? "Bot to'liq ishlayapti" : 'Botda muammo bor'}
+                  </li>
+                </ul>
+              )}
+            </div>
           </div>
         )}
       </CardContent>

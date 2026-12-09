@@ -100,6 +100,58 @@ export async function webhookUrl(): Promise<string | null> {
   return info.result?.url || null;
 }
 
+export interface BotCheck {
+  id: 'token' | 'webhook' | 'message' | 'cron';
+  title: string;
+  ok: boolean;
+  detail: string;
+}
+
+/** A delivery error older than this is stale: Telegram keeps the last error until the next successful delivery. */
+const STALE_WEBHOOK_ERROR_MS = 60 * 60_000;
+
+/**
+ * Diagnoses the bot end to end for the superadmin: the token works, Telegram posts updates to this site without errors,
+ * a message reaches the superadmin's linked chat and the cron secret is set (reminders and backups depend on it).
+ */
+export async function testBot(chatId: string | null, host: string, now: Date = new Date()): Promise<BotCheck[]> {
+  if (!telegramEnabled()) {
+    return [{ id: 'token', title: 'Bot tokeni', ok: false, detail: "TELEGRAM_BOT_TOKEN o'rnatilmagan" }];
+  }
+  const me = await callApi<{ username?: string }>('getMe', {});
+  const token: BotCheck = me.ok
+    ? { id: 'token', title: 'Bot tokeni', ok: true, detail: `@${me.result?.username ?? '?'} ishlayapti` }
+    : { id: 'token', title: 'Bot tokeni', ok: false, detail: me.description ?? 'Telegram javob bermadi' };
+  if (!me.ok) return [token];
+
+  const info = await callApi<{ url?: string; pending_update_count?: number; last_error_date?: number; last_error_message?: string }>('getWebhookInfo', {});
+  const hook = info.result;
+  let webhook: BotCheck;
+  if (!info.ok) webhook = { id: 'webhook', title: 'Webhook', ok: false, detail: info.description ?? 'Webhook holati olinmadi' };
+  else if (!hook?.url) webhook = { id: 'webhook', title: 'Webhook', ok: false, detail: "Bot saytga ulanmagan: «Botni saytga ulash» tugmasini bosing" };
+  else if (new URL(hook.url).host !== host) webhook = { id: 'webhook', title: 'Webhook', ok: false, detail: `Bot boshqa manzilga ulangan: ${hook.url}` };
+  else if (hook.last_error_message && now.getTime() - (hook.last_error_date ?? 0) * 1000 < STALE_WEBHOOK_ERROR_MS) {
+    webhook = { id: 'webhook', title: 'Webhook', ok: false, detail: `Telegram saytga yubora olmayapti: ${hook.last_error_message}` };
+  } else {
+    webhook = { id: 'webhook', title: 'Webhook', ok: true, detail: `Ulangan, navbatda ${hook.pending_update_count ?? 0} ta xabar` };
+  }
+
+  let message: BotCheck;
+  if (!chatId) {
+    message = { id: 'message', title: 'Xabar yuborish', ok: false, detail: "Telegram profilga ulanmagan: avval «Telegramni ulash» tugmasini bosing" };
+  } else {
+    const sent = await callApi('sendMessage', { chat_id: chatId, text: '✅ Basaltium: test xabari. Bot ishlayapti.' });
+    message = sent.ok
+      ? { id: 'message', title: 'Xabar yuborish', ok: true, detail: "Test xabari Telegram'ingizga yuborildi" }
+      : { id: 'message', title: 'Xabar yuborish', ok: false, detail: sent.description ?? 'Xabar yuborilmadi' };
+  }
+
+  const cron: BotCheck = config.cronSecret
+    ? { id: 'cron', title: 'Cron (eslatma va zaxira)', ok: true, detail: "CRON_SECRET o'rnatilgan" }
+    : { id: 'cron', title: 'Cron (eslatma va zaxira)', ok: false, detail: "CRON_SECRET o'rnatilmagan: tabel eslatmasi va zaxira nusxa ishlamaydi" };
+  return [token, webhook, message, cron];
+}
+
 const digest = (token: string): string => createHash('sha256').update(token).digest('hex');
 
 async function createToken(kind: TelegramTokenKind, ref: string | null, info = ''): Promise<string> {

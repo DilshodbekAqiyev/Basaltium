@@ -50,6 +50,23 @@ export function useRegisterWebhook() {
   });
 }
 
+export interface BotCheck {
+  id: 'token' | 'webhook' | 'message' | 'cron';
+  title: string;
+  ok: boolean;
+  detail: string;
+}
+
+export interface BotTestResult {
+  ok: boolean;
+  checks: BotCheck[];
+}
+
+/** Superadmin: checks the bot end to end and sends a test message to the own Telegram. */
+export function useTestBot() {
+  return useMutation({ mutationFn: () => api.post<BotTestResult>('/telegram/test') });
+}
+
 export function useWorkerInvite() {
   return useMutation({ mutationFn: (workerId: string) => api.post<{ url: string }>(`/telegram/workers/${workerId}/link`) });
 }
