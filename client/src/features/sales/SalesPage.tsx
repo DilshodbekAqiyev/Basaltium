@@ -1,0 +1,223 @@
+import { Ban, Download, Pencil, Plus } from 'lucide-react';
+import { useState } from 'react';
+import { toast } from 'sonner';
+import { ConfirmDialog } from '@/components/common/ConfirmDialog';
+import { MonthPicker } from '@/components/common/MonthPicker';
+import { PageHeader } from '@/components/common/PageHeader';
+import { EmptyState, ErrorState, TableSkeleton } from '@/components/common/States';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { useAuth } from '@/features/auth/useAuth';
+import { errorMessage } from '@/lib/api';
+import { currentYearMonth, formatDateShort, todayYmd } from '@/lib/dates';
+import { formatNumber } from '@/lib/format';
+import type { SaleDto, SaleSummaryDto } from '@/lib/types';
+import { downloadNakladnoy, useCancelSale, useSaleMeta, useSales } from './api';
+import { SaleDialog } from './SaleDialog';
+
+const money = (value: number | null): string => (value === null ? '—' : formatNumber(value, 0));
+
+type DialogState = { sale: SaleDto | null } | null;
+
+function SummaryTable({ title, rows }: { title: string; rows: SaleSummaryDto[] }) {
+  return (
+    <div className="overflow-x-auto rounded-xl border">
+      <Table>
+        <TableHeader>
+          <TableRow className="bg-muted/50">
+            <TableHead className="pl-3">{title}</TableHead>
+            <TableHead className="text-right">Nakladnoy</TableHead>
+            <TableHead className="text-right">Pachka</TableHead>
+            <TableHead className="text-right">m³</TableHead>
+            <TableHead className="text-right">Tonna</TableHead>
+            <TableHead className="pr-3 text-right">Summa</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {rows.map((r) => (
+            <TableRow key={r.key}>
+              <TableCell className="pl-3">{r.name}</TableCell>
+              <TableCell className="num text-right">{r.sales}</TableCell>
+              <TableCell className="num text-right">{formatNumber(r.packs, 0)}</TableCell>
+              <TableCell className="num text-right">{formatNumber(r.m3, 3, 3)}</TableCell>
+              <TableCell className="num text-right">{formatNumber(r.tons, 3)}</TableCell>
+              <TableCell className="num pr-3 text-right">{money(r.amount)}</TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </div>
+  );
+}
+
+/** The month's sales: who bought what, how much was sold, the nakladnoy of each sale as an Excel file. */
+export default function SalesPage() {
+  const { canEditSales } = useAuth();
+  const [ym, setYm] = useState(currentYearMonth);
+  const [dialog, setDialog] = useState<DialogState>(null);
+  const [toCancel, setToCancel] = useState<SaleDto | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const sales = useSales(ym.year, ym.month);
+  const meta = useSaleMeta();
+  const cancel = useCancelSale();
+  const data = sales.data;
+  const canWrite = canEditSales && data !== undefined && !data.locked;
+
+  const download = async (sale: SaleDto) => {
+    setBusyId(sale.id);
+    try {
+      await downloadNakladnoy(sale);
+    } catch (e) {
+      toast.error(errorMessage(e));
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const confirmCancel = () => {
+    if (!toCancel) return;
+    cancel.mutate(toCancel.id, {
+      onSuccess: () => toast.success('Sotuv bekor qilindi, pachkalar omborga qaytdi'),
+      onError: (e) => toast.error(errorMessage(e)),
+    });
+    setToCancel(null);
+  };
+
+  return (
+    <div>
+      <PageHeader title="Sotuv" description="Sotilgan tayyor mahsulot: kim olgan, qancha, qaysi mashinada. Har bir sotuv uchun nakladnoy Excel faylda yuklab olinadi." />
+      <div className="grid gap-4">
+        <div className="flex flex-wrap items-center gap-3 rounded-xl border bg-card p-3">
+          <MonthPicker value={ym} onChange={setYm} />
+          {data?.locked && <Badge variant="secondary">Oy yopilgan</Badge>}
+          {canEditSales && (
+            <Button className="ml-auto" disabled={!canWrite || !meta.data} onClick={() => setDialog({ sale: null })}>
+              <Plus /> Yangi sotuv
+            </Button>
+          )}
+        </div>
+
+        {!sales.error && sales.isLoading && <TableSkeleton rows={8} cols={9} />}
+        {sales.error && <ErrorState error={sales.error} onRetry={() => void sales.refetch()} />}
+        {data && (
+          <>
+            <p className="text-sm text-muted-foreground">
+              {data.totals.sales} ta nakladnoy · {formatNumber(data.totals.packs, 0)} pachka · {formatNumber(data.totals.m3, 3, 3)} m³ · {formatNumber(data.totals.tons, 3)} tonna
+            </p>
+            {data.sales.length === 0 ? (
+              <EmptyState title="Bu oyda sotuv yo'q" description={canWrite ? "«Yangi sotuv» tugmasi bilan nakladnoy kiriting." : undefined} />
+            ) : (
+              <div className="overflow-x-auto rounded-xl border">
+                <Table>
+                  <TableHeader>
+                    <TableRow className="bg-muted/50">
+                      <TableHead className="pl-3">№</TableHead>
+                      <TableHead>Sana</TableHead>
+                      <TableHead>Xaridor</TableHead>
+                      <TableHead>Mahsulot</TableHead>
+                      <TableHead className="text-right">Pachka</TableHead>
+                      <TableHead className="text-right">m³</TableHead>
+                      <TableHead className="text-right">Tonna</TableHead>
+                      <TableHead className="text-right">Summa</TableHead>
+                      <TableHead>Mashina / haydovchi</TableHead>
+                      <TableHead className="pr-3 text-right">Amallar</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {data.sales.map((s) => (
+                      <TableRow key={s.id} className={s.status === 'cancelled' ? 'text-muted-foreground line-through' : undefined}>
+                        <TableCell className="num pl-3">{s.number || '—'}</TableCell>
+                        <TableCell className="num whitespace-nowrap">{formatDateShort(s.date)}</TableCell>
+                        <TableCell>
+                          <div>{s.customer}</div>
+                          {s.customerAddress && <div className="text-xs text-muted-foreground">{s.customerAddress}</div>}
+                        </TableCell>
+                        <TableCell>
+                          {s.lines.map((l) => (
+                            <div key={l.product} className="whitespace-nowrap">
+                              {l.name} <span className="num">× {formatNumber(l.packs, 0)}</span>
+                            </div>
+                          ))}
+                        </TableCell>
+                        <TableCell className="num text-right">{formatNumber(s.totals.packs, 0)}</TableCell>
+                        <TableCell className="num text-right">{formatNumber(s.totals.m3, 3, 3)}</TableCell>
+                        <TableCell className="num text-right">{formatNumber(s.totals.tons, 3)}</TableCell>
+                        <TableCell className="num text-right">{money(s.totals.amount)}</TableCell>
+                        <TableCell>
+                          <div>{s.vehicle || '—'}</div>
+                          {s.driver && <div className="text-xs text-muted-foreground">{s.driver}</div>}
+                        </TableCell>
+                        <TableCell className="pr-3">
+                          <div className="flex justify-end gap-1">
+                            {s.status === 'cancelled' ? (
+                              <Badge variant="outline">Bekor qilingan</Badge>
+                            ) : s.adopted ? (
+                              <Badge variant="outline">Kunlik formadan</Badge>
+                            ) : (
+                              <>
+                                <Button variant="ghost" size="icon" aria-label="Nakladnoyni yuklab olish (Excel)" disabled={busyId === s.id} onClick={() => void download(s)}>
+                                  <Download />
+                                </Button>
+                                {canWrite && (
+                                  <>
+                                    <Button variant="ghost" size="icon" aria-label="Tahrirlash" disabled={!meta.data} onClick={() => setDialog({ sale: s })}>
+                                      <Pencil />
+                                    </Button>
+                                    <Button variant="ghost" size="icon" aria-label="Bekor qilish" onClick={() => setToCancel(s)}>
+                                      <Ban />
+                                    </Button>
+                                  </>
+                                )}
+                              </>
+                            )}
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                  <TableFooter>
+                    <TableRow>
+                      <TableCell colSpan={4} className="pl-3 font-medium">
+                        Jami (bekor qilinmaganlar)
+                      </TableCell>
+                      <TableCell className="num text-right font-medium">{formatNumber(data.totals.packs, 0)}</TableCell>
+                      <TableCell className="num text-right font-medium">{formatNumber(data.totals.m3, 3, 3)}</TableCell>
+                      <TableCell className="num text-right font-medium">{formatNumber(data.totals.tons, 3)}</TableCell>
+                      <TableCell colSpan={3} />
+                    </TableRow>
+                  </TableFooter>
+                </Table>
+              </div>
+            )}
+            {data.byCustomer.length > 0 && (
+              <div className="grid gap-4 xl:grid-cols-2">
+                <SummaryTable title="Kim qancha olgan" rows={data.byCustomer} />
+                <SummaryTable title="Nima qancha sotilgan" rows={data.byProduct} />
+              </div>
+            )}
+          </>
+        )}
+      </div>
+
+      {dialog && meta.data && (
+        <SaleDialog
+          key={dialog.sale?.id ?? 'new'}
+          sale={dialog.sale}
+          defaultDate={todayYmd()}
+          meta={meta.data}
+          onOpenChange={(open) => !open && setDialog(null)}
+        />
+      )}
+      <ConfirmDialog
+        open={toCancel !== null}
+        onOpenChange={(open) => !open && setToCancel(null)}
+        title="Sotuvni bekor qilish"
+        description={toCancel && `Nakladnoy ${toCancel.number} · ${toCancel.customer} · ${formatNumber(toCancel.totals.packs, 0)} pachka. Pachkalar omborga qaytadi, nakladnoy raqami saqlanib qoladi.`}
+        confirmLabel="Bekor qilish"
+        isDestructive
+        onConfirm={confirmCancel}
+      />
+    </div>
+  );
+}

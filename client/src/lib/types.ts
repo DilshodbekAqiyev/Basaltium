@@ -287,6 +287,90 @@ export interface WarehouseDayDto {
   product_sale: QtyMap;
   /** Raw materials whose intake that day comes from the receipts ledger (read-only in the daily form). */
   receipted: string[];
+  /** Finished products whose sales that day come from nakladnoys (read-only in the daily form). */
+  sold: string[];
+}
+
+export interface SaleLineDto {
+  product: string;
+  name: string;
+  perPack: number;
+  packs: number;
+  price: number | null;
+  m3: number;
+  tons: number;
+  amount: number | null;
+}
+
+export interface SaleTotalsDto {
+  packs: number;
+  m3: number;
+  tons: number;
+  amount: number | null;
+}
+
+/** One nakladnoy (a sale to one buyer, on one vehicle). */
+export interface SaleDto {
+  id: string;
+  number: string;
+  date: string;
+  status: 'active' | 'cancelled';
+  /** Created from a quantity typed into the daily warehouse form: it has no buyer details and no nakladnoy. */
+  adopted: boolean;
+  customer: string;
+  customerAddress: string;
+  transport: string;
+  vehicle: string;
+  driver: string;
+  driverPhone: string;
+  guard: string;
+  receiver: string;
+  handedBy: string;
+  note: string;
+  lines: SaleLineDto[];
+  totals: SaleTotalsDto;
+}
+
+export interface SaleSummaryDto extends SaleTotalsDto {
+  key: string;
+  name: string;
+  sales: number;
+}
+
+export interface SaleListDto {
+  year: number;
+  month: number;
+  locked: boolean;
+  sales: SaleDto[];
+  totals: SaleTotalsDto & { sales: number };
+  byCustomer: SaleSummaryDto[];
+  byProduct: SaleSummaryDto[];
+}
+
+export const LOOKUP_KINDS = ['customer', 'transport', 'vehicle', 'driver', 'guard', 'receiver', 'keeper'] as const;
+export type LookupKind = (typeof LOOKUP_KINDS)[number];
+export type SaleLookups = Record<LookupKind, { value: string; extra: string }[]>;
+
+export interface SaleMetaDto {
+  products: ProductDto[];
+  lookups: SaleLookups;
+  defaultKeeper: string;
+  maxLines: number;
+}
+
+export interface SaleInput {
+  date: string;
+  customer: string;
+  customerAddress: string;
+  transport: string;
+  vehicle: string;
+  driver: string;
+  driverPhone: string;
+  guard: string;
+  receiver: string;
+  handedBy: string;
+  note: string;
+  lines: { product: string; packs: number; price: number | null }[];
 }
 
 export interface ReceiptDto {

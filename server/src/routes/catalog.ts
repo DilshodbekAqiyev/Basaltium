@@ -155,7 +155,8 @@ catalogRouter.put('/raws/norms', requireSuperadmin, async (req, res) => {
 // ---- products ----
 // Any signed-in user may add a grade; an existing active one with the same dimensions is
 // returned instead (200) so the shared catalog never gets duplicates.
-catalogRouter.post('/products', requireRole('superadmin', 'brigadier'), async (req, res) => {
+// The warehouse and sales sides add a grade that is missing from the sale form's list.
+catalogRouter.post('/products', requireRole('superadmin', 'brigadier', 'warehouse', 'sales'), async (req, res) => {
   const parsed = parse(productSchema, req.body);
   // Placement and visibility stay superadmin decisions: a brigadier's grade is appended, active.
   const user = currentUser(req);

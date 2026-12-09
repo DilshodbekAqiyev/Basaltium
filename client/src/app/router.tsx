@@ -10,6 +10,7 @@ import {
   MonthlyReportPage,
   NormsPage,
   ProfilePage,
+  SalesPage,
   SchedulePage,
   SettingsPage,
   ShiftEntryPage,
@@ -71,7 +72,10 @@ export const router = createBrowserRouter([
       },
       {
         element: <RequireRole roles={STOCK_VIEW} />,
-        children: [{ path: 'stock', element: <StockPage /> }],
+        children: [
+          { path: 'stock', element: <StockPage /> },
+          { path: 'sales', element: <SalesPage /> },
+        ],
       },
       {
         element: <RequireRole roles={ADMIN} />,

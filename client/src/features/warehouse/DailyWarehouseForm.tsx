@@ -123,11 +123,11 @@ export function DailyWarehouseForm({ day, raws, products, rawHeader, productHead
                   key={p.id}
                   id={`sale-${p.id}`}
                   name={p.name}
-                  meta={`${p.perPack} dona/pachka`}
+                  meta={day.sold.includes(p.id) ? "Nakladnoylar (Sotuv sahifasi) bo'yicha hisoblanadi" : `${p.perPack} dona/pachka`}
                   unit="pachka"
                   value={form.values.sale[p.id] ?? ''}
                   onChange={(v) => handleChange('sale', p.id, v)}
-                  readOnly={salesReadOnly}
+                  readOnly={salesReadOnly || day.sold.includes(p.id)}
                 />
               ))}
             </ul>

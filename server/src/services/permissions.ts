@@ -81,3 +81,12 @@ export function canWriteWarehouse(user: Pick<SessionUser, 'role'>, monthLocked: 
 export function canWriteProductSales(user: Pick<SessionUser, 'role'>): boolean {
   return user.role === 'superadmin';
 }
+
+/** Sales (nakladnoy): the superadmin, the warehouse manager and the sales department record, edit and cancel them. */
+export function canWriteSales(user: Pick<SessionUser, 'role'>, monthLocked: boolean): Decision {
+  if (monthLocked) return deny("Bu oy yopilgan. O'zgartirish uchun superadmin oyni ochishi kerak");
+  if (user.role !== 'superadmin' && user.role !== 'warehouse' && user.role !== 'sales') {
+    return deny("Sotuvni faqat admin, ombor mudiri va sotuv bo'limi kiritadi");
+  }
+  return allow;
+}

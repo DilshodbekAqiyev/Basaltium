@@ -39,7 +39,7 @@ export function RequireCommonAccess() {
   const { data: user } = useMe();
   const sandboxed = useIsSandboxed(user);
   if (user?.role === 'hr') return <Navigate to="/attendance" replace />;
-  if (user?.role === 'sales') return <Navigate to="/stock" replace />;
+  if (user?.role === 'sales') return <Navigate to="/sales" replace />;
   if (sandboxed) return <Navigate to="/shift" replace />;
   return <Outlet />;
 }

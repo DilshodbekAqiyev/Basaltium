@@ -1,0 +1,240 @@
+// Sales (товар накладная): who bought what, how much, on which vehicle. An active sale takes its packs out of the
+// finished-goods stock through the day's `product_sale` entry; cancelling puts them back.
+import { Router } from 'express';
+import { Types } from 'mongoose';
+import { z } from 'zod';
+import { buildNakladnoyWorkbook } from '../export/nakladnoy.js';
+import { parseIsoDate } from '../domain/time.js';
+import { currentUser, type SessionUser } from '../lib/auth.js';
+import { AppError, ok, parse } from '../lib/http.js';
+import { Sale } from '../models/Sale.js';
+import { audit } from '../services/audit.js';
+import { listProducts } from '../services/catalog.js';
+import { canWriteSales } from '../services/permissions.js';
+import { isMonthLocked } from '../services/reports.js';
+import {
+  adoptManualSales,
+  assertStock,
+  listLookups,
+  nextNumber,
+  rememberLookups,
+  syncProductSales,
+  viewsOf,
+  type LookupValue,
+  type SaleView,
+} from '../services/sales.js';
+import { getSettings } from '../services/settings.js';
+import { dateSchema, objectIdSchema, yearMonthSchema } from './schemas.js';
+import { assertItemsExist } from './shifts.js';
+
+export const salesRouter = Router();
+
+/** One nakladnoy has to fit a single sheet (two copies of it on one A4 page). */
+const MAX_LINES = 12;
+const MAX_PACKS = 1_000_000;
+
+const text = (max: number) => z.string().trim().max(max, `Matn ${max} belgidan oshmasin`).default('');
+
+const lineSchema = z.object({
+  product: objectIdSchema,
+  packs: z.number().int("Pachka soni butun bo'lsin").min(1, "Pachka soni 1 dan kam bo'lmasin").max(MAX_PACKS),
+  price: z.number().finite().min(0, "Narx manfiy bo'lmasin").max(1e9).nullable().default(null),
+});
+
+const saleBody = z.object({
+  date: dateSchema,
+  customer: z.string().trim().min(1, 'Xaridor nomini kiriting').max(160),
+  customerAddress: text(200),
+  transport: text(60),
+  vehicle: text(60),
+  driver: text(100),
+  driverPhone: text(40),
+  guard: text(100),
+  receiver: text(100),
+  handedBy: text(100),
+  note: text(500),
+  lines: z
+    .array(lineSchema)
+    .min(1, "Kamida bitta mahsulot kiriting")
+    .max(MAX_LINES, `Bitta nakladnoyda ${MAX_LINES} tadan ortiq mahsulot bo'lmasin (bir varaqqa sig'ishi uchun)`)
+    .refine((lines) => new Set(lines.map((l) => l.product)).size === lines.length, 'Bir mahsulot ikki marta kiritilgan'),
+});
+
+type SaleBody = z.infer<typeof saleBody>;
+
+const idParams = z.object({ id: objectIdSchema });
+
+async function assertWritable(user: SessionUser, date: string): Promise<{ year: number; month: number }> {
+  const { year, month } = parseIsoDate(date);
+  const locked = await isMonthLocked(year, month);
+  const decision = canWriteSales(user, locked);
+  if (!decision.allowed) throw new AppError(locked ? 'LOCKED' : 'FORBIDDEN', decision.reason ?? 'Ruxsat yo‘q');
+  return { year, month };
+}
+
+const packsOf = (lines: { product: string | Types.ObjectId; packs: number }[]): Map<string, number> =>
+  new Map(lines.map((l) => [String(l.product), l.packs]));
+
+const lookupsOf = (b: SaleBody): LookupValue[] => [
+  { kind: 'customer', value: b.customer, extra: b.customerAddress },
+  { kind: 'transport', value: b.transport },
+  { kind: 'vehicle', value: b.vehicle },
+  { kind: 'driver', value: b.driver, extra: b.driverPhone },
+  { kind: 'guard', value: b.guard },
+  { kind: 'receiver', value: b.receiver },
+  { kind: 'keeper', value: b.handedBy },
+];
+
+async function loadView(id: string): Promise<SaleView> {
+  const doc = await Sale.findById(id).lean();
+  if (!doc) throw new AppError('NOT_FOUND', 'Sotuv topilmadi');
+  return (await viewsOf([doc]))[0];
+}
+
+// What the sale form needs: the sellable grades and the values picked from earlier sales.
+salesRouter.get('/meta', async (_req, res) => {
+  const [products, lookups, settings] = await Promise.all([listProducts(), listLookups(), getSettings()]);
+  ok(res, {
+    products: products.filter((p) => p.active && !p.testOnly),
+    lookups,
+    defaultKeeper: settings.warehouse.productManagerName,
+    maxLines: MAX_LINES,
+  });
+});
+
+interface Summary {
+  key: string;
+  name: string;
+  sales: number;
+  packs: number;
+  m3: number;
+  tons: number;
+  amount: number | null;
+}
+
+function summarize(sales: SaleView[], keyOf: (s: SaleView) => { key: string; name: string; packs: number; m3: number; tons: number; amount: number | null }[]): Summary[] {
+  const byKey = new Map<string, Summary>();
+  for (const sale of sales) {
+    for (const part of keyOf(sale)) {
+      const row = byKey.get(part.key) ?? { key: part.key, name: part.name, sales: 0, packs: 0, m3: 0, tons: 0, amount: null };
+      row.sales += 1;
+      row.packs += part.packs;
+      row.m3 += part.m3;
+      row.tons += part.tons;
+      if (part.amount !== null) row.amount = (row.amount ?? 0) + part.amount;
+      byKey.set(part.key, row);
+    }
+  }
+  return [...byKey.values()].sort((a, b) => b.m3 - a.m3);
+}
+
+// The month's sales with the figures the warehouse manager reads: how much was sold, to whom, of which grade.
+salesRouter.get('/', async (req, res) => {
+  const { year, month } = parse(yearMonthSchema, req.query);
+  const docs = await Sale.find({ year, month }).sort({ date: -1, seq: -1, createdAt: -1 }).lean();
+  const sales = await viewsOf(docs);
+  const active = sales.filter((s) => s.status === 'active');
+  const wholeSale = (s: SaleView) => [{ key: s.customer, name: s.customer, ...s.totals }];
+  const perProduct = (s: SaleView) => s.lines.map((l) => ({ key: l.product, name: l.name, packs: l.packs, m3: l.m3, tons: l.tons, amount: l.amount }));
+  ok(res, {
+    year,
+    month,
+    locked: await isMonthLocked(year, month),
+    sales,
+    totals: {
+      sales: active.length,
+      packs: active.reduce((acc, s) => acc + s.totals.packs, 0),
+      m3: active.reduce((acc, s) => acc + s.totals.m3, 0),
+      tons: active.reduce((acc, s) => acc + s.totals.tons, 0),
+    },
+    byCustomer: summarize(active, wholeSale),
+    byProduct: summarize(active, perProduct),
+  });
+});
+
+salesRouter.get('/:id', async (req, res) => {
+  const { id } = parse(idParams, req.params);
+  ok(res, await loadView(id));
+});
+
+// The nakladnoy as an Excel sheet: two copies on one A4 page.
+salesRouter.get('/:id/export', async (req, res) => {
+  const { id } = parse(idParams, req.params);
+  const sale = await loadView(id);
+  if (sale.adopted) throw new AppError('VALIDATION', "Kunlik formadan olingan sotuvga nakladnoy yo'q");
+  const buffer = await buildNakladnoyWorkbook(sale);
+  await audit(currentUser(req), 'export', 'sale', { id, number: sale.number });
+  res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  res.setHeader('Content-Disposition', `attachment; filename="nakladnoy_${sale.number.replace('/', '-')}.xlsx"`);
+  res.setHeader('Cache-Control', 'no-store');
+  res.send(buffer);
+});
+
+const storedFields = (body: SaleBody, handedBy: string) => ({
+  ...body,
+  handedBy,
+  lines: body.lines.map((l) => ({ product: new Types.ObjectId(l.product), packs: l.packs, price: l.price })),
+});
+
+salesRouter.post('/', async (req, res) => {
+  const body = parse(saleBody, req.body);
+  const user = currentUser(req);
+  const { year, month } = await assertWritable(user, body.date);
+  const productIds = body.lines.map((l) => l.product);
+  await assertItemsExist([], productIds);
+  await assertStock(body.date, packsOf(body.lines), new Map());
+  await adoptManualSales(body.date, productIds, user);
+  const { seq, number } = await nextNumber(year, month);
+  const handedBy = body.handedBy || (await getSettings()).warehouse.productManagerName;
+  const by = new Types.ObjectId(user.id);
+  const created = await Sale.create({ ...storedFields(body, handedBy), number, seq, year, month, createdBy: by, updatedBy: by });
+  await syncProductSales(body.date, productIds, user);
+  await rememberLookups(lookupsOf({ ...body, handedBy }));
+  await audit(user, 'create', 'sale', { id: String(created._id), number, date: body.date, customer: body.customer, lines: body.lines });
+  ok(res, await loadView(String(created._id)));
+});
+
+salesRouter.put('/:id', async (req, res) => {
+  const { id } = parse(idParams, req.params);
+  const body = parse(saleBody, req.body);
+  const user = currentUser(req);
+  const existing = await Sale.findById(id);
+  if (!existing) throw new AppError('NOT_FOUND', 'Sotuv topilmadi');
+  if (existing.status === 'cancelled') throw new AppError('CONFLICT', "Bekor qilingan sotuvni o'zgartirib bo'lmaydi");
+  if (existing.adopted) throw new AppError('CONFLICT', "Kunlik formadan olingan sotuvni o'zgartirib bo'lmaydi");
+  await assertWritable(user, existing.date);
+  const { year, month } = await assertWritable(user, body.date);
+  if (year !== existing.year || month !== existing.month) {
+    throw new AppError('VALIDATION', "Sana boshqa oyga o'tkazilmaydi: sotuvni bekor qilib, yangisini kiriting");
+  }
+  const productIds = body.lines.map((l) => l.product);
+  await assertItemsExist([], productIds);
+  // The packs this sale already holds are in the balance of every later day: they count as available again.
+  const release = existing.date <= body.date ? packsOf(existing.lines) : new Map<string, number>();
+  await assertStock(body.date, packsOf(body.lines), release);
+  await adoptManualSales(body.date, productIds, user);
+  const oldDate = existing.date;
+  const oldProducts = existing.lines.map((l) => String(l.product));
+  const handedBy = body.handedBy || (await getSettings()).warehouse.productManagerName;
+  existing.set({ ...storedFields(body, handedBy), updatedBy: new Types.ObjectId(user.id) });
+  await existing.save();
+  await syncProductSales(body.date, oldDate === body.date ? [...productIds, ...oldProducts] : productIds, user);
+  if (oldDate !== body.date) await syncProductSales(oldDate, oldProducts, user);
+  await rememberLookups(lookupsOf({ ...body, handedBy }));
+  await audit(user, 'update', 'sale', { id, number: existing.number, date: body.date, customer: body.customer, lines: body.lines });
+  ok(res, await loadView(id));
+});
+
+salesRouter.post('/:id/cancel', async (req, res) => {
+  const { id } = parse(idParams, req.params);
+  const user = currentUser(req);
+  const existing = await Sale.findById(id);
+  if (!existing) throw new AppError('NOT_FOUND', 'Sotuv topilmadi');
+  if (existing.status === 'cancelled') throw new AppError('CONFLICT', 'Sotuv allaqachon bekor qilingan');
+  await assertWritable(user, existing.date);
+  existing.set({ status: 'cancelled', cancelledAt: new Date(), cancelledBy: new Types.ObjectId(user.id), updatedBy: new Types.ObjectId(user.id) });
+  await existing.save();
+  await syncProductSales(existing.date, existing.lines.map((l) => String(l.product)), user);
+  await audit(user, 'cancel', 'sale', { id, number: existing.number, date: existing.date, customer: existing.customer });
+  ok(res, await loadView(id));
+});

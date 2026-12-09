@@ -5,6 +5,7 @@ import { AttendanceMark } from '../models/Attendance.js';
 import { Entry } from '../models/Entry.js';
 import { Period, ShiftAssignment } from '../models/Period.js';
 import { Receipt } from '../models/Receipt.js';
+import { Sale } from '../models/Sale.js';
 import { AppError, ok, parse } from '../lib/http.js';
 import { currentUser, requireSuperadmin } from '../lib/auth.js';
 import { config } from '../config.js';
@@ -25,16 +26,18 @@ export const warehouseRouter = Router();
 
 async function warehouseDay(date: string) {
   const { year, month } = parseIsoDate(date);
-  const [entries, locked, receipted] = await Promise.all([
+  const [entries, locked, receipted, sold] = await Promise.all([
     Entry.find({ date, kind: { $in: ['raw_in', 'product_sale'] } }).lean(),
     isMonthLocked(year, month),
     Receipt.distinct('item', { date }),
+    Sale.distinct('lines.product', { date, status: 'active' }),
   ]);
   const raw_in: Record<string, number> = {};
   const product_sale: Record<string, number> = {};
   for (const e of entries) (e.kind === 'raw_in' ? raw_in : product_sale)[String(e.item)] = e.qty;
   // Items with receipts that day take their intake from the receipts ledger, not from this form.
-  return { date, locked, raw_in, product_sale, receipted: receipted.map(String) };
+  // Products with nakladnoys that day take their sales from the Sotuv page, not from this form.
+  return { date, locked, raw_in, product_sale, receipted: receipted.map(String), sold: sold.map(String) };
 }
 
 warehouseRouter.get('/', async (req, res) => {
@@ -58,7 +61,8 @@ warehouseRouter.put('/', async (req, res) => {
   const decision = canWriteWarehouse(user, locked);
   if (!decision.allowed) throw new AppError(locked ? 'LOCKED' : 'FORBIDDEN', decision.reason ?? 'Ruxsat yo‘q');
   // The warehouse manager writes the raw-material intake only; a sales quantity in the request is left untouched.
-  const productSale = canWriteProductSales(user) ? body.product_sale : {};
+  const soldIds = new Set((await Sale.distinct('lines.product', { date: body.date, status: 'active' })).map(String));
+  const productSale = Object.fromEntries(Object.entries(canWriteProductSales(user) ? body.product_sale : {}).filter(([id]) => !soldIds.has(id)));
   await assertItemsExist(Object.keys(body.raw_in), Object.keys(productSale));
   const receipted = new Set((await Receipt.distinct('item', { date: body.date })).map(String));
   const rawIn = Object.fromEntries(Object.entries(body.raw_in).filter(([id]) => !receipted.has(id)));

@@ -7,6 +7,7 @@ import {
   FileSpreadsheet,
   History,
   LayoutDashboard,
+  ReceiptText,
   Scale,
   ScrollText,
   Settings,
@@ -58,6 +59,7 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { to: '/warehouse', label: 'Ombor', icon: Warehouse, roles: WAREHOUSE_VIEW, commonData: true },
       { to: '/stock', label: "Tayyor mahsulot qoldig'i", icon: Boxes, roles: STOCK_VIEW, commonData: true },
+      { to: '/sales', label: 'Sotuv', icon: ReceiptText, roles: STOCK_VIEW, commonData: true },
     ],
   },
   {
