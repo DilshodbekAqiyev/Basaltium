@@ -105,7 +105,7 @@ export function requireRole(...roles: Role[]) {
  * No warehouse, schedule or user data.
  */
 const CEO_READABLE =
-  /^\/(dashboard|settings|catalog|attendance(\/(sheet|export))?|shift\/current|periods\/\d+\/\d+|shift-reports(\/(list|sheet(\/export)?))?|reports\/\d+\/\d+(\/(export|brigade-raw|brigade-product)(\/export)?)?)\/?$/;
+  /^\/(dashboard|spares|settings|catalog|attendance(\/(sheet|export))?|shift\/current|periods\/\d+\/\d+|shift-reports(\/(list|sheet(\/export)?))?|reports\/\d+\/\d+(\/(export|brigade-raw|brigade-product)(\/export)?)?)\/?$/;
 
 /** The HR head only reads the attendance sheets (plus the settings and clock the app shell loads). */
 const HR_READABLE = /^\/(settings|shift\/current|attendance(\/(sheet|export))?)\/?$/;
@@ -115,6 +115,10 @@ const SALES_READABLE = /^\/(settings|shift\/current|warehouse\/stock)\/?$/;
 /** ... works the sales routes (the per-request permission is checked there) and may add a missing grade to the catalog. */
 const SALES_ROUTES = /^\/sales(\/|$)/;
 const CATALOG_PRODUCT_CREATE = /^\/catalog\/products\/?$/;
+
+/** The owner of the internal warehouse works the spare-parts routes (the per-request permission is checked there) and nothing else. */
+const SPARES_ROUTES = /^\/spares(\/|$)/;
+const SPARES_READABLE = /^\/(settings|shift\/current)\/?$/;
 
 /** Linking the own Telegram chat is open to everyone, read-only roles included (it changes nothing but the person's own login). */
 const OWN_TELEGRAM = /^\/telegram\/(status|link)\/?$/;
@@ -134,6 +138,9 @@ export function restrictReadOnlyRoles(req: Request, _res: Response, next: NextFu
     (req.method === 'POST' && CATALOG_PRODUCT_CREATE.test(req.path));
   if (role === 'sales' && !salesAllowed) {
     throw new AppError('FORBIDDEN', "Sotuv bo'limi faqat sotuv va tayyor mahsulot qoldig'ini ishlata oladi");
+  }
+  if (role === 'spares' && !(SPARES_ROUTES.test(req.path) || (req.method === 'GET' && SPARES_READABLE.test(req.path)))) {
+    throw new AppError('FORBIDDEN', "Ichki ombor egasi faqat ichki omborni ishlata oladi");
   }
   next();
 }

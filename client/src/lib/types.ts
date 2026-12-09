@@ -26,7 +26,7 @@ export function isCoreBrigade(brigade: number | null | undefined): brigade is Co
 }
 
 /** director: production director, warehouse: warehouse manager (both read every report), ceo: statistics only. */
-export type Role = 'superadmin' | 'brigadier' | 'director' | 'warehouse' | 'ceo' | 'hr' | 'sales';
+export type Role = 'superadmin' | 'brigadier' | 'director' | 'warehouse' | 'ceo' | 'hr' | 'sales' | 'spares';
 
 /** Attendance sheet: came on the day / night shift, did not come, asked for leave. No mark = a day off. */
 export type AttendanceStatus = 'day' | 'night' | 'absent' | 'leave';
@@ -343,7 +343,56 @@ export interface SaleListDto {
   byProduct: SaleSummaryDto[];
 }
 
-export const LOOKUP_KINDS = ['customer', 'transport', 'vehicle', 'driver', 'guard', 'receiver', 'keeper'] as const;
+/** Internal warehouse (spare parts for production). */
+export type SpareMoveKind = 'in' | 'out';
+
+export interface SpareItemDto {
+  id: string;
+  name: string;
+  unit: string;
+  active: boolean;
+  opening: number;
+  in: number;
+  out: number;
+  closing: number;
+  balance: number;
+}
+
+export interface SpareMoveDto {
+  id: string;
+  item: string;
+  itemName: string;
+  unit: string;
+  date: string;
+  kind: SpareMoveKind;
+  qty: number;
+  party: string;
+  note: string;
+}
+
+export interface SpareMonthDto {
+  year: number;
+  month: number;
+  items: SpareItemDto[];
+  moves: SpareMoveDto[];
+}
+
+export interface SpareItemInput {
+  name: string;
+  unit: string;
+  active: boolean;
+}
+
+export interface SpareMoveInput {
+  item: string;
+  date: string;
+  kind: SpareMoveKind;
+  qty: number;
+  party: string;
+  note: string;
+}
+
+export const LOOKUP_KINDS =['customer', 'transport', 'vehicle', 'driver', 'guard', 'receiver', 'keeper'] as const;
 export type LookupKind = (typeof LOOKUP_KINDS)[number];
 export type SaleLookups = Record<LookupKind, { value: string; extra: string }[]>;
 

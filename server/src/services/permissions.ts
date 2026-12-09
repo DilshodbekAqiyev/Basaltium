@@ -82,6 +82,11 @@ export function canWriteProductSales(user: Pick<SessionUser, 'role'>): boolean {
   return user.role === 'superadmin';
 }
 
+/** The internal warehouse (spare parts) is entered and edited by its owner and the superadmin; the directors only read it. */
+export function canWriteSpares(user: Pick<SessionUser, 'role'>): boolean {
+  return user.role === 'superadmin' || user.role === 'spares';
+}
+
 /** The dashboard's warehouse part (stock and sales figures, with money) is for the superadmin, the production director and the general director. */
 export function canSeeWarehouseStats(user: Pick<SessionUser, 'role'>): boolean {
   return user.role === 'superadmin' || user.role === 'director' || user.role === 'ceo';

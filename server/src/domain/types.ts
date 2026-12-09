@@ -18,9 +18,10 @@ export function isCoreBrigade(brigade: number | null | undefined): brigade is Co
 /**
  * superadmin: everything. brigadier: fills and reads shifts of the own brigade. director (production
  * director) and warehouse (warehouse manager): read-only viewers of every report; the director also
- * edits the shift schedule. ceo (general director) sees the statistics (dashboard) only.
+ * edits the shift schedule. ceo (general director) sees the statistics (dashboard) only. spares is the owner of the
+ * internal warehouse (spare parts for production): enters and edits it, and sees nothing else.
  */
-export const ROLES = ['superadmin', 'brigadier', 'director', 'warehouse', 'ceo', 'hr', 'sales'] as const;
+export const ROLES = ['superadmin', 'brigadier', 'director', 'warehouse', 'ceo', 'hr', 'sales', 'spares'] as const;
 export type Role = (typeof ROLES)[number];
 
 /**

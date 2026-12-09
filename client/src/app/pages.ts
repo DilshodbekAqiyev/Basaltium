@@ -9,6 +9,7 @@ export const MonthlyReportPage = lazy(() => import('@/features/monthly-report/Mo
 export const WarehousePage = lazy(() => import('@/features/warehouse/WarehousePage'));
 export const StockPage = lazy(() => import('@/features/warehouse/StockPage'));
 export const SalesPage = lazy(() => import('@/features/sales/SalesPage'));
+export const SparesPage = lazy(() => import('@/features/spares/SparesPage'));
 export const AttendancePage = lazy(() => import('@/features/attendance/AttendancePage'));
 export const SchedulePage =lazy(() => import('@/features/schedule/SchedulePage'));
 export const CatalogPage = lazy(() => import('@/features/catalog/CatalogPage'));

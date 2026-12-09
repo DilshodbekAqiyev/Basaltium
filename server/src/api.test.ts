@@ -1204,3 +1204,63 @@ test('telegram: link, sign in with it, shift reminder to the brigadier, brigadie
     delete process.env.CRON_SECRET;
   }
 });
+
+test('spares: the internal warehouse is kept by its owner, balances never go below zero, the directors only read', async () => {
+  const admin = new Client();
+  assert.equal((await admin.call('POST', '/auth/login', { username: 'admin', password: 'admin-pass-123' })).status, 200);
+  const login = async (username: string, role: string): Promise<Client> => {
+    assert.equal((await admin.call('POST', '/users', { username, fullName: `Ichki ${role}`, password: 'secret12', role })).status, 201);
+    const client = new Client();
+    assert.equal((await client.call('POST', '/auth/login', { username, password: 'secret12' })).status, 200);
+    return client;
+  };
+  const [owner, director, ceo, manager] = [await login('sklad-ega', 'spares'), await login('sklad-dir', 'director'), await login('sklad-ceo', 'ceo'), await login('sklad-omb', 'warehouse')];
+
+  type Item = { id: string; name: string; unit: string; active: boolean; opening: number; in: number; out: number; closing: number; balance: number };
+  type Move = { id: string; kind: string; qty: number; itemName: string };
+  const month = async (client: Client, ym = 'year=2029&month=3') => (await client.call<{ items: Item[]; moves: Move[] }>('GET', `/spares?${ym}`)).data;
+  const figures = (item: Item | undefined) => [item?.opening, item?.in, item?.out, item?.closing, item?.balance];
+
+  // the owner keeps his own list: names are unique whatever the case, units are free text
+  const bearing = await owner.call<{ id: string }>('POST', '/spares/items', { name: 'Podshipnik 6205', unit: 'dona' });
+  assert.equal(bearing.status, 200, JSON.stringify(bearing.error));
+  assert.equal((await owner.call('POST', '/spares/items', { name: 'PODSHIPNIK 6205', unit: 'dona' })).error?.code, 'CONFLICT');
+  const cable = await owner.call<{ id: string }>('POST', '/spares/items', { name: 'Kabel', unit: 'metr' });
+  const move = (item: string, date: string, kind: string, qty: number, extra: Record<string, unknown> = {}) => ({ item, date, kind, qty, party: '', note: '', ...extra });
+  const received = await owner.call<{ id: string }>('POST', '/spares/moves', move(bearing.data.id, '2029-03-02', 'in', 10, { party: "Ta'minotchi" }));
+  assert.equal(received.status, 200, JSON.stringify(received.error));
+  const issued = await owner.call<{ id: string }>('POST', '/spares/moves', move(bearing.data.id, '2029-03-05', 'out', 4, { party: '2-brigada' }));
+  assert.equal((await owner.call('POST', '/spares/moves', move(cable.data.id, '2029-03-02', 'in', 12.5))).status, 200);
+  assert.equal((await owner.call('POST', '/spares/moves', move(cable.data.id, '2029-03-03', 'out', 2.25))).status, 200);
+
+  // opening, receipts, issues and closing of the month; the next month starts with the closing balance
+  const march = await month(owner);
+  assert.deepEqual(figures(march.items.find((i) => i.id === bearing.data.id)), [0, 10, 4, 6, 6]);
+  assert.deepEqual(figures(march.items.find((i) => i.id === cable.data.id)), [0, 12.5, 2.25, 10.25, 10.25]);
+  assert.equal(march.moves.length, 4);
+  assert.deepEqual(figures((await month(owner, 'year=2029&month=4')).items.find((i) => i.id === bearing.data.id)), [6, 0, 0, 6, 6]);
+
+  // a balance never goes below zero: not by an issue, an earlier issue, a smaller receipt or a deleted receipt
+  assert.equal((await owner.call('POST', '/spares/moves', move(bearing.data.id, '2029-03-06', 'out', 7))).error?.code, 'CONFLICT');
+  assert.equal((await owner.call('POST', '/spares/moves', move(bearing.data.id, '2029-03-01', 'out', 1))).error?.code, 'CONFLICT');
+  assert.equal((await owner.call('PUT', `/spares/moves/${received.data.id}`, move(bearing.data.id, '2029-03-02', 'in', 3))).error?.code, 'CONFLICT');
+  assert.equal((await owner.call('DELETE', `/spares/moves/${received.data.id}`)).error?.code, 'CONFLICT');
+  assert.equal((await owner.call('PUT', `/spares/moves/${issued.data.id}`, move(cable.data.id, '2029-03-05', 'out', 4))).status, 400, 'a move keeps its item');
+  assert.equal((await owner.call('PUT', `/spares/moves/${issued.data.id}`, move(bearing.data.id, '2029-03-05', 'out', 10))).status, 200, 'issuing everything is fine');
+  assert.equal((await owner.call('DELETE', `/spares/moves/${issued.data.id}`)).status, 200);
+  assert.deepEqual(figures((await month(owner)).items.find((i) => i.id === bearing.data.id)), [0, 10, 0, 10, 10]);
+
+  // a fractional quantity of a kilogram item is kept; a deactivated item with stock stays listed
+  assert.equal((await owner.call('PUT', `/spares/items/${cable.data.id}`, { name: 'Kabel', unit: 'metr', active: false })).status, 200);
+  assert.ok((await month(owner)).items.some((i) => i.id === cable.data.id && !i.active));
+
+  // who sees it: the directors read, the owner and the admin write, nobody else gets in
+  assert.deepEqual([(await director.call('GET', '/spares?year=2029&month=3')).status, (await ceo.call('GET', '/spares?year=2029&month=3')).status], [200, 200]);
+  assert.equal((await director.call('POST', '/spares/items', { name: 'X', unit: 'dona' })).status, 403);
+  assert.equal((await ceo.call('POST', '/spares/moves', move(bearing.data.id, '2029-03-09', 'in', 1))).status, 403);
+  assert.equal((await manager.call('GET', '/spares?year=2029&month=3')).status, 403);
+  assert.equal((await admin.call('POST', '/spares/moves', move(bearing.data.id, '2029-03-09', 'in', 1))).status, 200);
+  for (const path of ['/catalog', '/warehouse/stock?date=2029-03-09', '/dashboard?year=2029&month=3', '/sales?year=2029&month=3', '/users']) {
+    assert.equal((await owner.call('GET', path)).status, 403, `${path} is closed to the warehouse owner`);
+  }
+});

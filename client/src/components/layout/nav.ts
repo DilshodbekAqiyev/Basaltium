@@ -10,6 +10,7 @@ import {
   ReceiptText,
   Scale,
   ScrollText,
+  Wrench,
   Settings,
   UserCheck,
   UserRound,
@@ -39,6 +40,8 @@ const WAREHOUSE_VIEW: readonly Role[] = ['superadmin', 'director', 'warehouse'];
 /** Finished-goods stock: the warehouse side plus the sales department. */
 const STOCK_VIEW: readonly Role[] = [...WAREHOUSE_VIEW, 'sales'];
 const ADMIN: readonly Role[] = ['superadmin'];
+/** Internal warehouse (spare parts): its owner and the admin work it, both directors read it. */
+const SPARES_VIEW: readonly Role[] = ['superadmin', 'director', 'ceo', 'spares'];
 /** Attendance sheet: brigadiers and the admin fill it; the production director, the HR head and the general director read it. */
 const ATTENDANCE: readonly Role[] = ['superadmin', 'brigadier', 'director', 'ceo', 'hr'];
 
@@ -60,6 +63,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { to: '/warehouse', label: 'Ombor', icon: Warehouse, roles: WAREHOUSE_VIEW, commonData: true },
       { to: '/stock', label: "Tayyor mahsulot qoldig'i", icon: Boxes, roles: STOCK_VIEW, commonData: true },
       { to: '/sales', label: 'Sotuv', icon: ReceiptText, roles: STOCK_VIEW, commonData: true },
+      { to: '/spares', label: 'Ichki ombor', icon: Wrench, roles: SPARES_VIEW, commonData: true },
     ],
   },
   {
@@ -70,7 +74,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { to: '/users', label: 'Foydalanuvchilar', icon: Users, roles: ADMIN },
       { to: '/settings', label: 'Sozlamalar', icon: Settings, roles: ADMIN },
       { to: '/audit', label: 'Audit', icon: ScrollText, roles: ADMIN },
-      { to: '/profile', label: 'Profil', icon: UserRound, roles: [...EVERYONE, 'hr', 'sales'] },
+      { to: '/profile', label: 'Profil', icon: UserRound, roles: [...EVERYONE, 'hr', 'sales', 'spares'] },
     ],
   },
 ];

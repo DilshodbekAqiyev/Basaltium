@@ -14,6 +14,8 @@ export interface AuthState {
   canEditWarehouse: boolean;
   /** Records, edits and cancels sales (nakladnoys): the superadmin, the warehouse manager and the sales department. */
   canEditSales: boolean;
+  /** Enters and edits the internal warehouse (spare parts): the superadmin and its owner. */
+  canEditSpares: boolean;
 }
 
 /** Only valid inside protected routes, where the guard guarantees a user. */
@@ -32,5 +34,6 @@ export function useAuth(): AuthState {
     canEditReceipts: canEditSchedule || isWarehouseManager,
     canEditWarehouse: isSuperadmin || isWarehouseManager,
     canEditSales: isSuperadmin || isWarehouseManager || data.role === 'sales',
+    canEditSpares: isSuperadmin || data.role === 'spares',
   };
 }

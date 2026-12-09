@@ -10,6 +10,7 @@ import { catalogRouter } from './routes/catalog.js';
 import { settingsRouter, auditRouter } from './routes/admin.js';
 import { shiftsRouter } from './routes/shifts.js';
 import { salesRouter } from './routes/sales.js';
+import { sparesRouter } from './routes/spares.js';
 import { periodsRouter, reportsRouter, warehouseRouter } from './routes/warehouse.js';
 import { receiptsRouter } from './routes/receipts.js';
 import { attendanceRouter } from './routes/attendance.js';
@@ -68,6 +69,7 @@ export function createApp(): express.Express {
   api.use('/receipts', requireRole('superadmin', 'director', 'warehouse'), receiptsRouter);
   // The director only reads sales; who may write is decided per request (canWriteSales).
   api.use('/sales', requireRole('superadmin', 'director', 'warehouse', 'sales'), salesRouter);
+  api.use('/spares', requireRole('superadmin', 'director', 'ceo', 'spares'), sparesRouter);
   api.use('/attendance', requireRole('superadmin', 'brigadier', 'director', 'ceo', 'hr'), attendanceRouter);
   api.use('/telegram', telegramRouter);
   api.use('/periods', periodsRouter);

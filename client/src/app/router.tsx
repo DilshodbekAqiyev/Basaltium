@@ -15,6 +15,7 @@ import {
   SettingsPage,
   ShiftEntryPage,
   ShiftHistoryPage,
+  SparesPage,
   StockPage,
   UsersPage,
   WarehousePage,
@@ -30,6 +31,8 @@ const WAREHOUSE_VIEW = ['superadmin', 'director', 'warehouse'] as const;
 const STOCK_VIEW = [...WAREHOUSE_VIEW, 'sales'] as const;
 /** Attendance sheet: edited by the brigade's brigadier and the admin, read by the director, the HR head and the general director. */
 const ATTENDANCE = ['superadmin', 'brigadier', 'director', 'ceo', 'hr'] as const;
+/** Internal warehouse (spare parts): kept by its owner and the admin, read by both directors. */
+const SPARES_VIEW = ['superadmin', 'director', 'ceo', 'spares'] as const;
 
 export const router = createBrowserRouter([
   { path: '/login', element: <LoginPage />, errorElement: <RouteError /> },
@@ -76,6 +79,10 @@ export const router = createBrowserRouter([
           { path: 'stock', element: <StockPage /> },
           { path: 'sales', element: <SalesPage /> },
         ],
+      },
+      {
+        element: <RequireRole roles={SPARES_VIEW} />,
+        children: [{ path: 'spares', element: <SparesPage /> }],
       },
       {
         element: <RequireRole roles={ADMIN} />,
