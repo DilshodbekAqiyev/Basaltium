@@ -161,13 +161,12 @@ export function SaleDialog({ onOpenChange, sale, defaultDate, meta }: Props) {
             <section className="grid gap-3">
               <h3 className="text-sm font-medium">Mahsulotlar</h3>
               {lines.map((line, index) => {
-                const product = productById.get(line.product);
                 const figure = figures[index];
                 return (
-                  <div key={line.key} className="grid items-start gap-3 rounded-lg border p-3 sm:grid-cols-[minmax(0,1fr)_7rem_10rem_8.5rem]">
-                    <Field id={`s-product-${line.key}`} label="Mahsulot" error={errors[`product-${line.key}`]} help={product ? `${product.perPack} dona/pachka` : undefined}>
+                  <div key={line.key} className="grid items-start gap-4 rounded-lg border p-3 sm:grid-cols-[minmax(0,1fr)_7.5rem_10rem_8.5rem]">
+                    <Field id={`s-product-${line.key}`} label="Mahsulot" className="min-w-0" error={errors[`product-${line.key}`]}>
                       <Select value={line.product} onValueChange={(v) => patchLine(line.key, { product: v })}>
-                        <SelectTrigger id={`s-product-${line.key}`} className="h-11 w-full" aria-invalid={Boolean(errors[`product-${line.key}`])}>
+                        <SelectTrigger id={`s-product-${line.key}`} className="h-11 w-full min-w-0 [&>span]:truncate" aria-invalid={Boolean(errors[`product-${line.key}`])}>
                           <SelectValue placeholder="Tanlang" />
                         </SelectTrigger>
                         <SelectContent>
