@@ -4,7 +4,7 @@ import ExcelJS from 'exceljs';
 import { SELLER } from '../domain/sales.js';
 import type { SaleView } from '../services/sales.js';
 
-const FONT = 'Arial';
+const FONT = 'Calibri';
 const THIN = { style: 'thin' as const };
 const BORDERS = { top: THIN, left: THIN, bottom: THIN, right: THIN };
 /** № | Товар номи | Ўлчов бирлиги | Пачка ичи | Миқдори | Пачка сони | Жами сумма */
@@ -14,8 +14,8 @@ const LAST_COLUMN = WIDTHS.length;
 const MIN_LINE_ROWS = 6;
 const SIGNATURE = 'Имзо: ____________';
 const FILL = { type: 'pattern' as const, pattern: 'solid' as const, fgColor: { argb: 'FFF2F2F2' } };
-/** Product names, addresses and the cargo block stand out: Calibri bold, one point larger than the rest. */
-const STRONG = { bold: true, size: 11, font: 'Calibri' } as const;
+/** Product names, addresses and the cargo block stand out: bold, one point larger than the rest. */
+const STRONG = { bold: true, size: 11 } as const;
 
 interface CellStyle {
   bold?: boolean;
@@ -58,8 +58,8 @@ function writeCopy(ws: ExcelJS.Worksheet, top: number, sale: SaleView): number {
   right(top + 1, `Сана: ${displayDate(sale.date)}`, { bold: true });
   left(top + 2, 'Сотувчи (Жўнатувчи):', { bold: true, fill: true });
   right(top + 2, 'Олувчи (Харидор):', { bold: true, fill: true });
-  left(top + 3, `Корхона номи: ${SELLER.name}`);
-  right(top + 3, `Корхона: ${sale.customer}`);
+  left(top + 3, `Корхона номи: ${SELLER.name}`, { bold: true });
+  right(top + 3, `Корхона: ${sale.customer}`, { bold: true });
   height(top + 3, 28);
   put(ws, [top + 4, 1, top + 5, 2], `Манзил: ${SELLER.address}`, STRONG);
   put(ws, [top + 4, 3, top + 5, LAST_COLUMN], `Манзил: ${sale.customerAddress}`, STRONG);
@@ -100,15 +100,15 @@ function writeCopy(ws: ExcelJS.Worksheet, top: number, sale: SaleView): number {
   left(cargo + 1, `Юк оғирлиги: ${sale.totals.tons.toFixed(2)} т`, STRONG);
   right(cargo + 1, 'Топширди (омборчи):', { bold: true });
   left(cargo + 2, `Транспорт тури: ${sale.transport}`, STRONG);
-  right(cargo + 2, `ФИШ: ${sale.handedBy}`);
+  right(cargo + 2, `ФИШ: ${sale.handedBy}`, { bold: true });
   left(cargo + 3, `Автомашина рақами: ${sale.vehicle}`, STRONG);
-  right(cargo + 3, SIGNATURE);
+  right(cargo + 3, SIGNATURE, { bold: true });
   left(cargo + 4, `ФИШ: ${sale.driver}`, STRONG);
   right(cargo + 4, 'Қабул қилди (олувчи):', { bold: true });
   left(cargo + 5, `Tел: ${sale.driverPhone}`, STRONG);
-  right(cargo + 5, `ФИШ: ${sale.receiver}`);
+  right(cargo + 5, `ФИШ: ${sale.receiver}`, { bold: true });
   left(cargo + 6, `Охрана: ${sale.guard}`, STRONG);
-  right(cargo + 6, SIGNATURE);
+  right(cargo + 6, SIGNATURE, { bold: true });
   for (let row = cargo; row <= cargo + 6; row++) height(row, 18);
   return cargo + 7;
 }
