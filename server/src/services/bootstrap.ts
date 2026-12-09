@@ -1,7 +1,9 @@
 // First-run setup: the superadmin account and the default catalog from the original workbook.
 import { config } from '../config.js';
 import { LoginAttempt, User } from '../models/User.js';
+import { Types } from 'mongoose';
 import { Entry } from '../models/Entry.js';
+import { Counter, Sale } from '../models/Sale.js';
 import { Period, SettingsModel, ShiftAssignment } from '../models/Period.js';
 import { dedupeCatalog, ensureCatalogIndexes, renameTechWaste, seedDefaultCatalog } from './catalogSeed.js';
 import { hashPassword } from '../lib/auth.js';
@@ -58,4 +60,39 @@ export async function runBootstrap(): Promise<void> {
     process.stderr.write(`[bootstrap] catalog dedupe/index failed: ${err instanceof Error ? (err.stack ?? err.message) : String(err)}\n`);
   }
   await seedDefaultCatalog();
+  try {
+    await detachMirroredSales();
+  } catch (err) {
+    process.stderr.write(`[bootstrap] sales detach failed: ${err instanceof Error ? (err.stack ?? err.message) : String(err)}\n`);
+  }
+}
+
+const SALES_DETACH_MARKER = 'migration:sales-detached';
+
+/**
+ * One-time cleanup. Sales were first mirrored into the report's `product_sale` entries (and a hand-typed quantity was
+ * adopted as a sale of its own). Sales now live apart from the monthly report: every (day, grade) that has a sale gets
+ * back its hand-typed quantity (the adopted one, or none) and the adopted sales are dropped.
+ */
+export async function detachMirroredSales(): Promise<void> {
+  const before = await Counter.findOneAndUpdate({ _id: SALES_DETACH_MARKER }, { $setOnInsert: { seq: 1 } }, { upsert: true, returnDocument: 'before' }).lean();
+  if (before) return;
+  const sales = await Sale.find().lean();
+  const restored = new Map<string, { date: string; item: Types.ObjectId; year: number; month: number; qty: number; by: Types.ObjectId }>();
+  for (const sale of sales) {
+    for (const line of sale.lines) {
+      const key = `${sale.date}|${String(line.product)}`;
+      const entry = restored.get(key) ?? { date: sale.date, item: line.product, year: sale.year, month: sale.month, qty: 0, by: sale.createdBy };
+      if (sale.adopted && sale.status === 'active') entry.qty += line.packs;
+      restored.set(key, entry);
+    }
+  }
+  const ops = [...restored.values()].map(({ date, item, year, month, qty, by }) => {
+    const filter = { date, shift: null, brigade: null, kind: 'product_sale' as const, item };
+    return qty > 0
+      ? { updateOne: { filter, update: { $set: { qty, year, month, updatedBy: by }, $setOnInsert: { createdBy: by } }, upsert: true } }
+      : { deleteOne: { filter } };
+  });
+  if (ops.length) await Entry.bulkWrite(ops);
+  await Sale.deleteMany({ adopted: true });
 }

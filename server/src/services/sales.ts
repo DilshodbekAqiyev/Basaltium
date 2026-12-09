@@ -1,18 +1,11 @@
-// Sales (товар накладная): the view of a sale, numbering, the stock check and the mirror into the warehouse `product_sale`
-// entries. The mirror keeps stock and reports on one source, exactly like raw-material receipts feed `raw_in`.
+// Sales (товар накладная): the view of a sale, numbering and the stock check. Sales live in their own collection and
+// never write report entries: the stock ledger (services/reports.ts) reads them, the monthly report does not.
 import { Types } from 'mongoose';
 import { lineFigures, saleNumber, type LookupKind } from '../domain/sales.js';
-import { parseIsoDate } from '../domain/time.js';
 import { AppError } from '../lib/http.js';
-import type { SessionUser } from '../lib/auth.js';
 import { Product } from '../models/Catalog.js';
-import { Entry } from '../models/Entry.js';
-import { Counter, Lookup, Sale, type SaleRecord } from '../models/Sale.js';
-import { entryOps, writeEntries } from '../routes/shifts.js';
+import { Counter, Lookup, type SaleRecord } from '../models/Sale.js';
 import { finishedGoodsStock } from './stock.js';
-
-/** Buyer label of the sale that adopts a quantity typed by hand into the daily warehouse form. */
-export const MANUAL_BUYER = 'Kunlik ombor formasida kiritilgan';
 
 type SaleDoc = SaleRecord & { _id: Types.ObjectId };
 type ProductDoc = { _id: Types.ObjectId; name: string; length: number; width: number; thickness: number; density: number; perPack: number };
@@ -40,7 +33,6 @@ export interface SaleView {
   number: string;
   date: string;
   status: 'active' | 'cancelled';
-  adopted: boolean;
   customer: string;
   customerAddress: string;
   transport: string;
@@ -80,7 +72,6 @@ export function saleView(sale: SaleDoc, products: Map<string, ProductDoc>): Sale
     number: sale.number ?? '',
     date: sale.date,
     status: sale.status === 'cancelled' ? 'cancelled' : 'active',
-    adopted: Boolean(sale.adopted),
     customer: sale.customer,
     customerAddress: sale.customerAddress ?? '',
     transport: sale.transport ?? '',
@@ -121,33 +112,6 @@ export async function assertStock(date: string, wanted: Map<string, number>, rel
     if (packs > available) short.push(`${row?.name ?? id}: omborda ${available} pachka, ${packs} pachka so'raldi`);
   }
   if (short.length) throw new AppError('CONFLICT', `Omborda yetarli tayyor mahsulot yo'q. ${short.join('; ')}`);
-}
-
-/** product_sale of the day = packs of its active sales per product (cleared when none are left). */
-export async function syncProductSales(date: string, productIds: string[], user: SessionUser): Promise<void> {
-  const ids = [...new Set(productIds)];
-  if (!ids.length) return;
-  const rows = await Sale.aggregate<{ _id: Types.ObjectId; packs: number }>([
-    { $match: { date, status: 'active' } },
-    { $unwind: '$lines' },
-    { $match: { 'lines.product': { $in: ids.map((id) => new Types.ObjectId(id)) } } },
-    { $group: { _id: '$lines.product', packs: { $sum: '$lines.packs' } } },
-  ]);
-  const totals = Object.fromEntries(ids.map((id) => [id, rows.find((r) => String(r._id) === id)?.packs ?? 0]));
-  const { year, month } = parseIsoDate(date);
-  await writeEntries(entryOps({ date, shift: null, brigade: null }, 'product_sale', totals, user, year, month));
-}
-
-/** A day that already has a hand-typed product_sale keeps that quantity as its own sale before nakladnoys replace it. */
-export async function adoptManualSales(date: string, productIds: string[], user: SessionUser): Promise<void> {
-  const ids = [...new Set(productIds)].map((id) => new Types.ObjectId(id));
-  const withSales = new Set((await Sale.distinct('lines.product', { date, status: 'active' })).map(String));
-  const manual = await Entry.find({ date, kind: 'product_sale', item: { $in: ids } }).lean();
-  const lines = manual.filter((e) => e.qty > 0 && !withSales.has(String(e.item))).map((e) => ({ product: e.item, packs: e.qty, price: null }));
-  if (!lines.length) return;
-  const { year, month } = parseIsoDate(date);
-  const by = new Types.ObjectId(user.id);
-  await Sale.create({ date, year, month, customer: MANUAL_BUYER, adopted: true, lines, createdBy: by, updatedBy: by });
 }
 
 export interface LookupValue {

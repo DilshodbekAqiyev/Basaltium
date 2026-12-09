@@ -1,5 +1,5 @@
 // Sales (товар накладная): who bought what, how much, on which vehicle. An active sale takes its packs out of the
-// finished-goods stock through the day's `product_sale` entry; cancelling puts them back.
+// finished-goods stock (the stock ledger reads the sales); cancelling puts them back. Sales never touch the monthly report.
 import { Router } from 'express';
 import { Types } from 'mongoose';
 import { z } from 'zod';
@@ -13,12 +13,10 @@ import { listProducts } from '../services/catalog.js';
 import { canWriteSales } from '../services/permissions.js';
 import { isMonthLocked } from '../services/reports.js';
 import {
-  adoptManualSales,
   assertStock,
   listLookups,
   nextNumber,
   rememberLookups,
-  syncProductSales,
   viewsOf,
   type LookupValue,
   type SaleView,
@@ -161,7 +159,6 @@ salesRouter.get('/:id', async (req, res) => {
 salesRouter.get('/:id/export', async (req, res) => {
   const { id } = parse(idParams, req.params);
   const sale = await loadView(id);
-  if (sale.adopted) throw new AppError('VALIDATION', "Kunlik formadan olingan sotuvga nakladnoy yo'q");
   const buffer = await buildNakladnoyWorkbook(sale);
   await audit(currentUser(req), 'export', 'sale', { id, number: sale.number });
   res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
@@ -183,12 +180,10 @@ salesRouter.post('/', async (req, res) => {
   const productIds = body.lines.map((l) => l.product);
   await assertItemsExist([], productIds);
   await assertStock(body.date, packsOf(body.lines), new Map());
-  await adoptManualSales(body.date, productIds, user);
   const { seq, number } = await nextNumber(year, month);
   const handedBy = body.handedBy || (await getSettings()).warehouse.productManagerName;
   const by = new Types.ObjectId(user.id);
   const created = await Sale.create({ ...storedFields(body, handedBy), number, seq, year, month, createdBy: by, updatedBy: by });
-  await syncProductSales(body.date, productIds, user);
   await rememberLookups(lookupsOf({ ...body, handedBy }));
   await audit(user, 'create', 'sale', { id: String(created._id), number, date: body.date, customer: body.customer, lines: body.lines });
   ok(res, await loadView(String(created._id)));
@@ -201,7 +196,6 @@ salesRouter.put('/:id', async (req, res) => {
   const existing = await Sale.findById(id);
   if (!existing) throw new AppError('NOT_FOUND', 'Sotuv topilmadi');
   if (existing.status === 'cancelled') throw new AppError('CONFLICT', "Bekor qilingan sotuvni o'zgartirib bo'lmaydi");
-  if (existing.adopted) throw new AppError('CONFLICT', "Kunlik formadan olingan sotuvni o'zgartirib bo'lmaydi");
   await assertWritable(user, existing.date);
   const { year, month } = await assertWritable(user, body.date);
   if (year !== existing.year || month !== existing.month) {
@@ -212,14 +206,9 @@ salesRouter.put('/:id', async (req, res) => {
   // The packs this sale already holds are in the balance of every later day: they count as available again.
   const release = existing.date <= body.date ? packsOf(existing.lines) : new Map<string, number>();
   await assertStock(body.date, packsOf(body.lines), release);
-  await adoptManualSales(body.date, productIds, user);
-  const oldDate = existing.date;
-  const oldProducts = existing.lines.map((l) => String(l.product));
   const handedBy = body.handedBy || (await getSettings()).warehouse.productManagerName;
   existing.set({ ...storedFields(body, handedBy), updatedBy: new Types.ObjectId(user.id) });
   await existing.save();
-  await syncProductSales(body.date, oldDate === body.date ? [...productIds, ...oldProducts] : productIds, user);
-  if (oldDate !== body.date) await syncProductSales(oldDate, oldProducts, user);
   await rememberLookups(lookupsOf({ ...body, handedBy }));
   await audit(user, 'update', 'sale', { id, number: existing.number, date: body.date, customer: body.customer, lines: body.lines });
   ok(res, await loadView(id));
@@ -234,7 +223,6 @@ salesRouter.post('/:id/cancel', async (req, res) => {
   await assertWritable(user, existing.date);
   existing.set({ status: 'cancelled', cancelledAt: new Date(), cancelledBy: new Types.ObjectId(user.id), updatedBy: new Types.ObjectId(user.id) });
   await existing.save();
-  await syncProductSales(existing.date, existing.lines.map((l) => String(l.product)), user);
   await audit(user, 'cancel', 'sale', { id, number: existing.number, date: existing.date, customer: existing.customer });
   ok(res, await loadView(id));
 });

@@ -5,6 +5,7 @@
 // Period query for the whole range (no recursion, no depth limit).
 import { Entry } from '../models/Entry.js';
 import { Period } from '../models/Period.js';
+import { Sale } from '../models/Sale.js';
 import { closingBalances, computeMonthReport, qtyKey, type MonthReport, type Quantities } from '../domain/report.js';
 import { BRIGADE_NUMBERS, type EntryKind, type ProductDto, type RawMaterialDto } from '../domain/types.js';
 import { listProducts, listRaws } from './catalog.js';
@@ -16,6 +17,11 @@ export interface Openings {
 
 export interface MonthData {
   report: MonthReport;
+  /**
+   * The warehouse's finished-goods ledger of the month: the same production, but sold = the nakladnoys (Sotuv),
+   * rolled forward from earlier months. The monthly `report` knows nothing about nakladnoys.
+   */
+  stock: MonthReport;
   locked: boolean;
   explicit: Openings;
   auto: Openings;
@@ -68,6 +74,41 @@ async function loadQuantitiesRange(from: number, to: number): Promise<Map<number
   return byMonth;
 }
 
+/** Packs of active nakladnoys per month, keyed like the report's warehouse sales (`product_sale`, brigade 0). */
+async function loadNakladnoySalesRange(from: number, to: number): Promise<Map<number, Quantities>> {
+  const start = fromIndex(from);
+  const end = fromIndex(to);
+  const rows = await Sale.aggregate<{ _id: { year: number; month: number; date: string; product: unknown }; packs: number }>([
+    {
+      $match: {
+        status: 'active',
+        $and: [
+          { $or: [{ year: { $gt: start.year } }, { year: start.year, month: { $gte: start.month } }] },
+          { $or: [{ year: { $lt: end.year } }, { year: end.year, month: { $lte: end.month } }] },
+        ],
+      },
+    },
+    { $unwind: '$lines' },
+    { $group: { _id: { year: '$year', month: '$month', date: '$date', product: '$lines.product' }, packs: { $sum: '$lines.packs' } } },
+  ]);
+  const byMonth = new Map<number, Quantities>();
+  for (const row of rows) {
+    const index = monthIndex(row._id.year, row._id.month);
+    const quantities = byMonth.get(index) ?? new Map<string, number>();
+    quantities.set(qtyKey('product_sale', String(row._id.product), Number(row._id.date.slice(8, 10)), 0), row.packs);
+    byMonth.set(index, quantities);
+  }
+  return byMonth;
+}
+
+/** The month's quantities with the report's own warehouse sales swapped for the nakladnoys. */
+function withNakladnoySales(quantities: Quantities, sales: Quantities | undefined): Quantities {
+  const stock: Quantities = new Map();
+  for (const [key, qty] of quantities) if (!key.startsWith('product_sale|')) stock.set(key, qty);
+  for (const [key, qty] of sales ?? []) stock.set(key, qty);
+  return stock;
+}
+
 function mapToRecord(value: unknown): Record<string, number> {
   if (!value) return {};
   if (value instanceof Map) return Object.fromEntries(value as Map<string, number>);
@@ -99,8 +140,9 @@ export class ReportLoader {
     const raws: RawMaterialDto[] = this.catalog.raws;
     const products: ProductDto[] = this.catalog.products;
 
-    const [quantitiesByMonth, periods] = await Promise.all([
+    const [quantitiesByMonth, salesByMonth, periods] = await Promise.all([
       loadQuantitiesRange(first, target),
+      loadNakladnoySalesRange(first, target),
       Period.find({ $or: monthRangeFilter(first, target) }).lean(),
     ]);
     const periodByMonth = new Map(periods.map((p) => [monthIndex(p.year, p.month), p]));
@@ -112,13 +154,13 @@ export class ReportLoader {
       const period = periodByMonth.get(index);
       const explicit: Openings = { raw: mapToRecord(period?.rawOpening), product: mapToRecord(period?.productOpening) };
       const quantities = quantitiesByMonth.get(index) ?? new Map();
-      // The warehouse stock keeps rolling forward month to month ...
+      // The warehouse stock keeps rolling forward month to month, its sales being the nakladnoys ...
       const stockReport = computeMonthReport({
         year: y,
         month: m,
         raws,
         products,
-        quantities,
+        quantities: withNakladnoySales(quantities, salesByMonth.get(index)),
         rawOpening: { ...carried.raw, ...explicit.raw },
         productOpening: { ...carried.product, ...explicit.product },
       });
@@ -128,7 +170,7 @@ export class ReportLoader {
         index === target
           ? computeMonthReport({ year: y, month: m, raws, products, quantities, rawOpening: explicit.raw, productOpening: explicit.product })
           : stockReport;
-      result = { report, locked: Boolean(period?.locked), explicit, auto: carried };
+      result = { report, stock: stockReport, locked: Boolean(period?.locked), explicit, auto: carried };
       carried = closingBalances(stockReport);
     }
     return result!;

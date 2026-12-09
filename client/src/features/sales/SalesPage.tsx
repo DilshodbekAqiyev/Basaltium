@@ -152,8 +152,6 @@ export default function SalesPage() {
                           <div className="flex justify-end gap-1">
                             {s.status === 'cancelled' ? (
                               <Badge variant="outline">Bekor qilingan</Badge>
-                            ) : s.adopted ? (
-                              <Badge variant="outline">Kunlik formadan</Badge>
                             ) : (
                               <>
                                 <Button variant="ghost" size="icon" aria-label="Nakladnoyni yuklab olish (Excel)" disabled={busyId === s.id} onClick={() => void download(s)}>

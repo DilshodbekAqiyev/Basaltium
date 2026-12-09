@@ -787,7 +787,10 @@ test('warehouse manager saves the intake form but not the sales; finished-goods 
   assert.equal(opened.status, 200, JSON.stringify(opened.error));
   assert.equal((await admin.call('PUT', '/shift-reports', { date: '2028-05-03', shift: 'day', brigade: 1, raw_use: {}, product_out: { [product]: 10 } })).status, 200);
   assert.equal((await admin.call('PUT', '/shift-reports', { date: '2028-05-05', shift: 'night', brigade: 2, raw_use: {}, product_out: { [product]: 6 } })).status, 200);
-  assert.equal((await admin.call('PUT', '/warehouse', { date: '2028-05-04', raw_in: {}, product_sale: { [product]: 3 } })).status, 200);
+  // The report's own warehouse sale (7 on the 4th) and the nakladnoy (3 on the 4th) are separate: stock only knows the nakladnoy.
+  assert.equal((await admin.call('PUT', '/warehouse', { date: '2028-05-04', raw_in: {}, product_sale: { [product]: 7 } })).status, 200);
+  const nakladnoy = await admin.call('POST', '/sales', { date: '2028-05-04', customer: 'STOCK MCHJ', lines: [{ product, packs: 3 }] });
+  assert.equal(nakladnoy.status, 200, JSON.stringify(nakladnoy.error));
 
   type StockRow = { id: string; opening: number; produced: number; sold: number; balance: number; m3: number; tons: number };
   const stockOf = async (date: string): Promise<StockRow> => {
@@ -823,7 +826,7 @@ test('warehouse manager saves the intake form but not the sales; finished-goods 
   assert.equal(saved.status, 200, JSON.stringify(saved.error));
   const day = await manager.call<{ raw_in: Record<string, number>; product_sale: Record<string, number> }>('GET', '/warehouse?date=2028-05-04');
   assert.equal(day.data.raw_in[raw], 7);
-  assert.equal(day.data.product_sale[product], 3);
+  assert.equal(day.data.product_sale[product], 7);
 
   // A closed month refuses the manager too.
   assert.equal((await admin.call('POST', '/periods/2028/05/lock', { locked: true })).status, 200);
@@ -848,7 +851,7 @@ test('sales: nakladnoys take packs out of the stock, number per month, cancel pu
   };
   const [keeper, sales, director] = [await login('omb-sotuv'), await login('sotuv-1'), await login('dir-sotuv')];
 
-  // 20 packs in stock on the 1st of July, 10 more produced on the 3rd, 2 sold by hand on the 4th in the daily form.
+  // 20 packs in stock on the 1st of July, 10 more produced on the 3rd, 2 sold on the 4th in the report's own daily form.
   assert.equal((await admin.call('PUT', '/periods/2028/07/openings', { rawOpening: {}, productOpening: { [product]: 20 } })).status, 200);
   assert.equal((await admin.call('PUT', '/shift-reports', { date: '2028-07-03', shift: 'day', brigade: 1, raw_use: {}, product_out: { [product]: 10 } })).status, 200);
   assert.equal((await admin.call('PUT', '/warehouse', { date: '2028-07-04', raw_in: {}, product_sale: { [product]: 2 } })).status, 200);
@@ -872,9 +875,18 @@ test('sales: nakladnoys take packs out of the stock, number per month, cancel pu
     lines: [{ product, packs, price: 1_000_000 }],
     ...extra,
   });
-  type SaleOut = { id: string; number: string; status: string; adopted: boolean; handedBy: string; totals: { packs: number; m3: number; tons: number; amount: number | null } };
+  type SaleOut = { id: string; number: string; status: string; handedBy: string; totals: { packs: number; m3: number; tons: number; amount: number | null } };
 
-  // The sales department records the sale: numbered 1/07, the hand-typed 2 packs are adopted as a sale of their own.
+  // The monthly report knows only its own warehouse sales; nakladnoys must never move it.
+  type ReportRow = { item: { id: string }; sales: number; closing: number };
+  const reportRow = async (): Promise<ReportRow> => {
+    const report = await admin.call<{ productSections: { rows: ReportRow[] }[] }>('GET', '/reports/2028/7');
+    return report.data.productSections.flatMap((s) => s.rows).find((r) => r.item.id === product)!;
+  };
+  const reportBefore = await reportRow();
+  assert.deepEqual([reportBefore.sales, reportBefore.closing], [2, 28]);
+
+  // The sales department records the sale: numbered 1/07; the report's own 2 packs are not stock sales.
   const first = await sales.call<SaleOut>('POST', '/sales', body('2028-07-04', 5));
   assert.equal(first.status, 200, JSON.stringify(first.error));
   assert.equal(first.data.number, '1/07');
@@ -883,33 +895,35 @@ test('sales: nakladnoys take packs out of the stock, number per month, cancel pu
   assert.ok(Math.abs(first.data.totals.m3 - m3) < 1e-9);
   assert.ok(Math.abs(first.data.totals.tons - (m3 * 444) / 1000) < 1e-9);
   assert.equal(first.data.totals.amount, Math.round(m3 * 1_000_000));
-  assert.deepEqual(await stockOf('2028-07-04'), [30, 0, 7, 23]);
+  assert.deepEqual(await stockOf('2028-07-04'), [30, 0, 5, 25]);
 
-  // More than the stock holds is refused; the daily form no longer overwrites a product that has nakladnoys.
+  // More than the stock holds is refused. The daily form still saves the report's own sale and does not touch the stock.
   const tooMany = await sales.call('POST', '/sales', body('2028-07-04', 100));
   assert.equal(tooMany.error?.code, 'CONFLICT');
   assert.equal((await admin.call('PUT', '/warehouse', { date: '2028-07-04', raw_in: {}, product_sale: { [product]: 1 } })).status, 200);
-  assert.deepEqual(await stockOf('2028-07-04'), [30, 0, 7, 23]);
-  const day = await keeper.call<{ sold: string[] }>('GET', '/warehouse?date=2028-07-04');
-  assert.deepEqual(day.data.sold, [product]);
+  assert.deepEqual(await stockOf('2028-07-04'), [30, 0, 5, 25]);
+  const day = await keeper.call<{ product_sale: Record<string, number> }>('GET', '/warehouse?date=2028-07-04');
+  assert.equal(day.data.product_sale[product], 1, 'the daily form keeps its own figure');
 
-  // The warehouse manager edits it: the old 5 packs count as available again.
-  const edited = await keeper.call<SaleOut>('PUT', `/sales/${first.data.id}`, body('2028-07-04', 28));
+  // The warehouse manager edits it: the old 5 packs count as available again, but only produced goods can be sold.
+  const edited = await keeper.call<SaleOut>('PUT', `/sales/${first.data.id}`, body('2028-07-04', 30));
   assert.equal(edited.status, 200, JSON.stringify(edited.error));
   assert.deepEqual(await stockOf('2028-07-04'), [30, 0, 30, 0]);
-  assert.equal((await keeper.call('PUT', `/sales/${first.data.id}`, body('2028-07-04', 29))).error?.code, 'CONFLICT');
+  assert.equal((await keeper.call('PUT', `/sales/${first.data.id}`, body('2028-07-04', 31))).error?.code, 'CONFLICT');
   assert.equal((await keeper.call('PUT', `/sales/${first.data.id}`, body('2028-08-04', 3))).status, 400, 'a sale does not move to another month');
   assert.equal((await keeper.call('PUT', `/sales/${first.data.id}`, body('2028-07-04', 5))).status, 200);
 
   const second = await keeper.call<SaleOut>('POST', '/sales', body('2028-07-05', 3, { customer: 'BOSHQA MCHJ', handedBy: 'Omborchi Aka' }));
   assert.equal(second.data.number, '2/07');
   assert.equal(second.data.handedBy, 'Omborchi Aka');
-  assert.deepEqual(await stockOf('2028-07-05'), [23, 0, 3, 20]);
+  assert.deepEqual(await stockOf('2028-07-05'), [25, 0, 3, 22]);
 
   // Cancelling returns the packs; a cancelled sale is read-only and keeps its number.
   const cancelled = await keeper.call<SaleOut>('POST', `/sales/${first.data.id}/cancel`, {});
   assert.equal(cancelled.data.status, 'cancelled');
-  assert.deepEqual(await stockOf('2028-07-04'), [30, 0, 2, 28]);
+  assert.deepEqual(await stockOf('2028-07-04'), [30, 0, 0, 30]);
+  const reportAfter = await reportRow();
+  assert.deepEqual([reportAfter.sales, reportAfter.closing], [1, 29], 'only the daily form (2 → 1) moved the report, no nakladnoy did');
   assert.equal((await keeper.call('POST', `/sales/${first.data.id}/cancel`, {})).error?.code, 'CONFLICT');
   assert.equal((await keeper.call('PUT', `/sales/${first.data.id}`, body('2028-07-04', 1))).error?.code, 'CONFLICT');
 
@@ -921,22 +935,20 @@ test('sales: nakladnoys take packs out of the stock, number per month, cancel pu
     byProduct: { name: string; packs: number }[];
   }>('GET', '/sales?year=2028&month=7');
   assert.equal(list.status, 200);
-  assert.equal(list.data.sales.length, 3, 'the adopted sale, the cancelled one and the second one');
-  assert.equal(list.data.totals.sales, 2);
-  assert.equal(list.data.totals.packs, 5);
-  assert.deepEqual(list.data.byCustomer.map((c) => [c.name, c.packs]).sort(), [['BOSHQA MCHJ', 3], ['Kunlik ombor formasida kiritilgan', 2]]);
+  assert.equal(list.data.sales.length, 2, 'the cancelled one and the second one');
+  assert.equal(list.data.totals.sales, 1);
+  assert.equal(list.data.totals.packs, 3);
+  assert.deepEqual(list.data.byCustomer.map((c) => [c.name, c.packs]), [['BOSHQA MCHJ', 3]]);
   const meta = await sales.call<{ lookups: Record<string, { value: string; extra: string }[]>; products: { id: string }[] }>('GET', '/sales/meta');
   assert.ok(meta.data.products.some((p) => p.id === product));
   assert.deepEqual(meta.data.lookups.customer.find((c) => c.value === 'FAROVON INVEST TERMIZ MCHJ'), { value: 'FAROVON INVEST TERMIZ MCHJ', extra: 'TERMIZ' });
   assert.deepEqual(meta.data.lookups.driver.find((c) => c.value === 'TANGIROV XAYRULLA')?.extra, '+998 99 038 00 32');
 
-  // The nakladnoy comes as an Excel file with both copies on one page; the adopted sale has none.
+  // The nakladnoy comes as an Excel file with both copies on one page.
   const exported = await keeper.call<ArrayBuffer>('GET', `/sales/${second.data.id}/export`);
   assert.equal(exported.status, 200);
   const bytes = new Uint8Array(exported.data);
   assert.equal(String.fromCharCode(bytes[0], bytes[1]), 'PK', 'an xlsx is a zip');
-  const adopted = list.data.sales.find((s) => s.adopted)!;
-  assert.equal((await keeper.call('GET', `/sales/${adopted.id}/export`)).status, 400);
 
   // Roles: the director only reads; the general director and brigadiers see nothing; the closed month refuses.
   assert.equal((await director.call('GET', '/sales?year=2028&month=7')).status, 200);

@@ -14,7 +14,8 @@ const lineSchema = new Schema(
 
 /**
  * One товар накладная: what left the warehouse, for whom and on what vehicle. An active sale takes its packs out of the
- * finished-goods stock (mirrored into the day's `product_sale` entry); cancelling it puts them back.
+ * finished-goods stock (the stock ledger reads the sales); cancelling it puts them back. Sales are separate from the
+ * monthly report: they never write `product_sale` entries.
  */
 const saleSchema = new Schema(
   {
@@ -39,6 +40,7 @@ const saleSchema = new Schema(
     handedBy: { type: String, trim: true, default: '' },
     note: { type: String, trim: true, default: '' },
     lines: { type: [lineSchema], default: [] },
+    /** Legacy: sales adopted from the daily form by an earlier version; the one-time bootstrap cleanup removes them. */
     adopted: { type: Boolean, default: false },
     cancelledAt: { type: Date, default: null },
     cancelledBy: { type: Schema.Types.ObjectId, ref: 'User', default: null },

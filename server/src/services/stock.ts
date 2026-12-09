@@ -1,5 +1,6 @@
 // Finished-goods stock of the warehouse on one day: the month's opening balance (explicit, else carried over from the
-// earlier months) rolled forward day by day with what the core brigades produced and what the warehouse sold.
+// earlier months) rolled forward day by day with what the core brigades produced and what the nakladnoys sold.
+// Only produced goods are in stock, and only what is in stock can be sold (see services/sales.ts assertStock).
 import { parseIsoDate } from '../domain/time.js';
 import type { ProductSection } from '../domain/types.js';
 import { ReportLoader } from './reports.js';
@@ -44,14 +45,15 @@ const producedIn = (cells: (number | null)[]): number => sum(cells.slice(1).map(
 
 export async function finishedGoodsStock(date: string): Promise<StockSheet> {
   const { year, month, day } = parseIsoDate(date);
+  // The stock ledger, not the monthly report: its sales are the nakladnoys, so the report's own sales never touch stock.
   const data = await new ReportLoader().month(year, month);
   const rows: StockRow[] = [];
-  for (const section of data.report.productSections) {
+  for (const section of data.stock.productSections) {
     for (const row of section.rows) {
       const { item } = row;
       const before = row.days.slice(0, day - 1);
       const today = row.days[day - 1];
-      const opening = (data.explicit.product[item.id] ?? data.auto.product[item.id] ?? 0) + sum(before.map(producedIn)) - sum(before.map(soldIn));
+      const opening = row.opening + sum(before.map(producedIn)) - sum(before.map(soldIn));
       const produced = producedIn(today);
       const sold = soldIn(today);
       const balance = opening + produced - sold;

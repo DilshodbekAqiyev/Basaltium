@@ -287,8 +287,6 @@ export interface WarehouseDayDto {
   product_sale: QtyMap;
   /** Raw materials whose intake that day comes from the receipts ledger (read-only in the daily form). */
   receipted: string[];
-  /** Finished products whose sales that day come from nakladnoys (read-only in the daily form). */
-  sold: string[];
 }
 
 export interface SaleLineDto {
@@ -315,8 +313,6 @@ export interface SaleDto {
   number: string;
   date: string;
   status: 'active' | 'cancelled';
-  /** Created from a quantity typed into the daily warehouse form: it has no buyer details and no nakladnoy. */
-  adopted: boolean;
   customer: string;
   customerAddress: string;
   transport: string;
