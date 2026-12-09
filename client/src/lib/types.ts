@@ -260,6 +260,26 @@ export interface ShiftSummaryDto {
   updatedBy: string;
 }
 
+/** One finished product's stock on a day (packs, plus the volume and weight of the closing balance). */
+export interface StockRowDto {
+  id: string;
+  name: string;
+  section: ProductSection;
+  perPack: number;
+  opening: number;
+  produced: number;
+  sold: number;
+  balance: number;
+  m3: number;
+  tons: number;
+}
+
+export interface StockSheetDto {
+  date: string;
+  rows: StockRowDto[];
+  totals: Pick<StockRowDto, 'opening' | 'produced' | 'sold' | 'balance' | 'm3' | 'tons'>;
+}
+
 export interface WarehouseDayDto {
   date: string;
   locked: boolean;

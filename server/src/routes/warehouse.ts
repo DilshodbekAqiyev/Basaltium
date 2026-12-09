@@ -10,7 +10,8 @@ import { currentUser, requireSuperadmin } from '../lib/auth.js';
 import { config } from '../config.js';
 import { currentShift, parseIsoDate } from '../domain/time.js';
 import { ReportLoader, isMonthLocked } from '../services/reports.js';
-import { canWriteWarehouse } from '../services/permissions.js';
+import { canWriteProductSales, canWriteWarehouse } from '../services/permissions.js';
+import { finishedGoodsStock } from '../services/stock.js';
 import { getSettings, textsForBrigade, withCoreBrigades } from '../services/settings.js';
 import { loadExtraBrigades } from '../services/extraBrigades.js';
 import { audit } from '../services/audit.js';
@@ -41,6 +42,12 @@ warehouseRouter.get('/', async (req, res) => {
   ok(res, await warehouseDay(date));
 });
 
+// Finished-goods stock of the day (opening, produced, sold, balance per product).
+warehouseRouter.get('/stock', async (req, res) => {
+  const { date } = parse(z.object({ date: dateSchema }), req.query);
+  ok(res, await finishedGoodsStock(date));
+});
+
 const warehouseBody = z.object({ date: dateSchema, raw_in: qtyRecordSchema, product_sale: qtyRecordSchema });
 
 warehouseRouter.put('/', async (req, res) => {
@@ -50,16 +57,18 @@ warehouseRouter.put('/', async (req, res) => {
   const locked = await isMonthLocked(year, month);
   const decision = canWriteWarehouse(user, locked);
   if (!decision.allowed) throw new AppError(locked ? 'LOCKED' : 'FORBIDDEN', decision.reason ?? 'Ruxsat yo‘q');
-  await assertItemsExist(Object.keys(body.raw_in), Object.keys(body.product_sale));
+  // The warehouse manager writes the raw-material intake only; a sales quantity in the request is left untouched.
+  const productSale = canWriteProductSales(user) ? body.product_sale : {};
+  await assertItemsExist(Object.keys(body.raw_in), Object.keys(productSale));
   const receipted = new Set((await Receipt.distinct('item', { date: body.date })).map(String));
   const rawIn = Object.fromEntries(Object.entries(body.raw_in).filter(([id]) => !receipted.has(id)));
   const slot = { date: body.date, shift: null, brigade: null };
   const ops = [
     ...entryOps(slot, 'raw_in', rawIn, user, year, month),
-    ...entryOps(slot, 'product_sale', body.product_sale, user, year, month),
+    ...entryOps(slot, 'product_sale', productSale, user, year, month),
   ];
   await writeEntries(ops);
-  await audit(user, 'save', 'warehouse', { date: body.date, raw_in: body.raw_in, product_sale: body.product_sale });
+  await audit(user, 'save', 'warehouse', { date: body.date, raw_in: body.raw_in, product_sale: productSale });
   ok(res, await warehouseDay(body.date));
 });
 

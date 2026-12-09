@@ -1,6 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
-import type { WarehouseDayDto, WarehouseDayInput } from '@/lib/types';
+import type { StockSheetDto, WarehouseDayDto, WarehouseDayInput } from '@/lib/types';
+
+/** Finished-goods stock of a day; the key sits under ['warehouse'] so the report-side invalidations refresh it too. */
+export function useWarehouseStock(date: string) {
+  return useQuery({
+    queryKey: ['warehouse', 'stock', date],
+    queryFn: ({ signal }) => api.get<StockSheetDto>('/warehouse/stock', { date }, signal),
+  });
+}
 
 export function useWarehouseDay(date: string) {
   return useQuery({
@@ -18,6 +26,7 @@ export function useSaveWarehouseDay() {
       void qc.invalidateQueries({ queryKey: ['report'] });
       void qc.invalidateQueries({ queryKey: ['period'] });
       void qc.invalidateQueries({ queryKey: ['dashboard'] });
+      void qc.invalidateQueries({ queryKey: ['warehouse', 'stock'] });
     },
   });
 }

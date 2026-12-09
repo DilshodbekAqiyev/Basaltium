@@ -38,8 +38,10 @@ export function DailyWarehouseForm({ day, raws, products, rawHeader, productHead
   const [savedAt, setSavedAt] = useState<string | null>(null);
   const [hasSaveError, setHasSaveError] = useState(false);
   const save = useSaveWarehouseDay();
-  const { isSuperadmin } = useAuth();
-  const readOnly = day.locked || !isSuperadmin;
+  const { isSuperadmin, canEditWarehouse } = useAuth();
+  const readOnly = day.locked || !canEditWarehouse;
+  // The sales column stays the superadmin's: the warehouse manager's save leaves it alone (the server ignores it too).
+  const salesReadOnly = readOnly || !isSuperadmin;
   const isDirty = !readOnly && form.isDirty;
   const blocker = useUnsavedChanges(isDirty && !save.isPending);
   const soldPacks = productIds.reduce((acc, id) => acc + numericValue(form.values.sale, id), 0);
@@ -52,7 +54,7 @@ export function DailyWarehouseForm({ day, raws, products, rawHeader, productHead
 
   const handleSave = () => {
     save.mutate(
-      { date: day.date, raw_in: buildPatch(form.values.raw, rawIds), product_sale: buildPatch(form.values.sale, productIds) },
+      { date: day.date, raw_in: buildPatch(form.values.raw, rawIds), product_sale: isSuperadmin ? buildPatch(form.values.sale, productIds) : {} },
       {
         onSuccess: () => {
           setSavedAt(new Date().toISOString());
@@ -125,7 +127,7 @@ export function DailyWarehouseForm({ day, raws, products, rawHeader, productHead
                   unit="pachka"
                   value={form.values.sale[p.id] ?? ''}
                   onChange={(v) => handleChange('sale', p.id, v)}
-                  readOnly={readOnly}
+                  readOnly={salesReadOnly}
                 />
               ))}
             </ul>

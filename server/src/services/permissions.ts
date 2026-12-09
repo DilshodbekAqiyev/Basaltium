@@ -61,15 +61,23 @@ export function canWriteAttendance(user: Pick<SessionUser, 'role' | 'brigade'>, 
   return allow;
 }
 
-/** Raw-material receipts (the intake ledger): the superadmin and the production director. */
+/** Raw-material receipts (the intake ledger): the superadmin, the production director and the warehouse manager. */
 export function canWriteReceipts(user: Pick<SessionUser, 'role'>, monthLocked: boolean): Decision {
   if (monthLocked) return deny("Bu oy yopilgan. O'zgartirish uchun superadmin oyni ochishi kerak");
-  if (user.role !== 'superadmin' && user.role !== 'director') return deny("Xom ashyo kirimini faqat admin va ishlab chiqarish direktori kiritadi");
+  if (user.role !== 'superadmin' && user.role !== 'director' && user.role !== 'warehouse') {
+    return deny("Xom ashyo kirimini faqat admin, ishlab chiqarish direktori va ombor mudiri kiritadi");
+  }
   return allow;
 }
 
+/** The daily warehouse form: the superadmin and the warehouse manager (who only ever writes the raw-material intake, see below). */
 export function canWriteWarehouse(user: Pick<SessionUser, 'role'>, monthLocked: boolean): Decision {
   if (monthLocked) return deny("Bu oy yopilgan. O'zgartirish uchun superadmin oyni ochishi kerak");
-  if (user.role !== 'superadmin') return deny("Ombor ma'lumotlarini faqat superadmin kiritadi");
+  if (user.role !== 'superadmin' && user.role !== 'warehouse') return deny("Ombor ma'lumotlarini faqat superadmin va ombor mudiri kiritadi");
   return allow;
+}
+
+/** Finished-goods sales (СОТУВ) of the daily form stay with the superadmin: the manager's save leaves them untouched. */
+export function canWriteProductSales(user: Pick<SessionUser, 'role'>): boolean {
+  return user.role === 'superadmin';
 }

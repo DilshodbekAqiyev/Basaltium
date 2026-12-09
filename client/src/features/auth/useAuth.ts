@@ -8,8 +8,10 @@ export interface AuthState {
   canViewAll: boolean;
   /** Changes the shift schedule: the superadmin and the production director. */
   canEditSchedule: boolean;
-  /** Enters raw-material receipts: the superadmin and the production director. */
+  /** Enters raw-material receipts: the superadmin, the production director and the warehouse manager. */
   canEditReceipts: boolean;
+  /** Saves the daily warehouse form's raw-material intake: the superadmin and the warehouse manager. */
+  canEditWarehouse: boolean;
 }
 
 /** Only valid inside protected routes, where the guard guarantees a user. */
@@ -19,5 +21,13 @@ export function useAuth(): AuthState {
   const isSuperadmin = data.role === 'superadmin';
   const isViewer = data.role === 'director' || data.role === 'warehouse' || data.role === 'ceo';
   const canEditSchedule = isSuperadmin || data.role === 'director';
-  return { user: data, isSuperadmin, canViewAll: isSuperadmin || isViewer, canEditSchedule, canEditReceipts: canEditSchedule };
+  const isWarehouseManager = data.role === 'warehouse';
+  return {
+    user: data,
+    isSuperadmin,
+    canViewAll: isSuperadmin || isViewer,
+    canEditSchedule,
+    canEditReceipts: canEditSchedule || isWarehouseManager,
+    canEditWarehouse: isSuperadmin || isWarehouseManager,
+  };
 }
