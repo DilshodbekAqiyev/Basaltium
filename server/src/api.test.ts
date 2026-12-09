@@ -853,7 +853,8 @@ test('telegram: link, sign in with it, shift reminder to the brigadier, brigadie
   globalThis.fetch = ((input: Parameters<typeof fetch>[0], init?: Parameters<typeof fetch>[1]) => {
     const url = String(input instanceof Request ? input.url : input);
     if (!url.startsWith('https://api.telegram.org/')) return realFetch(input, init);
-    sent.push({ method: url.split('/').pop() ?? '', body: JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown> });
+    const body = init?.body instanceof FormData ? Object.fromEntries(init.body.entries()) : (JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>);
+    sent.push({ method: url.split('/').pop() ?? '', body });
     return Promise.resolve(new Response(JSON.stringify({ ok: true, result: {} }), { headers: { 'content-type': 'application/json' } }));
   }) as typeof fetch;
   const webhook = (update: object, secret = webhookSecret) =>
@@ -929,8 +930,27 @@ test('telegram: link, sign in with it, shift reminder to the brigadier, brigadie
     assert.deepEqual([first.data.brigade, first.data.unmarked, first.data.sent], [3, 1, 1]);
     assert.ok(textTo('111').some((t) => t.includes('Tabel eslatmasi') && t.includes('1 ta')));
     assert.equal((await cron()).data.skipped, 'duplicate');
+
+    // daily backup: encrypted, sent as a file to the linked superadmin, readable only with the password
+    const backup = () => fetch(`${base}/telegram/backup`, { headers: { authorization: `Bearer ${process.env.CRON_SECRET}` } }).then((r) => r.json() as Promise<{ data: { sent?: number; skipped?: string } }>);
+    assert.equal((await fetch(`${base}/telegram/backup`)).status, 403);
+    assert.equal((await backup()).data.skipped, 'BACKUP_PASSWORD sozlanmagan');
+    process.env.BACKUP_PASSWORD = 'backup-password-for-tests';
+    assert.match((await backup()).data.skipped ?? '', /superadmin/, 'nobody to send it to yet');
+    const adminLink = await admin.call<{ url: string }>('POST', '/telegram/link');
+    await webhook({ message: { chat: { id: 777, type: 'private' }, text: `/start u_${tokenOf(adminLink.data.url)}` } });
+    assert.equal((await backup()).data.sent, 1);
+    const upload = sent.filter((s) => s.method === 'sendDocument' && s.body.chat_id === '777').pop();
+    assert.ok(upload, 'the file went to the superadmin chat');
+    const file = Buffer.from(await (upload.body.document as Blob).arrayBuffer());
+    const { readBackup, parseDump } = await import('./services/backup.js');
+    assert.throws(() => readBackup(file, 'wrong-password-wrong'), /Parol/);
+    const restored = parseDump(readBackup(file, 'backup-password-for-tests'));
+    assert.ok((restored.get('users') ?? []).some((u) => u.username === 'tg3'), 'users are in the dump');
+    assert.ok(!restored.has('telegramtokens') && !restored.has('reminderlogs'), 'short-lived collections are skipped');
   } finally {
     globalThis.fetch = realFetch;
+    delete process.env.BACKUP_PASSWORD;
     delete process.env.TELEGRAM_BOT_TOKEN;
     delete process.env.TELEGRAM_BOT_USERNAME;
     delete process.env.CRON_SECRET;

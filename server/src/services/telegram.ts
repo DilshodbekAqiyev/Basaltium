@@ -12,6 +12,8 @@ import { User } from '../models/User.js';
 const API = 'https://api.telegram.org';
 const REQUEST_TIMEOUT_MS = 8_000;
 const MAX_MESSAGE_LENGTH = 4_000;
+const MAX_CAPTION_LENGTH = 1_000;
+const UPLOAD_TIMEOUT_MS = 40_000;
 /** Telegram allows about 30 messages a second; a brigade has far fewer people. */
 const SEND_BATCH = 20;
 
@@ -53,6 +55,22 @@ async function callApi<T>(method: string, body: object): Promise<TelegramReply<T
 export async function sendMessage(chatId: string, text: string): Promise<boolean> {
   const reply = await callApi('sendMessage', { chat_id: chatId, text: text.slice(0, MAX_MESSAGE_LENGTH), disable_web_page_preview: true });
   return reply.ok;
+}
+
+/** Uploads a file (multipart, so it cannot go through callApi); a larger timeout than text because the file can be megabytes. */
+export async function sendDocument(chatId: string, filename: string, data: Buffer, caption: string): Promise<boolean> {
+  const token = config.telegram.botToken;
+  if (!token) return false;
+  const form = new FormData();
+  form.set('chat_id', chatId);
+  form.set('caption', caption.slice(0, MAX_CAPTION_LENGTH));
+  form.set('document', new Blob([new Uint8Array(data)]), filename);
+  try {
+    const res = await fetch(`${API}/bot${token}/sendDocument`, { method: 'POST', body: form, signal: AbortSignal.timeout(UPLOAD_TIMEOUT_MS) });
+    return ((await res.json()) as TelegramReply<unknown>).ok;
+  } catch {
+    return false;
+  }
 }
 
 let cachedUsername: string | undefined;

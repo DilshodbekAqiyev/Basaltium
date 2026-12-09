@@ -56,6 +56,11 @@ export const config = {
   get cronSecret(): string | undefined {
     return process.env.CRON_SECRET?.trim() || undefined;
   },
+  /** Encrypts the daily database backup sent over Telegram; without it no backup is made. Keep a copy outside Vercel: the backup is useless without it. */
+  get backupPassword(): string | undefined {
+    const value = process.env.BACKUP_PASSWORD?.trim();
+    return value && value.length >= 16 ? value : undefined;
+  },
   /** Public address of the web app, used in links inside bot messages. */
   get appUrl(): string {
     const explicit = process.env.APP_URL?.trim();

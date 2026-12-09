@@ -11,7 +11,8 @@
   },
   "crons": [
     { "path": "/api/telegram/cron?run=evening", "schedule": "30 15 * * *" },
-    { "path": "/api/telegram/cron?run=morning", "schedule": "30 3 * * *" }
+    { "path": "/api/telegram/cron?run=morning", "schedule": "30 3 * * *" },
+    { "path": "/api/telegram/backup", "schedule": "0 21 * * *" }
   ],
   "rewrites": [
     { "source": "/api/(.*)", "destination": "/api" },

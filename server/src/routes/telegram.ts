@@ -9,6 +9,7 @@ import { AppError, notFound, ok, parse } from '../lib/http.js';
 import { AttendanceWorker } from '../models/Attendance.js';
 import { User } from '../models/User.js';
 import { audit } from '../services/audit.js';
+import { runBackup } from '../services/backup.js';
 import {
   botUsername,
   handleUpdate,
@@ -48,12 +49,23 @@ telegramPublicRouter.post('/webhook', async (req, res) => {
   ok(res, {});
 });
 
-/** Called by Vercel Cron after each shift ends. */
-telegramPublicRouter.get('/cron', async (req, res) => {
+/** Vercel Cron authenticates with `Authorization: Bearer <CRON_SECRET>`. */
+function requireCron(req: Request): void {
   const secret = config.cronSecret;
   if (!secret) throw new AppError('FORBIDDEN', 'Cron sozlanmagan');
   if (!sameSecret(req.headers.authorization ?? '', `Bearer ${secret}`)) throw new AppError('FORBIDDEN', "Ruxsat yo'q");
+}
+
+/** Called by Vercel Cron after each shift ends. */
+telegramPublicRouter.get('/cron', async (req, res) => {
+  requireCron(req);
   ok(res, await remindUnmarkedAttendance());
+});
+
+/** Called by Vercel Cron once a day: the encrypted database backup goes to the superadmin's Telegram. */
+telegramPublicRouter.get('/backup', async (req, res) => {
+  requireCron(req);
+  ok(res, await runBackup());
 });
 
 export const telegramRouter = Router();
