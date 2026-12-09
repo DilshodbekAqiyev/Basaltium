@@ -173,7 +173,7 @@ export function SaleDialog({ onOpenChange, sale, defaultDate, meta }: Props) {
                         <SelectContent>
                           {meta.products.map((p) => (
                             <SelectItem key={p.id} value={p.id}>
-                              {p.name}
+                              {p.name} · {p.perPack} dona/pachka
                             </SelectItem>
                           ))}
                         </SelectContent>
