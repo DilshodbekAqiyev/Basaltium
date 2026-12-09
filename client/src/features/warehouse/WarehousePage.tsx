@@ -16,11 +16,10 @@ import { useWarehouseDay } from './api';
 import { DailyWarehouseForm } from './DailyWarehouseForm';
 import { OpeningsPanel } from './OpeningsPanel';
 import { ReceiptsPanel } from './ReceiptsPanel';
-import { StockPanel } from './StockPanel';
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const MONTH_RE = /^(\d{4})-(\d{2})$/;
-const TABS = ['receipts', 'stock', 'daily', 'openings'] as const;
+const TABS = ['receipts', 'daily', 'openings'] as const;
 type Tab = (typeof TABS)[number];
 
 function parseMonth(raw: string | null): YearMonth | null {
@@ -139,14 +138,11 @@ export default function WarehousePage() {
   const { canEditReceipts } = useAuth();
   return (
     <div>
-      <PageHeader title="Ombor" description="Xom ashyo kirimi, tayyor mahsulot qoldig'i, kunlik kirim / sotuv va oy boshi qoldiqlari." />
+      <PageHeader title="Ombor" description="Xom ashyo kirimi, kunlik kirim / sotuv va oy boshi qoldiqlari." />
       <Tabs value={tab} onValueChange={setTab}>
         <TabsList className="mb-4 group-data-horizontal/tabs:h-11">
           <TabsTrigger value="receipts" className="px-4">
             Xom ashyo kirimi
-          </TabsTrigger>
-          <TabsTrigger value="stock" className="px-4">
-            Tayyor mahsulot qoldig'i
           </TabsTrigger>
           <TabsTrigger value="daily" className="px-4">
             Kunlik kirim / sotuv
@@ -157,9 +153,6 @@ export default function WarehousePage() {
         </TabsList>
         <TabsContent value="receipts">
           <ReceiptsPanel canEdit={canEditReceipts} />
-        </TabsContent>
-        <TabsContent value="stock">
-          <StockPanel date={date} onDateChange={setDate} />
         </TabsContent>
         <TabsContent value="daily">
           <DailyTab date={date} onDateChange={setDate} />

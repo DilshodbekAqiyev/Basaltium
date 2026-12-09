@@ -110,6 +110,9 @@ const CEO_READABLE =
 /** The HR head only reads the attendance sheets (plus the settings and clock the app shell loads). */
 const HR_READABLE = /^\/(settings|shift\/current|attendance(\/(sheet|export))?)\/?$/;
 
+/** The sales manager reads the finished-goods stock only (plus the settings and clock the app shell loads). */
+const SALES_READABLE = /^\/(settings|shift\/current|warehouse\/stock)\/?$/;
+
 /** Linking the own Telegram chat is open to everyone, read-only roles included (it changes nothing but the person's own login). */
 const OWN_TELEGRAM = /^\/telegram\/(status|link)\/?$/;
 
@@ -121,6 +124,9 @@ export function restrictReadOnlyRoles(req: Request, _res: Response, next: NextFu
   }
   if (role === 'hr' && !(req.method === 'GET' && HR_READABLE.test(req.path))) {
     throw new AppError('FORBIDDEN', "Kadrlar bo'limi faqat tabelni ko'ra oladi");
+  }
+  if (role === 'sales' && !(req.method === 'GET' && SALES_READABLE.test(req.path))) {
+    throw new AppError('FORBIDDEN', "Sotuv bo'limi hozircha faqat tayyor mahsulot qoldig'ini ko'ra oladi");
   }
   next();
 }

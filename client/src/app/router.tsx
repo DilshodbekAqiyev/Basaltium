@@ -14,6 +14,7 @@ import {
   SettingsPage,
   ShiftEntryPage,
   ShiftHistoryPage,
+  StockPage,
   UsersPage,
   WarehousePage,
 } from './pages';
@@ -24,6 +25,8 @@ const ADMIN = ['superadmin'] as const;
 const STAFF = ['superadmin', 'brigadier', 'director', 'warehouse'] as const;
 const REPORT_VIEWERS = [...STAFF, 'ceo'] as const;
 const WAREHOUSE_VIEW = ['superadmin', 'director', 'warehouse'] as const;
+/** Finished-goods stock: the warehouse side plus the sales department. */
+const STOCK_VIEW = [...WAREHOUSE_VIEW, 'sales'] as const;
 /** Attendance sheet: edited by the brigade's brigadier and the admin, read by the director, the HR head and the general director. */
 const ATTENDANCE = ['superadmin', 'brigadier', 'director', 'ceo', 'hr'] as const;
 
@@ -65,6 +68,10 @@ export const router = createBrowserRouter([
       {
         element: <RequireRole roles={WAREHOUSE_VIEW} />,
         children: [{ path: 'warehouse', element: <WarehousePage /> }],
+      },
+      {
+        element: <RequireRole roles={STOCK_VIEW} />,
+        children: [{ path: 'stock', element: <StockPage /> }],
       },
       {
         element: <RequireRole roles={ADMIN} />,

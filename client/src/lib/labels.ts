@@ -7,6 +7,7 @@ export const ROLE_LABELS: Record<Role, string> = {
   warehouse: 'Ombor mudiri',
   ceo: 'Bosh direktor',
   hr: "Kadrlar bo'limi boshlig'i",
+  sales: "Sotuv bo'limi",
 };
 
 export const SHIFT_LABELS: Record<Shift, string> = {

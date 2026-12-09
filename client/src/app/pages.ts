@@ -7,6 +7,7 @@ export const ShiftEntryPage = lazy(() => import('@/features/shift-entry/ShiftEnt
 export const ShiftHistoryPage = lazy(() => import('@/features/shift-history/ShiftHistoryPage'));
 export const MonthlyReportPage = lazy(() => import('@/features/monthly-report/MonthlyReportPage'));
 export const WarehousePage = lazy(() => import('@/features/warehouse/WarehousePage'));
+export const StockPage = lazy(() => import('@/features/warehouse/StockPage'));
 export const AttendancePage = lazy(() => import('@/features/attendance/AttendancePage'));
 export const SchedulePage =lazy(() => import('@/features/schedule/SchedulePage'));
 export const CatalogPage = lazy(() => import('@/features/catalog/CatalogPage'));

@@ -1,6 +1,7 @@
 import type { LucideIcon } from 'lucide-react';
 import {
   BookOpen,
+  Boxes,
   CalendarRange,
   ClipboardPen,
   FileSpreadsheet,
@@ -34,6 +35,8 @@ export interface NavGroup {
 const STAFF: readonly Role[] = ['superadmin', 'brigadier', 'director', 'warehouse'];
 const EVERYONE: readonly Role[] = [...STAFF, 'ceo'];
 const WAREHOUSE_VIEW: readonly Role[] = ['superadmin', 'director', 'warehouse'];
+/** Finished-goods stock: the warehouse side plus the sales department. */
+const STOCK_VIEW: readonly Role[] = [...WAREHOUSE_VIEW, 'sales'];
 const ADMIN: readonly Role[] = ['superadmin'];
 /** Attendance sheet: brigadiers and the admin fill it; the production director, the HR head and the general director read it. */
 const ATTENDANCE: readonly Role[] = ['superadmin', 'brigadier', 'director', 'ceo', 'hr'];
@@ -47,8 +50,14 @@ export const NAV_GROUPS: NavGroup[] = [
       { to: '/shifts', label: 'Smenalar tarixi', icon: History, roles: EVERYONE },
       { to: '/report', label: 'Oylik hisobot', icon: FileSpreadsheet, roles: EVERYONE, commonData: true },
       { to: '/schedule', label: 'Smena jadvali', icon: CalendarRange, roles: STAFF },
-      { to: '/warehouse', label: 'Ombor', icon: Warehouse, roles: WAREHOUSE_VIEW, commonData: true },
       { to: '/attendance', label: 'Tabel', icon: UserCheck, roles: ATTENDANCE },
+    ],
+  },
+  {
+    label: 'Omborxona',
+    items: [
+      { to: '/warehouse', label: 'Ombor', icon: Warehouse, roles: WAREHOUSE_VIEW, commonData: true },
+      { to: '/stock', label: "Tayyor mahsulot qoldig'i", icon: Boxes, roles: STOCK_VIEW, commonData: true },
     ],
   },
   {
@@ -59,7 +68,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { to: '/users', label: 'Foydalanuvchilar', icon: Users, roles: ADMIN },
       { to: '/settings', label: 'Sozlamalar', icon: Settings, roles: ADMIN },
       { to: '/audit', label: 'Audit', icon: ScrollText, roles: ADMIN },
-      { to: '/profile', label: 'Profil', icon: UserRound, roles: [...EVERYONE, 'hr'] },
+      { to: '/profile', label: 'Profil', icon: UserRound, roles: [...EVERYONE, 'hr', 'sales'] },
     ],
   },
 ];

@@ -806,6 +806,17 @@ test('warehouse manager saves the intake form but not the sales; finished-goods 
   assert.deepEqual(figures(await stockOf('2028-06-02')), [17, 0, 0, 17]);
   assert.equal((await manager.call('GET', '/warehouse/stock?date=2028-13-40')).status, 400);
 
+  // The sales department reads the stock and nothing else yet.
+  assert.equal((await admin.call('POST', '/users', { username: 'sotuv-stock', fullName: 'Sotuvchi', password: 'secret12', role: 'sales' })).status, 201);
+  const sales = new Client();
+  assert.equal((await sales.call('POST', '/auth/login', { username: 'sotuv-stock', password: 'secret12' })).status, 200);
+  const salesSheet = await sales.call<{ rows: StockRow[] }>('GET', '/warehouse/stock?date=2028-05-05');
+  assert.equal(salesSheet.status, 200, JSON.stringify(salesSheet.error));
+  assert.deepEqual(figures(salesSheet.data.rows.find((r) => r.id === product)!), [11, 6, 0, 17]);
+  assert.equal((await sales.call('GET', '/warehouse?date=2028-05-05')).status, 403);
+  assert.equal((await sales.call('PUT', '/warehouse', { date: '2028-05-05', raw_in: {}, product_sale: { [product]: 1 } })).status, 403);
+  assert.equal((await sales.call('GET', '/receipts?from=2028-05-01&to=2028-05-31')).status, 403);
+
   // The manager's save writes the intake and leaves the sales of the day untouched.
   const saved = await manager.call('PUT', '/warehouse', { date: '2028-05-04', raw_in: { [raw]: 7 }, product_sale: { [product]: 50 } });
   assert.equal(saved.status, 200, JSON.stringify(saved.error));

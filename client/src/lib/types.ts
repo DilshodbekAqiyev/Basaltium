@@ -26,7 +26,7 @@ export function isCoreBrigade(brigade: number | null | undefined): brigade is Co
 }
 
 /** director: production director, warehouse: warehouse manager (both read every report), ceo: statistics only. */
-export type Role = 'superadmin' | 'brigadier' | 'director' | 'warehouse' | 'ceo' | 'hr';
+export type Role = 'superadmin' | 'brigadier' | 'director' | 'warehouse' | 'ceo' | 'hr' | 'sales';
 
 /** Attendance sheet: came on the day / night shift, did not come, asked for leave. No mark = a day off. */
 export type AttendanceStatus = 'day' | 'night' | 'absent' | 'leave';
