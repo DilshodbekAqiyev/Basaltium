@@ -396,7 +396,14 @@ export const LOOKUP_KINDS =['customer', 'transport', 'vehicle', 'driver', 'guard
 export type LookupKind = (typeof LOOKUP_KINDS)[number];
 export type SaleLookups = Record<LookupKind, { value: string; extra: string }[]>;
 
+/** The selling company as written on every nakladnoy. */
+export interface SaleSellerDto {
+  name: string;
+  address: string;
+}
+
 export interface SaleMetaDto {
+  seller: SaleSellerDto;
   products: ProductDto[];
   lookups: SaleLookups;
   defaultKeeper: string;

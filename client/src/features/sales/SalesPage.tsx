@@ -1,4 +1,4 @@
-import { Ban, Download, Pencil, Plus } from 'lucide-react';
+import { Ban, Download, Pencil, Plus, Printer } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
@@ -14,6 +14,7 @@ import { currentYearMonth, formatDateShort, todayYmd } from '@/lib/dates';
 import { formatNumber } from '@/lib/format';
 import type { SaleDto, SaleSummaryDto } from '@/lib/types';
 import { downloadNakladnoy, useCancelSale, useSaleMeta, useSales } from './api';
+import { printNakladnoy } from './printNakladnoy';
 import { SaleDialog } from './SaleDialog';
 
 const money = (value: number | null): string => (value === null ? '—' : formatNumber(value, 0));
@@ -73,6 +74,11 @@ export default function SalesPage() {
     } finally {
       setBusyId(null);
     }
+  };
+
+  const print = (sale: SaleDto) => {
+    if (!meta.data) return;
+    if (!printNakladnoy(sale, meta.data.seller)) toast.error("Chop etish oynasi ochilmadi: brauzerda qalqib chiquvchi oynalarga ruxsat bering");
   };
 
   const confirmCancel = () => {
@@ -154,6 +160,9 @@ export default function SalesPage() {
                               <Badge variant="outline">Bekor qilingan</Badge>
                             ) : (
                               <>
+                                <Button variant="ghost" size="icon" aria-label="Nakladnoyni chop etish (A4)" disabled={!meta.data} onClick={() => print(s)}>
+                                  <Printer />
+                                </Button>
                                 <Button variant="ghost" size="icon" aria-label="Nakladnoyni yuklab olish (Excel)" disabled={busyId === s.id} onClick={() => void download(s)}>
                                   <Download />
                                 </Button>

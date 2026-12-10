@@ -4,6 +4,7 @@ import { Router } from 'express';
 import { Types } from 'mongoose';
 import { z } from 'zod';
 import { buildNakladnoyWorkbook } from '../export/nakladnoy.js';
+import { SELLER } from '../domain/sales.js';
 import { parseIsoDate } from '../domain/time.js';
 import { currentUser, type SessionUser } from '../lib/auth.js';
 import { AppError, ok, parse } from '../lib/http.js';
@@ -93,6 +94,7 @@ async function loadView(id: string): Promise<SaleView> {
 salesRouter.get('/meta', async (_req, res) => {
   const [products, lookups, settings] = await Promise.all([listProducts(), listLookups(), getSettings()]);
   ok(res, {
+    seller: SELLER,
     products: products.filter((p) => p.active && !p.testOnly),
     lookups,
     defaultKeeper: settings.warehouse.productManagerName,

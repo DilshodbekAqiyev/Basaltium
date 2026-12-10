@@ -963,8 +963,9 @@ test('sales: nakladnoys take packs out of the stock, number per month, cancel pu
   assert.deepEqual(await seen(keeper), [false, false]);
   const { stockDateOf } = await import('./services/stock.js');
   assert.deepEqual([stockDateOf(2026, 12, '2026-12-09'), stockDateOf(2026, 11, '2026-12-09'), stockDateOf(2027, 1, '2026-12-09'), stockDateOf(2028, 2, '2030-01-01')], ['2026-12-09', '2026-11-30', '2027-01-01', '2028-02-29']);
-  const meta = await sales.call<{ lookups: Record<string, { value: string; extra: string }[]>; products: { id: string }[] }>('GET', '/sales/meta');
+  const meta = await sales.call<{ seller: { name: string; address: string }; lookups: Record<string, { value: string; extra: string }[]>; products: { id: string }[] }>('GET', '/sales/meta');
   assert.ok(meta.data.products.some((p) => p.id === product));
+  assert.ok(meta.data.seller.name.length > 0 && meta.data.seller.address.length > 0, 'the nakladnoy print needs the seller');
   assert.deepEqual(meta.data.lookups.customer.find((c) => c.value === 'FAROVON INVEST TERMIZ MCHJ'), { value: 'FAROVON INVEST TERMIZ MCHJ', extra: 'TERMIZ' });
   assert.deepEqual(meta.data.lookups.driver.find((c) => c.value === 'TANGIROV XAYRULLA')?.extra, '+998 99 038 00 32');
 
