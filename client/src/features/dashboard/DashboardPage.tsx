@@ -4,6 +4,7 @@ import { MonthPicker } from '@/components/common/MonthPicker';
 import { PageHeader } from '@/components/common/PageHeader';
 import { ErrorState, PageSkeleton } from '@/components/common/States';
 import { Badge } from '@/components/ui/badge';
+import { useT } from '@/i18n/store';
 import { currentYearMonth, monthLabel } from '@/lib/dates';
 import { useDashboard } from './api';
 import { BrigadeComparison } from './BrigadeComparison';
@@ -13,19 +14,20 @@ import { NormsTable } from './NormsTable';
 import { WarehouseCards } from './WarehouseCards';
 
 export default function DashboardPage() {
+  const t = useT();
   const [ym, setYm] = useState(currentYearMonth);
   const { data, isLoading, error, refetch, isPlaceholderData } = useDashboard(ym);
 
   return (
     <div>
       <PageHeader
-        title="Bosh sahifa"
+        title={t('dashboard.title')}
         description={
           <span className="inline-flex items-center gap-2">
-            {monthLabel(ym)} bo'yicha ishlab chiqarish ko'rsatkichlari
+            {t('dashboard.subtitle', { month: monthLabel(ym) })}
             {data?.locked && (
               <Badge variant="secondary">
-                <Lock /> Oy yopilgan
+                <Lock /> {t('dashboard.locked')}
               </Badge>
             )}
           </span>

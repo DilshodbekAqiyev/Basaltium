@@ -11,6 +11,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { useShiftList } from '@/features/shift-entry/api';
 import { useAuth } from '@/features/auth/useAuth';
 import { useBrigades, useIsSandboxed } from '@/hooks/useReference';
+import { useT } from '@/i18n/store';
 import { currentYearMonth, formatDateLong, formatDateTime } from '@/lib/dates';
 import { formatPacks, formatTons } from '@/lib/format';
 import { SHIFT_SHORT } from '@/lib/labels';
@@ -27,6 +28,7 @@ function ShiftIcon({ shift }: { shift: ShiftSummaryDto['shift'] }) {
 }
 
 export default function ShiftHistoryPage() {
+  const t = useT();
   const [ym, setYm] = useState(currentYearMonth);
   const [brigade, setBrigade] = useState<BrigadeNumber | null>(null);
   const { user, canViewAll } = useAuth();
@@ -45,19 +47,19 @@ export default function ShiftHistoryPage() {
   return (
     <div>
       <PageHeader
-        title="Smenalar tarixi"
-        description="Oy davomida saqlangan smena hisobotlari. Ochish uchun qatorni bosing."
+        title={t('history.title')}
+        description={t('history.subtitle')}
         actions={
           <>
             <Select value={brigade === null ? ALL : String(brigade)} onValueChange={(v) => setBrigade(v === ALL ? null : (Number(v) as BrigadeNumber))}>
-              <SelectTrigger className="h-11 w-44 data-[size=default]:h-11 sm:h-9 sm:data-[size=default]:h-9" aria-label="Brigada bo'yicha filtr">
+              <SelectTrigger className="h-11 w-44 data-[size=default]:h-11 sm:h-9 sm:data-[size=default]:h-9" aria-label={t('history.filter')}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value={ALL}>Barcha brigadalar</SelectItem>
+                <SelectItem value={ALL}>{t('history.allBrigades')}</SelectItem>
                 {brigades.map((b) => (
                   <SelectItem key={b.number} value={String(b.number)}>
-                    {b.test ? `${b.name} (test)` : b.name}
+                    {b.test ? `${b.name} ${t('entry.testTag')}` : b.name}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -69,7 +71,7 @@ export default function ShiftHistoryPage() {
       {isLoading && <TableSkeleton rows={8} cols={5} />}
       {error && <ErrorState error={error} onRetry={() => void refetch()} />}
       {data && rows.length === 0 && (
-        <EmptyState icon={History} title="Smena hisobotlari topilmadi" description="Tanlangan oy va brigada uchun hali hisobot kiritilmagan." />
+        <EmptyState icon={History} title={t('history.emptyTitle')} description={t('history.emptyHint')} />
       )}
       {rows.length > 0 && (
         <>
@@ -77,13 +79,13 @@ export default function ShiftHistoryPage() {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead className="pl-4">Sana</TableHead>
-                  <TableHead>Smena</TableHead>
-                  <TableHead>Brigada</TableHead>
-                  <TableHead className="text-right">Pachka</TableHead>
-                  <TableHead className="text-right">tn</TableHead>
-                  <TableHead className="text-right">Pozitsiyalar</TableHead>
-                  <TableHead>Kiritgan</TableHead>
+                  <TableHead className="pl-4">{t('entry.date')}</TableHead>
+                  <TableHead>{t('entry.shift')}</TableHead>
+                  <TableHead>{t('entry.brigade')}</TableHead>
+                  <TableHead className="text-right">{t('history.packs')}</TableHead>
+                  <TableHead className="text-right">{t('unit.tn')}</TableHead>
+                  <TableHead className="text-right">{t('history.items')}</TableHead>
+                  <TableHead>{t('history.by')}</TableHead>
                   <TableHead className="w-8 pr-4" />
                 </TableRow>
               </TableHeader>
@@ -119,8 +121,8 @@ export default function ShiftHistoryPage() {
                 ))}
                 <TableRow className="bg-muted/40 font-semibold hover:bg-muted/40">
                   <TableCell className="pl-4" colSpan={3}>
-                    Jami: {countedRows.length} smena
-                    {hasExcluded && <span className="ml-2 text-xs font-normal text-muted-foreground">(test brigadalar hisobga olinmagan)</span>}
+                    {t('history.total', { count: countedRows.length })}
+                    {hasExcluded && <span className="ml-2 text-xs font-normal text-muted-foreground">{t('history.testExcluded')}</span>}
                   </TableCell>
                   <TableCell className="num text-right">{formatPacks(totals.packs)}</TableCell>
                   <TableCell className="num text-right">{formatTons(totals.tons)}</TableCell>
@@ -139,8 +141,12 @@ export default function ShiftHistoryPage() {
                     </div>
                     <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                       <BrigadeChip brigade={s.brigade} />
-                      <span className="num">{formatPacks(s.packs)} pachka</span>
-                      <span className="num font-medium text-foreground">{formatTons(s.tons)} tn</span>
+                      <span className="num">
+                        {formatPacks(s.packs)} {t('unit.pack')}
+                      </span>
+                      <span className="num font-medium text-foreground">
+                        {formatTons(s.tons)} {t('unit.tn')}
+                      </span>
                     </div>
                   </div>
                   <ChevronRight className="size-4 text-muted-foreground" aria-hidden />

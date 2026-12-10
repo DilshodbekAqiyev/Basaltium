@@ -1,5 +1,6 @@
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { useT } from '@/i18n/store';
 import { formatNumber, percentDelta } from '@/lib/format';
 import type { DashboardDto } from '@/lib/types';
 import { cn } from '@/lib/utils';
@@ -15,20 +16,21 @@ function deviationClass(delta: number | null): string {
 }
 
 export function NormsTable({ norms }: { norms: DashboardDto['norms'] }) {
+  const t = useT();
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Xom ashyo sarfi: me'yor va haqiqiy</CardTitle>
-        <CardDescription>1 tonna mahsulotga sarf. Me'yordan oshgani qizil/sariq bilan belgilanadi.</CardDescription>
+        <CardTitle>{t('norms.title')}</CardTitle>
+        <CardDescription>{t('norms.subtitle')}</CardDescription>
       </CardHeader>
       <CardContent className="px-0">
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead className="pl-4">Xom ashyo</TableHead>
-              <TableHead className="text-right">Me'yor</TableHead>
-              <TableHead className="text-right">Haqiqiy</TableHead>
-              <TableHead className="pr-4 text-right">Farq</TableHead>
+              <TableHead className="pl-4">{t('norms.material')}</TableHead>
+              <TableHead className="text-right">{t('norms.norm')}</TableHead>
+              <TableHead className="text-right">{t('norms.actual')}</TableHead>
+              <TableHead className="pr-4 text-right">{t('norms.diff')}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -40,7 +42,7 @@ export function NormsTable({ norms }: { norms: DashboardDto['norms'] }) {
                     <div className="line-clamp-2 text-sm" title={row.name}>
                       {row.name}
                     </div>
-                    <div className="text-xs text-muted-foreground">{row.unit}/tn</div>
+                    <div className="text-xs text-muted-foreground">{t('unit.perTon', { unit: row.unit })}</div>
                   </TableCell>
                   <TableCell className="num text-right">{formatNumber(row.norm, 3)}</TableCell>
                   <TableCell className="num text-right font-medium">{formatNumber(row.actual, 3)}</TableCell>

@@ -7,6 +7,7 @@ import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useAuth } from '@/features/auth/useAuth';
 import { useBrigades, useSettings } from '@/hooks/useReference';
+import { useT } from '@/i18n/store';
 import { currentYearMonth, monthLabel } from '@/lib/dates';
 import { formatTons } from '@/lib/format';
 import { useMonthReport, usePeriod } from './api';
@@ -22,6 +23,7 @@ import { RawReport } from './RawReport';
 const DEFAULT_WAREHOUSE_CODE = 'С';
 
 export default function MonthlyReportPage() {
+  const t = useT();
   const { isSuperadmin } = useAuth();
   const [ym, setYm] = useState(currentYearMonth);
   const [rawBrigade, setRawBrigade] = useState(ALL_BRIGADES);
@@ -45,14 +47,14 @@ export default function MonthlyReportPage() {
   return (
     <div>
       <PageHeader
-        title="Oylik hisobot"
+        title={t('report.title')}
         description={
           <span className="inline-flex flex-wrap items-center gap-2">
             {monthLabel(ym)}
-            {data && <span className="num">· jami {formatTons(data.producedTons)} tn</span>}
+            {data && <span className="num">{t('report.totalTons', { tons: formatTons(data.producedTons) })}</span>}
             {locked && (
               <Badge variant="secondary">
-                <Lock /> Yopilgan
+                <Lock /> {t('report.closed')}
               </Badge>
             )}
           </span>
@@ -71,15 +73,15 @@ export default function MonthlyReportPage() {
       />
       {report.isLoading && <TableSkeleton rows={12} cols={8} />}
       {report.error && !data && <ErrorState error={report.error} onRetry={() => void report.refetch()} />}
-      {isEmpty && <EmptyState icon={FileSpreadsheet} title="Ma'lumotnoma bo'sh" description="Avval xom ashyo va mahsulotlarni qo'shing." />}
+      {isEmpty && <EmptyState icon={FileSpreadsheet} title={t('report.emptyTitle')} description={t('report.emptyHint')} />}
       {data && !isEmpty && (
         <Tabs value={tab} onValueChange={(v) => setTab(v === "product" ? "product" : "raw")} className={report.isPlaceholderData ? 'opacity-60' : undefined}>
           <TabsList className="mb-3 group-data-horizontal/tabs:h-11">
             <TabsTrigger value="raw" className="px-4">
-              Xom ashyo
+              {t('report.tabRaw')}
             </TabsTrigger>
             <TabsTrigger value="product" className="px-4">
-              Tayyor mahsulot
+              {t('report.tabProduct')}
             </TabsTrigger>
           </TabsList>
           <TabsContent value="raw">
@@ -99,7 +101,7 @@ export default function MonthlyReportPage() {
             />
           </TabsContent>
           <p className="mt-2 text-xs text-muted-foreground">
-            Har kun ustunlari: <b>{rawCode}</b> — ombor (kirim/sotuv), {brigadeCodes.join(', ')} — brigadalar. Jadvalni gorizontal aylantiring.
+            {t('report.dayHint', { warehouse: rawCode, brigades: brigadeCodes.join(', ') })}
           </p>
         </Tabs>
       )}

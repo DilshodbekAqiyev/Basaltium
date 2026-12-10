@@ -4,6 +4,7 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useBrigades } from '@/hooks/useReference';
+import { useT } from '@/i18n/store';
 import { ApiError, errorMessage } from '@/lib/api';
 import type { YearMonth } from '@/lib/dates';
 import { downloadMonthExport } from './api';
@@ -26,6 +27,7 @@ type Props = {
  * sheet (its sign-off texts are edited in Settings); "every brigade" downloads the whole month's workbook.
  */
 export function BrigadeSheetActions({ ym, brigade, onBrigadeChange, download, print }: Props) {
+  const t = useT();
   const { coreBrigades } = useBrigades();
   const allBrigades = brigade === ALL_BRIGADES;
   const [busy, setBusy] = useState<'excel' | 'print' | null>(null);
@@ -34,7 +36,7 @@ export function BrigadeSheetActions({ ym, brigade, onBrigadeChange, download, pr
     setBusy(kind);
     try {
       if (kind === 'excel') await (allBrigades ? downloadMonthExport(ym) : download(ym, Number(brigade)));
-      else if (!(await print(ym, Number(brigade)))) toast.error("Chop oynasi ochilmadi. Brauzerda qalqib chiquvchi oynalarga ruxsat bering.");
+      else if (!(await print(ym, Number(brigade)))) toast.error(t('sheet.popupBlocked'));
     } catch (error) {
       if (!(error instanceof ApiError && error.isUnauthenticated)) toast.error(errorMessage(error));
     } finally {
@@ -45,17 +47,17 @@ export function BrigadeSheetActions({ ym, brigade, onBrigadeChange, download, pr
   return (
     <div
       role="group"
-      aria-label="Brigada varag'i"
-      title="Tasdiqlovchi va imzo qatorlari: Sozlamalar → Hisobot matnlari"
+      aria-label={t('bsheet.group')}
+      title={t('bsheet.hint')}
       className="flex flex-wrap items-center gap-1.5 rounded-xl border bg-card p-1 shadow-xs"
     >
       <Select value={brigade} onValueChange={onBrigadeChange}>
-        <SelectTrigger aria-label="Brigada" className="h-9 w-44 border-0 bg-muted/60 shadow-none">
+        <SelectTrigger aria-label={t('entry.brigade')} className="h-9 w-44 border-0 bg-muted/60 shadow-none">
           <Users className="size-4 text-primary" aria-hidden />
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
-          <SelectItem value={ALL_BRIGADES}>Barcha brigadalar</SelectItem>
+          <SelectItem value={ALL_BRIGADES}>{t('history.allBrigades')}</SelectItem>
           {coreBrigades.map((b) => (
             <SelectItem key={b.number} value={String(b.number)}>
               {b.name}
@@ -64,10 +66,10 @@ export function BrigadeSheetActions({ ym, brigade, onBrigadeChange, download, pr
         </SelectContent>
       </Select>
       <Button type="button" className="h-9" disabled={busy !== null} aria-busy={busy === 'excel'} onClick={() => void run('excel')}>
-        {busy === 'excel' ? <Loader2 className="animate-spin" /> : <Download />} Excel
+        {busy === 'excel' ? <Loader2 className="animate-spin" /> : <Download />} {t('sheet.excel')}
       </Button>
       <Button type="button" variant="outline" className="h-9" disabled={busy !== null || allBrigades} onClick={() => void run('print')}>
-        {busy === 'print' ? <Loader2 className="animate-spin" /> : <Printer />} Chop etish
+        {busy === 'print' ? <Loader2 className="animate-spin" /> : <Printer />} {t('sheet.print')}
       </Button>
     </div>
   );

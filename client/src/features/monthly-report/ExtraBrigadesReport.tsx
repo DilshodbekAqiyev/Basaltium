@@ -1,5 +1,6 @@
 import { Eye } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { useT } from '@/i18n/store';
 import { formatNumber, formatPacks, formatTons } from '@/lib/format';
 import type { ExtraBrigadesReport as ExtraReport } from '@/lib/types';
 
@@ -17,6 +18,7 @@ const head = 'px-3 py-2 text-right font-medium whitespace-nowrap';
  * figures never reach the core totals, warehouse stock or the Excel export.
  */
 export function ExtraBrigadesReport({ extras, coreTons }: Props) {
+  const t = useT();
   if (extras.brigades.length === 0) return null;
   const hasRows = extras.products.length > 0 || extras.raws.length > 0;
 
@@ -24,35 +26,38 @@ export function ExtraBrigadesReport({ extras, coreTons }: Props) {
     <Card className="mt-4">
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
-          <Eye className="size-4 text-primary" aria-hidden /> Qo'shimcha brigadalar
+          <Eye className="size-4 text-primary" aria-hidden /> {t('extra.title')}
         </CardTitle>
-        <CardDescription>
-          {extras.brigades.map((b) => b.name).join(', ')} — faqat saytda ko'rinadi. Excel hisobotiga, ombor qoldig'iga va asosiy jamiga
-          kirmaydi.
-        </CardDescription>
+        <CardDescription>{t('extra.description', { names: extras.brigades.map((b) => b.name).join(', ') })}</CardDescription>
       </CardHeader>
       <CardContent className="grid gap-4">
         <p className="text-sm">
-          Asosiy jami: <span className="num font-semibold">{formatTons(coreTons)} tn</span> · Qo'shimcha brigadalar bilan jami:{' '}
-          <span className="num font-semibold">{formatTons(coreTons + extras.productTotals.tons)} tn</span>
+          {t('extra.coreTotal')}{' '}
+          <span className="num font-semibold">
+            {formatTons(coreTons)} {t('unit.tn')}
+          </span>{' '}
+          · {t('extra.withExtras')}{' '}
+          <span className="num font-semibold">
+            {formatTons(coreTons + extras.productTotals.tons)} {t('unit.tn')}
+          </span>
         </p>
-        {!hasRows && <p className="text-sm text-muted-foreground">Bu oyda qo'shimcha brigadalar ma'lumot kiritmagan.</p>}
+        {!hasRows && <p className="text-sm text-muted-foreground">{t('extra.empty')}</p>}
         {extras.products.length > 0 && (
           <div className="overflow-x-auto rounded-lg border">
             <table className="w-full text-sm">
-              <caption className="sr-only">Qo'shimcha brigadalar: tayyor mahsulot</caption>
+              <caption className="sr-only">{t('extra.productsCaption')}</caption>
               <thead className="bg-muted/50">
                 <tr>
-                  <th className="px-3 py-2 text-left font-medium">Tayyor mahsulot</th>
+                  <th className="px-3 py-2 text-left font-medium">{t('report.tabProduct')}</th>
                   {extras.brigades.map((b) => (
                     <th key={b.number} className={head}>
                       {b.name}
                     </th>
                   ))}
-                  <th className={head}>Pachka</th>
-                  <th className={head}>m²</th>
-                  <th className={head}>m³</th>
-                  <th className={head}>tn</th>
+                  <th className={head}>{t('prod.packs')}</th>
+                  <th className={head}>{t('unit.m2')}</th>
+                  <th className={head}>{t('unit.m3')}</th>
+                  <th className={head}>{t('unit.tn')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -73,7 +78,7 @@ export function ExtraBrigadesReport({ extras, coreTons }: Props) {
               </tbody>
               <tfoot className="border-t bg-muted/30 font-semibold">
                 <tr>
-                  <td className="px-3 py-2">Jami</td>
+                  <td className="px-3 py-2">{t('entry.total')}</td>
                   {extras.productTotals.byBrigade.map((v, j) => (
                     <td key={extras.brigades[j].number} className={cell}>
                       {formatPacks(v)}
@@ -91,16 +96,16 @@ export function ExtraBrigadesReport({ extras, coreTons }: Props) {
         {extras.raws.length > 0 && (
           <div className="overflow-x-auto rounded-lg border">
             <table className="w-full text-sm">
-              <caption className="sr-only">Qo'shimcha brigadalar: xom ashyo sarfi</caption>
+              <caption className="sr-only">{t('extra.rawsCaption')}</caption>
               <thead className="bg-muted/50">
                 <tr>
-                  <th className="px-3 py-2 text-left font-medium">Xom ashyo sarfi</th>
+                  <th className="px-3 py-2 text-left font-medium">{t('entry.raws')}</th>
                   {extras.brigades.map((b) => (
                     <th key={b.number} className={head}>
                       {b.name}
                     </th>
                   ))}
-                  <th className={head}>Jami</th>
+                  <th className={head}>{t('entry.total')}</th>
                 </tr>
               </thead>
               <tbody>

@@ -1,5 +1,6 @@
 import { memo, useMemo } from 'react';
 import { OverNorm } from '@/components/common/OverNorm';
+import { t } from '@/i18n/store';
 import { percentDelta } from '@/lib/format';
 import { RAW_SECTION_LABELS } from '@/lib/labels';
 import type { MonthReportDto, NormDisplay, RawRow, RawSubtotal } from '@/lib/types';
@@ -77,13 +78,17 @@ function subtotalRow(sub: RawSubtotal, label: string, view: BrigadeView | null):
 function buildColumns(brigadeCodes: string[], view: BrigadeView | null): GridColumn[] {
   const first = view ? view.index : 0;
   return [
-    { key: 'norm', header: "Me'yor", title: "1 tonnaga me'yor", decimals: 3 },
-    { key: 'perTon', header: '1 tn ga', title: '1 tonnaga haqiqiy sarf', decimals: 3, emphasis: true },
-    { key: 'opening', header: 'Oy boshi', title: 'Oy boshidagi qoldiq' },
-    { key: 'incoming', header: 'Kirim', title: 'Oy davomidagi kirim (КИРИМ)' },
-    ...shownBrigades(brigadeCodes, view).map((code, i) => ({ key: `b${first + i + 1}`, header: code, title: `${first + i + 1}-brigada sarfi` })),
-    { key: 'total', header: 'Jami sarf', emphasis: true },
-    { key: 'closing', header: 'Oy oxiri', title: 'Oy oxiridagi qoldiq' },
+    { key: 'norm', header: t('raw.norm'), title: t('raw.normTitle'), decimals: 3 },
+    { key: 'perTon', header: t('raw.perTon'), title: t('raw.perTonTitle'), decimals: 3, emphasis: true },
+    { key: 'opening', header: t('raw.opening'), title: t('raw.openingTitle') },
+    { key: 'incoming', header: t('raw.incoming'), title: t('raw.incomingTitle') },
+    ...shownBrigades(brigadeCodes, view).map((code, i) => ({
+      key: `b${first + i + 1}`,
+      header: code,
+      title: t('raw.brigadeTitle', { number: first + i + 1 }),
+    })),
+    { key: 'total', header: t('raw.total'), emphasis: true },
+    { key: 'closing', header: t('raw.closing'), title: t('raw.closingTitle') },
   ];
 }
 
@@ -113,7 +118,7 @@ function buildRows(report: MonthReportDto, brigade: number | null): GridRow[] {
     rows.push(...shown.map((r) => itemRow(r, view)));
     if (section.subtotal) {
       const sub = view ? brigadeSubtotal(section.subtotal, shown, view) : section.subtotal;
-      rows.push(subtotalRow(sub, `Jami: ${RAW_SECTION_LABELS[section.section].toLowerCase()}`, view));
+      rows.push(subtotalRow(sub, t('report.subtotal', { name: RAW_SECTION_LABELS[section.section].toLowerCase() }), view));
     }
   }
   return rows;
@@ -128,7 +133,7 @@ function RawReportImpl({ report, warehouseCode, brigadeCodes, brigade }: Props) 
 
   return (
     <ReportGrid
-      caption="Xom ashyo oylik hisoboti"
+      caption={t('report.rawCaption')}
       year={report.year}
       month={report.month}
       days={report.days}

@@ -1,5 +1,6 @@
 import { Package } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { useT } from '@/i18n/store';
 import { formatNumber, formatPacks, formatTons } from '@/lib/format';
 import { PRODUCT_SECTION_LABELS } from '@/lib/labels';
 import { numericValue, type QtyFormValues } from '@/lib/qtyForm';
@@ -27,21 +28,29 @@ type Props = {
 const SECTIONS: ProductSection[] = ['main', 'nk', 'sort2', 'sort3'];
 
 function RowFigures({ product, packs }: { product: ProductDto; packs: number }) {
+  const t = useT();
   return (
     <div className="num text-xs leading-tight">
-      <div className="font-medium text-foreground">{formatTons(productTons(product, packs))} tn</div>
-      <div className="text-muted-foreground">{formatNumber(productM3(product, packs), 3)} m³</div>
-      <div className="text-muted-foreground">{formatNumber(productM2(product, packs), 2)} m²</div>
+      <div className="font-medium text-foreground">
+        {formatTons(productTons(product, packs))} {t('unit.tn')}
+      </div>
+      <div className="text-muted-foreground">
+        {formatNumber(productM3(product, packs), 3)} {t('unit.m3')}
+      </div>
+      <div className="text-muted-foreground">
+        {formatNumber(productM2(product, packs), 2)} {t('unit.m2')}
+      </div>
     </div>
   );
 }
 
 export function ProductEntrySection({ rows, catalog, shownIds, knownIds, values, totals, onChange, onAdd, onRemove, readOnly }: Props) {
+  const t = useT();
   return (
     <Card className="gap-0 py-0">
       <CardHeader className="border-b py-4">
         <CardTitle className="flex items-center gap-2">
-          <Package className="size-4 text-primary" aria-hidden /> Tayyor mahsulot (pachka)
+          <Package className="size-4 text-primary" aria-hidden /> {t('entry.products')}
         </CardTitle>
       </CardHeader>
       <CardContent className="px-0">
@@ -60,7 +69,7 @@ export function ProductEntrySection({ rows, catalog, shownIds, knownIds, values,
                     id={p.id}
                     name={p.name}
                     meta={productSpec(p)}
-                    unit="pachka"
+                    unit={t('unit.pack')}
                     value={values[p.id] ?? ''}
                     onChange={(v) => onChange(p.id, v)}
                     onRemove={() => onRemove(p.id)}
@@ -74,7 +83,7 @@ export function ProductEntrySection({ rows, catalog, shownIds, knownIds, values,
         })}
         {rows.length === 0 && (
           <p className="px-3 py-4 text-sm text-muted-foreground sm:px-4">
-            {readOnly ? 'Mahsulot kiritilmagan' : "Ishlab chiqarilgan markani «Mahsulot qo'shish» orqali tanlang"}
+            {readOnly ? t('entry.productsNone') : t('entry.productsPick')}
           </p>
         )}
         {!readOnly && (
@@ -83,12 +92,20 @@ export function ProductEntrySection({ rows, catalog, shownIds, knownIds, values,
           </div>
         )}
         <div className="flex flex-wrap items-center justify-between gap-2 border-t bg-muted/40 px-3 py-3 text-sm sm:px-4">
-          <span className="font-medium">Jami</span>
+          <span className="font-medium">{t('entry.total')}</span>
           <span className="num flex flex-wrap gap-x-4 gap-y-1">
-            <span>{formatPacks(totals.packs)} pachka</span>
-            <span>{formatNumber(totals.m2, 2)} m²</span>
-            <span>{formatNumber(totals.m3, 3)} m³</span>
-            <span className="font-semibold">{formatTons(totals.tons)} tn</span>
+            <span>
+              {formatPacks(totals.packs)} {t('unit.pack')}
+            </span>
+            <span>
+              {formatNumber(totals.m2, 2)} {t('unit.m2')}
+            </span>
+            <span>
+              {formatNumber(totals.m3, 3)} {t('unit.m3')}
+            </span>
+            <span className="font-semibold">
+              {formatTons(totals.tons)} {t('unit.tn')}
+            </span>
           </span>
         </div>
       </CardContent>

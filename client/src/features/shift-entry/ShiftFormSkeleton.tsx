@@ -1,4 +1,5 @@
 import { Skeleton } from '@/components/ui/skeleton';
+import { useT } from '@/i18n/store';
 
 function SectionSkeleton({ rows }: { rows: number }) {
   return (
@@ -23,8 +24,9 @@ function SectionSkeleton({ rows }: { rows: number }) {
 
 /** Mirrors the shift form layout (two lists of label + input rows) while it loads. */
 export function ShiftFormSkeleton() {
+  const t = useT();
   return (
-    <div className="grid gap-4 xl:grid-cols-2 xl:items-start" aria-busy="true" aria-label="Yuklanmoqda">
+    <div className="grid gap-4 xl:grid-cols-2 xl:items-start" aria-busy="true" aria-label={t('common.loading')}>
       <SectionSkeleton rows={6} />
       <SectionSkeleton rows={8} />
     </div>

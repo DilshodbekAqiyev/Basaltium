@@ -1,6 +1,7 @@
 import { CalendarCheck } from 'lucide-react';
 import { memo, useMemo, useRef, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
+import { useT } from '@/i18n/store';
 import { isoDate, nowParts, weekdayIndex } from '@/lib/dates';
 import { formatCell, formatNumber } from '@/lib/format';
 import type { DayCells } from '@/lib/types';
@@ -74,6 +75,7 @@ function dayTint(isToday: boolean, isSunday: boolean, isWarehouse: boolean): str
 }
 
 function ReportGridImpl({ caption, year, month, days, columns, dayCodes, rows, dayDecimals = 2, dayIndexes }: Props) {
+  const t = useT();
   const scrollRef = useRef<HTMLDivElement>(null);
   const nameHeadRef = useRef<HTMLTableCellElement>(null);
   const todayHeadRef = useRef<HTMLTableCellElement>(null);
@@ -101,7 +103,7 @@ function ReportGridImpl({ caption, year, month, days, columns, dayCodes, rows, d
       {today !== null && (
         <div className="flex justify-end">
           <Button type="button" variant="outline" size="lg" onClick={scrollToToday}>
-            <CalendarCheck /> Bugun
+            <CalendarCheck /> {t('report.today')}
           </Button>
         </div>
       )}
@@ -116,7 +118,7 @@ function ReportGridImpl({ caption, year, month, days, columns, dayCodes, rows, d
           <thead className="sticky top-0 z-20 bg-muted text-muted-foreground">
             <tr>
               <th ref={nameHeadRef} rowSpan={2} scope="col" className={cn(stickyCol, nameWidth, 'z-30 border-b bg-muted px-3 py-2 text-left font-semibold')}>
-                Nomi
+                {t('report.name')}
               </th>
               {columns.map((c) => (
                 <th

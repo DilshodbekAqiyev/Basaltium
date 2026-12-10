@@ -1,6 +1,7 @@
 import { X } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { DecimalInput } from '@/components/common/DecimalInput';
+import { useT } from '@/i18n/store';
 import { Button } from '@/components/ui/button';
 
 type Props = {
@@ -18,6 +19,7 @@ type Props = {
 
 /** One quantity row: label on the left, a large decimal input with unit on the right; stacks on phones. */
 export function EntryRow({ id, name, meta, unit, value, onChange, readOnly, aside, onRemove }: Props) {
+  const t = useT();
   const inputId = `qty-${id}`;
   return (
     <li className="grid gap-2 px-3 py-3 sm:grid-cols-[1fr_auto] sm:items-center sm:gap-4 sm:px-4">
@@ -44,7 +46,7 @@ export function EntryRow({ id, name, meta, unit, value, onChange, readOnly, asid
         </div>
         {aside && <div className="w-28 shrink-0 text-right sm:w-32">{aside}</div>}
         {onRemove && !readOnly && (
-          <Button type="button" variant="ghost" size="icon" className="size-10 shrink-0 text-muted-foreground" onClick={onRemove} aria-label={`${name} qatorini olib tashlash`}>
+          <Button type="button" variant="ghost" size="icon" className="size-10 shrink-0 text-muted-foreground" onClick={onRemove} aria-label={t('entry.removeRow', { name })}>
             <X aria-hidden />
           </Button>
         )}

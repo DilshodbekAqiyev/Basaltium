@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { useCreateItem } from '@/features/catalog/api';
+import { useT } from '@/i18n/store';
 import { errorMessage } from '@/lib/api';
 import { PRODUCT_SECTION_LABELS } from '@/lib/labels';
 import type { ProductDto, ProductSection } from '@/lib/types';
@@ -21,7 +22,6 @@ type Props = {
 };
 
 const SORTS: ProductSection[] = ['main', 'nk', 'sort2', 'sort3'];
-const SORT_BUTTON_LABELS: Record<ProductSection, string> = { main: 'Asosiy', nk: 'НК', sort2: '2-sort', sort3: '3-sort' };
 
 /** Ascending by density, then thickness, length, width and pieces per pack. */
 const byMarka = (a: ProductDto, b: ProductDto): number =>
@@ -38,6 +38,7 @@ function matches(product: ProductDto, query: string): boolean {
 
 /** Searchable list of catalog grades plus a way to add a new grade to the shared catalog. */
 export function ProductPicker({ catalog, shownIds, knownIds, onPick }: Props) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -113,7 +114,7 @@ export function ProductPicker({ catalog, shownIds, knownIds, onPick }: Props) {
       <Popover open={open} onOpenChange={handleOpenChange}>
         <PopoverTrigger asChild>
           <Button type="button" variant="outline" className="h-10 w-full sm:w-auto" aria-haspopup="dialog">
-            <Plus aria-hidden /> Mahsulot qo'shish
+            <Plus aria-hidden /> {t('picker.add')}
           </Button>
         </PopoverTrigger>
         <PopoverContent
@@ -127,11 +128,11 @@ export function ProductPicker({ catalog, shownIds, knownIds, onPick }: Props) {
           {marka ? (
           <div className="grid gap-2 p-1">
             <Button type="button" variant="ghost" size="sm" className="w-fit" onClick={() => setMarkaId(null)}>
-              <ArrowLeft aria-hidden /> Markani o'zgartirish
+              <ArrowLeft aria-hidden /> {t('picker.changeMarka')}
             </Button>
             <p className="text-sm font-medium">{markaBaseName(marka)}</p>
             <p className="text-xs text-muted-foreground">{marka && productSpec(marka)}</p>
-            <p className="text-xs font-semibold text-muted-foreground uppercase">Sortni tanlang</p>
+            <p className="text-xs font-semibold text-muted-foreground uppercase">{t('picker.chooseSort')}</p>
             <div className="grid grid-cols-2 gap-2">
               {SORTS.map((section) => (
                 <Button
@@ -146,9 +147,9 @@ export function ProductPicker({ catalog, shownIds, knownIds, onPick }: Props) {
                   {create.isPending && create.variables?.section === section && <Loader2 className="animate-spin" aria-hidden />}
                   {(() => {
                     const existing = sortOf(section);
-                    return existing && shownIds.has(existing.id) ? <Check className="text-success-ink" aria-label="Qo'shilgan" /> : null;
+                    return existing && shownIds.has(existing.id) ? <Check className="text-success-ink" aria-label={t('picker.added')} /> : null;
                   })()}
-                  {SORT_BUTTON_LABELS[section]}
+                  {t(`sort.${section}`)}
                 </Button>
               ))}
             </div>
@@ -171,13 +172,13 @@ export function ProductPicker({ catalog, shownIds, knownIds, onPick }: Props) {
                   focusOption(0);
                 }
               }}
-              placeholder="Marka qidirish (П-100, 1200…)"
-              aria-label="Marka qidirish"
+              placeholder={t('picker.search')}
+              aria-label={t('picker.searchLabel')}
               aria-controls={listId}
               className="h-10 pl-8"
             />
           </div>
-          <ul id={listId} role="listbox" aria-label="Markalar" className="max-h-72 overflow-y-auto">
+          <ul id={listId} role="listbox" aria-label={t('picker.list')} className="max-h-72 overflow-y-auto">
             {filtered.map((p) => (
               <li
                 key={p.id}
@@ -195,14 +196,14 @@ export function ProductPicker({ catalog, shownIds, knownIds, onPick }: Props) {
           </ul>
           {filtered.length === 0 && (
             <p className="px-2 py-3 text-center text-sm text-muted-foreground" role="status">
-              {catalog.length === 0 ? "Markalar yo'q" : 'Topilmadi'}
+              {catalog.length === 0 ? t('picker.noMarkas') : t('picker.notFound')}
             </p>
           )}
             </>
           )}
           <div className="border-t pt-2">
             <Button type="button" variant="ghost" className="h-10 w-full justify-start" onClick={openNewGrade}>
-              <Plus aria-hidden /> Yangi marka qo'shish
+              <Plus aria-hidden /> {t('picker.newMarka')}
             </Button>
           </div>
         </PopoverContent>

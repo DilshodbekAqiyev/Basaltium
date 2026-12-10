@@ -9,37 +9,31 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useCreateItem } from '@/features/catalog/api';
+import { t as translate, useT, type MessageKey } from '@/i18n/store';
 import { errorMessage } from '@/lib/api';
 import { formatNumber, parseDecimal } from '@/lib/format';
 import type { ProductDto, ProductSection } from '@/lib/types';
 import { markaBaseName, productAutoName, sortName, productM2, productM3, productTons } from './calc';
 
-const positive = (label: string) => z.number({ error: `${label}ni kiriting` }).positive(`${label} 0 dan katta bo'lsin`);
+/** Messages are built when the check runs, so they follow the language chosen at that moment. */
+const positive = (fieldKey: MessageKey) =>
+  z
+    .number({ error: () => translate('grade.err.required', { field: translate(fieldKey) }) })
+    .positive({ error: () => translate('grade.err.positive', { field: translate(fieldKey) }) });
 
 const schema = z.object({
-  density: positive('Zichlik'),
-  length: positive("Bo'yi"),
-  width: positive('Eni'),
-  thickness: positive('Qalinligi'),
-  perPack: positive('Pachkadagi dona'),
+  density: positive('grade.f.density'),
+  length: positive('grade.f.length'),
+  width: positive('grade.f.width'),
+  thickness: positive('grade.f.thickness'),
+  perPack: positive('grade.f.perPack'),
 });
 
 type NumericKey = keyof z.infer<typeof schema>;
 
-const FIELDS: { key: NumericKey; label: string }[] = [
-  { key: 'density', label: 'Zichlik, kg/m³' },
-  { key: 'length', label: "Bo'yi, mm" },
-  { key: 'width', label: 'Eni, mm' },
-  { key: 'thickness', label: 'Qalinligi, mm' },
-  { key: 'perPack', label: 'Pachkadagi dona' },
-];
+const FIELD_KEYS: NumericKey[] = ['density', 'length', 'width', 'thickness', 'perPack'];
 
-const SECTION_OPTIONS: { value: ProductSection; label: string }[] = [
-  { value: 'main', label: 'Asosiy' },
-  { value: 'nk', label: 'НК' },
-  { value: 'sort2', label: '2-sort' },
-  { value: 'sort3', label: '3-sort' },
-];
+const SECTIONS: ProductSection[] = ['main', 'nk', 'sort2', 'sort3'];
 
 const INITIAL: Record<NumericKey, string> = { density: '', length: '1200', width: '600', thickness: '50', perPack: '' };
 
@@ -53,6 +47,7 @@ type Props = {
 
 /** Adds a grade ("marka") to the shared catalog; open to brigadiers while they fill a shift. */
 export function NewGradeDialog({ open, onOpenChange, knownIds, onCreated }: Props) {
+  const t = useT();
   const [name, setName] = useState('');
   const [section, setSection] = useState<ProductSection>('main');
   const [numbers, setNumbers] = useState(INITIAL);
@@ -63,7 +58,7 @@ export function NewGradeDialog({ open, onOpenChange, knownIds, onCreated }: Prop
     Object.fromEntries((Object.keys(numbers) as NumericKey[]).map((k) => [k, parseDecimal(numbers[k]) ?? undefined])),
   );
   const preview = parsed.success ? { ...parsed.data, id: '', name, section, order: 0, active: true, testOnly: false } : null;
-  const autoName = preview ? productAutoName(preview) : 'П-zichlik (bo‘yi*eni*qalinligi)';
+  const autoName = preview ? productAutoName(preview) : t('grade.namePlaceholder');
 
   const handleSubmit = () => {
     if (!parsed.success) {
@@ -76,9 +71,7 @@ export function NewGradeDialog({ open, onOpenChange, knownIds, onCreated }: Prop
       { ...parsed.data, section, ...(trimmed ? { name: sortName(markaBaseName({ name: trimmed, section }), section) } : {}) },
       {
         onSuccess: (product) => {
-          toast.success(
-            knownIds.has(product.id) ? `${product.name} allaqachon bor edi — ro'yxatga qo'shildi` : `Yangi marka qo'shildi: ${product.name}`,
-          );
+          toast.success(t(knownIds.has(product.id) ? 'grade.existed' : 'grade.created', { name: product.name }));
           onCreated(product);
           onOpenChange(false);
         },
@@ -92,8 +85,8 @@ export function NewGradeDialog({ open, onOpenChange, knownIds, onCreated }: Prop
       {/* Focus goes to the new row's input instead of the (unmounted) picker trigger. */}
       <DialogContent className="max-h-[92svh] overflow-y-auto sm:max-w-lg" onCloseAutoFocus={(event) => event.preventDefault()}>
         <DialogHeader>
-          <DialogTitle>Yangi marka qo'shish</DialogTitle>
-          <DialogDescription>Marka barcha brigadalar uchun umumiy ro'yxatga qo'shiladi.</DialogDescription>
+          <DialogTitle>{t('grade.title')}</DialogTitle>
+          <DialogDescription>{t('grade.description')}</DialogDescription>
         </DialogHeader>
         <form
           id="new-grade-form"
@@ -104,33 +97,33 @@ export function NewGradeDialog({ open, onOpenChange, knownIds, onCreated }: Prop
             handleSubmit();
           }}
         >
-          <Field id="grade-name" label="Marka nomi (ixtiyoriy)" help={`Bo'sh qoldirilsa: ${autoName}`} className="sm:col-span-2">
+          <Field id="grade-name" label={t('grade.name')} help={t('grade.nameHelp', { name: autoName })} className="sm:col-span-2">
             <Input id="grade-name" className="h-10" value={name} placeholder={autoName} maxLength={300} onChange={(e) => setName(e.target.value)} />
           </Field>
-          {FIELDS.map((f) => (
-            <Field key={f.key} id={`grade-${f.key}`} label={f.label} error={errors[f.key]}>
+          {FIELD_KEYS.map((key) => (
+            <Field key={key} id={`grade-${key}`} label={t(`grade.${key}`)} error={errors[key]}>
               <DecimalInput
-                id={`grade-${f.key}`}
+                id={`grade-${key}`}
                 className="h-10"
-                value={numbers[f.key]}
-                aria-invalid={Boolean(errors[f.key])}
-                aria-describedby={errors[f.key] ? `grade-${f.key}-error` : undefined}
+                value={numbers[key]}
+                aria-invalid={Boolean(errors[key])}
+                aria-describedby={errors[key] ? `grade-${key}-error` : undefined}
                 onValueChange={(v) => {
-                  setNumbers((prev) => ({ ...prev, [f.key]: v }));
-                  setErrors((prev) => ({ ...prev, [f.key]: undefined }));
+                  setNumbers((prev) => ({ ...prev, [key]: v }));
+                  setErrors((prev) => ({ ...prev, [key]: undefined }));
                 }}
               />
             </Field>
           ))}
-          <Field id="grade-section" label="Sort">
+          <Field id="grade-section" label={t('grade.sort')}>
             <Select value={section} onValueChange={(v) => setSection(v as ProductSection)}>
               <SelectTrigger id="grade-section" className="h-10 w-full">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {SECTION_OPTIONS.map((o) => (
-                  <SelectItem key={o.value} value={o.value}>
-                    {o.label}
+                {SECTIONS.map((value) => (
+                  <SelectItem key={value} value={value}>
+                    {t(`sort.${value}`)}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -138,18 +131,21 @@ export function NewGradeDialog({ open, onOpenChange, knownIds, onCreated }: Prop
           </Field>
           {preview && (
             <p className="num rounded-lg bg-muted px-3 py-2 text-xs text-muted-foreground sm:col-span-2">
-              1 pachka = {formatNumber(productM2(preview, 1), 3)} m² = {formatNumber(productM3(preview, 1), 4)} m³ ={' '}
-              {formatNumber(productTons(preview, 1), 4)} tn
+              {t('grade.preview', {
+                m2: formatNumber(productM2(preview, 1), 3),
+                m3: formatNumber(productM3(preview, 1), 4),
+                tons: formatNumber(productTons(preview, 1), 4),
+              })}
             </p>
           )}
         </form>
         <DialogFooter>
           <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-            Bekor qilish
+            {t('common.cancel')}
           </Button>
           <Button type="submit" form="new-grade-form" disabled={create.isPending}>
             {create.isPending && <Loader2 className="animate-spin" />}
-            Qo'shish
+            {t('grade.submit')}
           </Button>
         </DialogFooter>
       </DialogContent>

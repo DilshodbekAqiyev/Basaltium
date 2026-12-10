@@ -1,3 +1,4 @@
+import { t } from '@/i18n/store';
 import { numericValue, type QtyFormValues } from '@/lib/qtyForm';
 import type { ProductDto, ProductSection } from '@/lib/types';
 
@@ -17,7 +18,13 @@ export function productTons(product: ProductDto, packs: number): number {
 }
 
 export function productSpec(product: ProductDto): string {
-  return `${product.length}×${product.width}×${product.thickness} mm · ${product.density} kg/m³ · ${product.perPack} dona/pachka`;
+  return t('product.spec', {
+    length: product.length,
+    width: product.width,
+    thickness: product.thickness,
+    density: product.density,
+    perPack: product.perPack,
+  });
 }
 
 const SORT_SUFFIX: Record<ProductSection, string> = { main: '', nk: ' (нк)', sort2: ' (2-сорт)', sort3: ' (3-сорт)' };

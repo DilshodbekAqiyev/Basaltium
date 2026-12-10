@@ -6,6 +6,7 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { useAuth } from '@/features/auth/useAuth';
 import { useBrigades, useCatalog } from '@/hooks/useReference';
+import { useT } from '@/i18n/store';
 import { formatDateTime } from '@/lib/dates';
 import { addedBrigadeNote } from '@/lib/labels';
 import { isCoreBrigade, type ShiftReportDto } from '@/lib/types';
@@ -17,32 +18,35 @@ import { ShiftSelector } from './ShiftSelector';
 import { useShiftParams } from './useShiftParams';
 
 function ReportStatus({ report }: { report: ShiftReportDto }) {
+  const t = useT();
   const { byNumber } = useBrigades();
   return (
     <div className="mb-4 flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
         <span className="inline-flex items-center gap-1.5">
-          <CalendarClock className="size-3.5" aria-hidden /> Jadval bo'yicha:
+          <CalendarClock className="size-3.5" aria-hidden /> {t('entry.scheduled')}
           <BrigadeChip brigade={report.scheduledBrigade} />
         </span>
         <span className="inline-flex items-center gap-1.5">
           <UserPen className="size-3.5" aria-hidden />
           {report.updatedAt
-            ? `Oxirgi o'zgarish: ${formatDateTime(report.updatedAt)}${report.updatedBy ? ` · ${report.updatedBy}` : ''}`
-            : 'Hali kiritilmagan'}
+            ? report.updatedBy
+              ? t('entry.lastChangeBy', { time: formatDateTime(report.updatedAt), user: report.updatedBy })
+              : t('entry.lastChange', { time: formatDateTime(report.updatedAt) })
+            : t('entry.notEntered')}
         </span>
         {!isCoreBrigade(report.brigade) && <Badge variant="outline">{addedBrigadeNote(byNumber(report.brigade).shown)}</Badge>}
         {report.locked && (
           <Badge variant="secondary">
-            <Lock /> Oy yopilgan
+            <Lock /> {t('report.locked')}
           </Badge>
         )}
       </div>
       {!report.canEdit && (
         <Alert>
           <ShieldAlert />
-          <AlertTitle>Faqat ko'rish rejimi</AlertTitle>
-          <AlertDescription>{report.reason ?? "Bu smenani tahrirlash huquqingiz yo'q."}</AlertDescription>
+          <AlertTitle>{t('entry.readOnly')}</AlertTitle>
+          <AlertDescription>{report.reason ?? t('entry.noEditRight')}</AlertDescription>
         </Alert>
       )}
     </div>
@@ -50,6 +54,7 @@ function ReportStatus({ report }: { report: ShiftReportDto }) {
 }
 
 export default function ShiftEntryPage() {
+  const t = useT();
   const { user, canViewAll } = useAuth();
   const { ref, setRef, isLoading: paramsLoading } = useShiftParams();
   const catalog = useCatalog();
@@ -57,10 +62,7 @@ export default function ShiftEntryPage() {
 
   if (!canViewAll && user.brigade === null) {
     return (
-      <EmptyState
-        title="Brigada biriktirilmagan"
-        description="Hisobot kiritish uchun administrator profilingizga brigada biriktirishi kerak."
-      />
+      <EmptyState title={t('entry.noBrigade')} description={t('entry.noBrigadeHint')} />
     );
   }
 
@@ -72,10 +74,7 @@ export default function ShiftEntryPage() {
 
   return (
     <div>
-      <PageHeader
-        title="Smena hisoboti"
-        description="Smena davomida sarflangan xom ashyo va ishlab chiqarilgan pachkalarni kiriting."
-      />
+      <PageHeader title={t('entry.title')} description={t('entry.subtitle')} />
       {ref && <ShiftSelector value={ref} onChange={setRef} canPickBrigade={canViewAll} />}
       <div className="mt-4">
         {!error && (paramsLoading || catalog.isLoading || report.isLoading) && <ShiftFormSkeleton />}

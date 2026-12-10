@@ -1,4 +1,5 @@
 import { memo, useMemo } from 'react';
+import { t } from '@/i18n/store';
 import { PRODUCT_SECTION_LABELS } from '@/lib/labels';
 import type { MonthReportDto, ProductRow, ProductTotals } from '@/lib/types';
 import { ReportGrid, type GridColumn, type GridRow, type GridValue } from './ReportGrid';
@@ -45,7 +46,7 @@ function itemRow(row: ProductRow, cells: GridValue[]): GridRow {
     key: item.id,
     variant: 'item',
     label: item.name,
-    sublabel: `${item.length}×${item.width}×${item.thickness} · ${item.perPack} dona`,
+    sublabel: t('prod.spec', { length: item.length, width: item.width, thickness: item.thickness, perPack: item.perPack }),
     days: row.days,
     cells,
   };
@@ -69,21 +70,21 @@ function buildColumns(report: MonthReportDto, brigadeCodes: string[], brigade: n
   const codes = own === undefined ? brigadeCodes : [own];
   const first = own === undefined ? 1 : (brigade as number);
   return [
-    { key: 'packs', header: 'Pachka', title: own === undefined ? 'Qoldiq, pachka' : 'Ishlab chiqarilgan, pachka', decimals: 0, emphasis: true },
-    { key: 'tons', header: 'tn', title: "Og'irlik, tn", decimals: 3, emphasis: true },
-    { key: 'm2', header: 'm²', decimals: 2 },
-    { key: 'm3', header: 'm³', decimals: 3 },
+    { key: 'packs', header: t('prod.packs'), title: t(own === undefined ? 'prod.stockTitle' : 'prod.madeTitle'), decimals: 0, emphasis: true },
+    { key: 'tons', header: t('unit.tn'), title: t('prod.weightTitle'), decimals: 3, emphasis: true },
+    { key: 'm2', header: t('unit.m2'), decimals: 2 },
+    { key: 'm3', header: t('unit.m3'), decimals: 3 },
     ...report.allocationItems.map((raw) => ({
       key: `alloc-${raw.id}`,
       header: shortName(raw.name),
-      title: `${raw.name} — mahsulotga taqsimlangan sarf (${raw.unit})`,
+      title: t('prod.allocTitle', { name: raw.name, unit: raw.unit }),
       decimals: 2,
     })),
-    { key: 'opening', header: 'Oy boshi', decimals: 0 },
-    { key: 'produced', header: 'Ishlab chiqarildi', title: 'Oy davomida ishlab chiqarilgan', decimals: 0, emphasis: true },
-    { key: 'sales', header: 'Sotuv', title: 'Sotuv (СОТУВ)', decimals: 0 },
-    { key: 'closing', header: 'Oy oxiri', decimals: 0 },
-    ...codes.map((code, i) => ({ key: `b${first + i}`, header: code, title: `${first + i}-brigada ishlab chiqargan`, decimals: 0 })),
+    { key: 'opening', header: t('raw.opening'), decimals: 0 },
+    { key: 'produced', header: t('prod.produced'), title: t('prod.producedTitle'), decimals: 0, emphasis: true },
+    { key: 'sales', header: t('prod.sales'), title: t('prod.salesTitle'), decimals: 0 },
+    { key: 'closing', header: t('raw.closing'), decimals: 0 },
+    ...codes.map((code, i) => ({ key: `b${first + i}`, header: code, title: t('prod.brigadeTitle', { number: first + i }), decimals: 0 })),
   ];
 }
 
@@ -113,7 +114,7 @@ function buildRows(report: MonthReportDto, index: number | null): GridRow[] {
     rows.push({
       key: `sub-${section.section}`,
       variant: 'subtotal',
-      label: `Jami: ${PRODUCT_SECTION_LABELS[section.section].toLowerCase()}`,
+      label: t('report.subtotal', { name: PRODUCT_SECTION_LABELS[section.section].toLowerCase() }),
       cells: index === null ? totalsCells(section.subtotal) : sumCells(cells),
       days: null,
     });
@@ -121,7 +122,7 @@ function buildRows(report: MonthReportDto, index: number | null): GridRow[] {
   rows.push({
     key: 'grand',
     variant: 'total',
-    label: 'UMUMIY JAMI',
+    label: t('prod.grand'),
     cells: index === null ? totalsCells(report.productGrandTotal) : sumCells(allCells),
     days: null,
   });
@@ -137,7 +138,7 @@ function ProductReportImpl({ report, warehouseCode, brigadeCodes, brigade }: Pro
 
   return (
     <ReportGrid
-      caption="Tayyor mahsulot oylik hisoboti"
+      caption={t('report.productCaption')}
       year={report.year}
       month={report.month}
       days={report.days}

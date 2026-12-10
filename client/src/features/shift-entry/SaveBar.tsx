@@ -1,6 +1,7 @@
 import { CheckCircle2, Loader2, RotateCcw, Save } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
+import { useT } from '@/i18n/store';
 import { formatClock } from '@/lib/dates';
 
 type Props = {
@@ -17,22 +18,24 @@ type Props = {
 };
 
 function StatusLine({ isDirty, savedAt, hasSaveError }: Pick<Props, 'isDirty' | 'savedAt' | 'hasSaveError'>) {
+  const t = useT();
   if (hasSaveError) {
-    return <div className="text-xs font-medium text-destructive">Saqlanmadi — qayta urinib ko'ring</div>;
+    return <div className="text-xs font-medium text-destructive">{t('save.failed')}</div>;
   }
-  if (isDirty) return <div className="text-xs font-medium text-warning-ink">Saqlanmagan o'zgarishlar bor</div>;
+  if (isDirty) return <div className="text-xs font-medium text-warning-ink">{t('save.dirty')}</div>;
   if (savedAt !== null && savedAt !== undefined) {
     return (
       <div className="inline-flex items-center gap-1 text-xs font-medium text-success-ink">
-        <CheckCircle2 className="size-3.5" aria-hidden /> Saqlandi · {formatClock(savedAt)}
+        <CheckCircle2 className="size-3.5" aria-hidden /> {t('save.saved', { time: formatClock(savedAt) })}
       </div>
     );
   }
-  return <div className="text-xs font-medium text-muted-foreground">Barcha o'zgarishlar saqlangan</div>;
+  return <div className="text-xs font-medium text-muted-foreground">{t('save.clean')}</div>;
 }
 
 /** Sticky bottom action bar — always reachable with a thumb on the shop floor. */
-export function SaveBar({ isDirty, isSaving, onSave, onReset, summary, saveLabel = 'Saqlash', savedAt, hasSaveError = false }: Props) {
+export function SaveBar({ isDirty, isSaving, onSave, onReset, summary, saveLabel, savedAt, hasSaveError = false }: Props) {
+  const t = useT();
   return (
     <div
       aria-busy={isSaving}
@@ -50,7 +53,7 @@ export function SaveBar({ isDirty, isSaving, onSave, onReset, summary, saveLabel
           variant="outline"
           size="icon-lg"
           className="size-11"
-          aria-label="O'zgarishlarni bekor qilish"
+          aria-label={t('save.discard')}
           disabled={!isDirty || isSaving}
           onClick={onReset}
         >
@@ -58,7 +61,7 @@ export function SaveBar({ isDirty, isSaving, onSave, onReset, summary, saveLabel
         </Button>
         <Button type="button" className="h-11 min-w-32 px-5 text-base" disabled={!isDirty || isSaving} onClick={onSave}>
           {isSaving ? <Loader2 className="animate-spin" /> : <Save />}
-          {saveLabel}
+          {saveLabel ?? t('save.save')}
         </Button>
       </div>
     </div>

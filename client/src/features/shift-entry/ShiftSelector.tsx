@@ -4,6 +4,7 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { useBrigades } from '@/hooks/useReference';
+import { useT } from '@/i18n/store';
 import { SHIFT_LABELS, SHIFT_SHORT, brigadeStyle } from '@/lib/labels';
 import type { BrigadeNumber, Shift } from '@/lib/types';
 import { cn } from '@/lib/utils';
@@ -16,18 +17,19 @@ type Props = {
 };
 
 export function ShiftSelector({ value, onChange, canPickBrigade }: Props) {
+  const t = useT();
   const { brigades: allBrigades } = useBrigades();
   // Inactive test brigades accept no entries; the current selection stays listed so it still renders.
   const brigades = allBrigades.filter((b) => b.active || b.number === value.brigade);
   return (
     <div className="grid gap-4 rounded-xl border bg-card p-3 sm:grid-cols-2 sm:p-4 2xl:grid-cols-[auto_minmax(0,1fr)_auto] 2xl:items-end">
       <div className="grid gap-1.5">
-        <Label htmlFor="shift-date">Sana</Label>
+        <Label htmlFor="shift-date">{t('entry.date')}</Label>
         <DatePicker id="shift-date" withStepper value={value.date} onChange={(date) => onChange({ ...value, date })} className="flex-1 md:w-52" />
       </div>
       <div className="grid min-w-0 gap-1.5 sm:col-span-2 2xl:order-none 2xl:col-span-1">
         <span className="text-sm font-medium" id="shift-toggle-label">
-          Smena
+          {t('entry.shift')}
         </span>
         <ToggleGroup
           type="single"
@@ -53,7 +55,7 @@ export function ShiftSelector({ value, onChange, canPickBrigade }: Props) {
       </div>
       {canPickBrigade && (
         <div className="grid gap-1.5 sm:order-first sm:col-start-2 sm:row-start-1 2xl:order-none 2xl:col-start-auto 2xl:row-start-auto">
-          <Label htmlFor="shift-brigade">Brigada</Label>
+          <Label htmlFor="shift-brigade">{t('entry.brigade')}</Label>
           <Select value={String(value.brigade)} onValueChange={(v) => onChange({ ...value, brigade: Number(v) as BrigadeNumber })}>
             <SelectTrigger id="shift-brigade" className="h-11 w-full data-[size=default]:h-11 2xl:w-52">
               <SelectValue />
@@ -63,7 +65,7 @@ export function ShiftSelector({ value, onChange, canPickBrigade }: Props) {
                 <SelectItem key={b.number} value={String(b.number)}>
                   <span className={cn('size-2 rounded-full', brigadeStyle(b.number).dot)} aria-hidden />
                   {b.name}
-                  {b.test && <span className="text-xs text-muted-foreground">(test)</span>}
+                  {b.test && <span className="text-xs text-muted-foreground">{t('entry.testTag')}</span>}
                   {b.brigadierName && <span className="text-muted-foreground">· {b.brigadierName}</span>}
                 </SelectItem>
               ))}

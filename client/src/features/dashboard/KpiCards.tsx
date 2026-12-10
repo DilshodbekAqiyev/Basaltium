@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { BrigadeChip } from '@/components/common/BrigadeChip';
 import { Card } from '@/components/ui/card';
 import { useNow } from '@/hooks/useNow';
+import { useT } from '@/i18n/store';
 import { formatDateLong, formatTime } from '@/lib/dates';
 import { formatNumber, formatPacks, formatTons } from '@/lib/format';
 import { SHIFT_LABELS } from '@/lib/labels';
@@ -36,13 +37,14 @@ function Kpi({ label, value, unit, icon: Icon, hint }: KpiProps) {
 }
 
 function CurrentShiftCard({ current }: { current: DashboardDto['current'] }) {
+  const t = useT();
   const now = useNow(1000);
   const Icon = current.shift === 'day' ? Sun : Moon;
   return (
     <Card className="relative col-span-2 gap-2 overflow-hidden bg-sidebar px-4 py-4 sm:col-span-1 text-sidebar-foreground ring-sidebar-border">
       <div className="flex items-center justify-between text-sm text-sidebar-foreground/70">
         <span className="flex items-center gap-1.5">
-          <Clock className="size-3.5" aria-hidden /> Hozirgi smena
+          <Clock className="size-3.5" aria-hidden /> {t('kpi.currentShift')}
         </span>
         <span className="flex size-8 items-center justify-center rounded-lg bg-sidebar-primary/20 text-sidebar-primary">
           <Icon className="size-4" aria-hidden />
@@ -61,22 +63,23 @@ function CurrentShiftCard({ current }: { current: DashboardDto['current'] }) {
 }
 
 export function KpiCards({ data }: { data: DashboardDto }) {
+  const t = useT();
   const shifts = data.brigades.reduce((acc, b) => acc + b.shifts, 0);
   return (
     <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
       <Kpi
-        label="Ishlab chiqarildi"
+        label={t('kpi.produced')}
         value={formatTons(data.producedTons)}
-        unit="tn"
+        unit={t('unit.tn')}
         icon={Weight}
         hint={
           data.extraBrigades?.length
-            ? `${shifts} ta smena · qo'shimcha brigadalar bilan ${formatTons(data.producedTonsWithExtras)} tn`
-            : `${shifts} ta smena`
+            ? t('kpi.shiftsWithExtras', { count: shifts, tons: formatTons(data.producedTonsWithExtras) })
+            : t('kpi.shifts', { count: shifts })
         }
       />
-      <Kpi label="Hajm" value={formatNumber(data.producedM3, 2)} unit="m³" icon={Box} />
-      <Kpi label="Pachkalar" value={formatPacks(data.producedPacks)} unit="pachka" icon={Package} />
+      <Kpi label={t('kpi.volume')} value={formatNumber(data.producedM3, 2)} unit={t('unit.m3')} icon={Box} />
+      <Kpi label={t('kpi.packs')} value={formatPacks(data.producedPacks)} unit={t('unit.pack')} icon={Package} />
       <CurrentShiftCard current={data.current} />
     </div>
   );

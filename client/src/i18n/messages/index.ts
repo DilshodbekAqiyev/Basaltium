@@ -1,12 +1,15 @@
 import { common } from './common';
 import { LANGUAGES, type Language } from './define';
+import { dashboard } from './dashboard';
 import { layout } from './layout';
+import { report } from './report';
+import { shift } from './shift';
 import { translations } from './translations';
 
 export { LANGUAGES, type Language };
 
 /** Every area of the app's texts; a new area is added here and nowhere else. */
-const areas = [common, layout, translations] as const;
+const areas = [common, layout, dashboard, shift, report, translations] as const;
 
 type AreaKeys<A> = A extends { uz: infer U } ? keyof U : never;
 export type MessageKey = AreaKeys<(typeof areas)[number]>;

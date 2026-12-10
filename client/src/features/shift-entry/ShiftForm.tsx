@@ -4,6 +4,7 @@ import { RemoteChangeAlert } from '@/components/common/RemoteChangeAlert';
 import { UnsavedChangesDialog } from '@/components/common/UnsavedChangesDialog';
 import { useServerForm, type QtyGroup } from '@/hooks/useServerForm';
 import { useUnsavedChanges } from '@/hooks/useUnsavedChanges';
+import { useT } from '@/i18n/store';
 import { errorMessage } from '@/lib/api';
 import { formatPacks, formatTons } from '@/lib/format';
 import { buildPatch } from '@/lib/qtyForm';
@@ -52,6 +53,7 @@ function isRowVisible(id: string, values: Record<string, string>, saved: QtyMap,
  * silently while the form is clean; under unsaved edits a banner offers to reload instead.
  */
 export function ShiftForm({ report, raws, products }: Props) {
+  const t = useT();
   // Grades created from this form, kept until the catalog query returns them too.
   const [created, setCreated] = useState<ProductDto[]>([]);
   const [rowState, setRowState] = useState<RowState>(EMPTY_ROWS);
@@ -121,7 +123,7 @@ export function ShiftForm({ report, raws, products }: Props) {
         // The mutation writes `data` into the query cache; useServerForm adopts it because it matches the edits.
         onSuccess: (data) => {
           setSavedAt(data.updatedAt ?? '');
-          toast.success('Smena hisoboti saqlandi');
+          toast.success(t('entry.saved'));
         },
         onError: (error) => {
           setHasSaveError(true);
@@ -169,7 +171,7 @@ export function ShiftForm({ report, raws, products }: Props) {
           onReset={handleReset}
           savedAt={savedAt}
           hasSaveError={hasSaveError}
-          summary={`${formatPacks(totals.packs)} pachka · ${formatTons(totals.tons)} tn`}
+          summary={t('entry.summary', { packs: formatPacks(totals.packs), tons: formatTons(totals.tons) })}
         />
       )}
       <UnsavedChangesDialog blocker={blocker} />
