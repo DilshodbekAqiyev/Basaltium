@@ -9,6 +9,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useCatalog } from '@/hooks/useReference';
+import { useT, type MessageKey } from '@/i18n/store';
 import { errorMessage } from '@/lib/api';
 import { addMonths, currentYearMonth, daysInMonth, formatDateShort, isoDate, todayYmd, type YearMonth } from '@/lib/dates';
 import { formatNumber } from '@/lib/format';
@@ -22,11 +23,11 @@ import { useDeleteReceipt, useReceipts } from './receiptsApi';
 
 type View = 'list' | GroupMode;
 
-const VIEW_LABELS: Record<View, string> = {
-  list: "Ro'yxat",
-  day: 'Kunlar bo‘yicha',
-  month: 'Oylar bo‘yicha',
-  source: 'Korxonalar bo‘yicha',
+const VIEW_LABELS: Record<View, MessageKey> = {
+  list: 'wh.rp.viewList',
+  day: 'wh.rp.viewDay',
+  month: 'wh.rp.viewMonth',
+  source: 'wh.rp.viewSource',
 };
 const ALL = 'all';
 
@@ -37,6 +38,7 @@ type DialogState = { receipt: ReceiptDto | null } | null;
 
 /** The intake ledger: every delivery with its supplier over a chosen period, with day / month / source totals. */
 export function ReceiptsPanel({ canEdit }: { canEdit: boolean }) {
+  const t = useT();
   const [range, setRange] = useState(() => monthRange(currentYearMonth()));
   const [itemFilter, setItemFilter] = useState(ALL);
   const [supplierFilter, setSupplierFilter] = useState(ALL);
@@ -56,7 +58,7 @@ export function ReceiptsPanel({ canEdit }: { canEdit: boolean }) {
     setBusy(kind);
     try {
       if (kind === 'excel') await downloadReceiptSheet(filter);
-      else if (!(await printReceiptSheet(filter))) toast.error('Chop oynasi ochilmadi. Brauzerda qalqib chiquvchi oynalarga ruxsat bering.');
+      else if (!(await printReceiptSheet(filter))) toast.error(t('sheet.popupBlocked'));
     } catch (e) {
       toast.error(errorMessage(e));
     } finally {
@@ -83,7 +85,7 @@ export function ReceiptsPanel({ canEdit }: { canEdit: boolean }) {
   const confirmDelete = () => {
     if (!toDelete) return;
     remove.mutate(toDelete.id, {
-      onSuccess: () => toast.success("Kirim o'chirildi"),
+      onSuccess: () => toast.success(t('wh.rp.deleted')),
       onError: (e) => toast.error(errorMessage(e)),
     });
     setToDelete(null);
@@ -97,24 +99,24 @@ export function ReceiptsPanel({ canEdit }: { canEdit: boolean }) {
           <span className="text-muted-foreground">—</span>
           <DatePicker value={range.to} onChange={setTo} className="w-48" />
           <Button variant="outline" onClick={() => setRange(monthRange(currentYearMonth()))}>
-            Shu oy
+            {t('wh.rp.thisMonth')}
           </Button>
           <Button variant="outline" onClick={() => setRange(monthRange(addMonths(currentYearMonth(), -1)))}>
-            O'tgan oy
+            {t('wh.rp.lastMonth')}
           </Button>
           <Button variant="outline" onClick={() => setRange(yearRange(currentYearMonth().year))}>
-            Shu yil
+            {t('wh.rp.thisYear')}
           </Button>
           <div className="ml-auto flex flex-wrap items-center gap-2">
             <Button variant="outline" disabled={busy !== null} onClick={() => void exportSheet('excel')}>
-              <Download /> Excel
+              <Download /> {t('sheet.excel')}
             </Button>
             <Button variant="outline" disabled={busy !== null} onClick={() => void exportSheet('print')}>
-              <Printer /> Chop etish
+              <Printer /> {t('sheet.print')}
             </Button>
             {canEdit && (
               <Button onClick={() => setDialog({ receipt: null })}>
-                <Plus /> Kirim qo'shish
+                <Plus /> {t('wh.rp.add')}
               </Button>
             )}
           </div>
@@ -124,15 +126,15 @@ export function ReceiptsPanel({ canEdit }: { canEdit: boolean }) {
             value={itemFilter}
             onValueChange={setItemFilter}
             raws={raws}
-            allLabel={{ value: ALL, label: 'Barcha xom ashyo' }}
+            allLabel={{ value: ALL, label: t('wh.rp.allRaws') }}
             className="h-10 w-72"
           />
           <Select value={supplierFilter} onValueChange={setSupplierFilter}>
-            <SelectTrigger className="h-10 w-64" aria-label="Korxona">
+            <SelectTrigger className="h-10 w-64" aria-label={t('wh.tbl.supplier')}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value={ALL}>Barcha korxonalar</SelectItem>
+              <SelectItem value={ALL}>{t('wh.rp.allSuppliers')}</SelectItem>
               {(receipts.data?.suppliers ?? []).map((s) => (
                 <SelectItem key={s} value={s}>
                   {s}
@@ -145,7 +147,7 @@ export function ReceiptsPanel({ canEdit }: { canEdit: boolean }) {
           <TabsList className="h-auto flex-wrap">
             {(Object.keys(VIEW_LABELS) as View[]).map((v) => (
               <TabsTrigger key={v} value={v} className="px-3">
-                {VIEW_LABELS[v]}
+                {t(VIEW_LABELS[v])}
               </TabsTrigger>
             ))}
           </TabsList>
@@ -165,12 +167,12 @@ export function ReceiptsPanel({ canEdit }: { canEdit: boolean }) {
       {receipts.data && catalog.data && (
         <>
           <p className="text-sm text-muted-foreground">
-            {formatDateShort(range.from)} — {formatDateShort(range.to)}: {rows.length} ta kirim
-            {totals && unit !== null && ` · qabul qilingan ${formatNumber(totals.accepted, 2)} ${unit}`}
-            {totals && totals.wagons > 0 && ` · ${totals.wagons} vagon`}
+            {t('wh.rp.summary', { from: formatDateShort(range.from), to: formatDateShort(range.to), count: rows.length })}
+            {totals && unit !== null && t('wh.rp.summaryAccepted', { qty: formatNumber(totals.accepted, 2), unit })}
+            {totals && totals.wagons > 0 && t('wh.rp.summaryWagons', { count: totals.wagons })}
           </p>
           {rows.length === 0 ? (
-            <EmptyState title="Bu davrda kirim yo'q" description={canEdit ? "«Kirim qo'shish» tugmasi bilan yangi kirim kiriting." : undefined} />
+            <EmptyState title={t('wh.rp.empty')} description={canEdit ? t('wh.rp.emptyHint') : undefined} />
           ) : (
             <Card className="py-0">
               <CardContent className="overflow-x-auto px-0">
@@ -206,11 +208,17 @@ export function ReceiptsPanel({ canEdit }: { canEdit: boolean }) {
       <ConfirmDialog
         open={toDelete !== null}
         onOpenChange={(open) => !open && setToDelete(null)}
-        title="Kirimni o'chirish"
+        title={t('wh.rp.deleteTitle')}
         description={
-          toDelete && `${formatDateShort(toDelete.date)} · ${itemById.get(toDelete.item)?.name ?? ''} · ${formatNumber(toDelete.acceptedQty, 2)} — ${toDelete.supplier}. Ombor kirimi shunga qarab kamayadi.`
+          toDelete &&
+          t('wh.rp.deleteDescription', {
+            date: formatDateShort(toDelete.date),
+            item: itemById.get(toDelete.item)?.name ?? '',
+            qty: formatNumber(toDelete.acceptedQty, 2),
+            supplier: toDelete.supplier,
+          })
         }
-        confirmLabel="O'chirish"
+        confirmLabel={t('act.delete')}
         isDestructive
         onConfirm={confirmDelete}
       />

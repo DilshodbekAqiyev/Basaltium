@@ -10,6 +10,7 @@ import { useAuth } from '@/features/auth/useAuth';
 import { useSaveOpenings } from '@/features/monthly-report/api';
 import { useServerForm, type QtyGroup } from '@/hooks/useServerForm';
 import { useUnsavedChanges } from '@/hooks/useUnsavedChanges';
+import { useT } from '@/i18n/store';
 import { errorMessage } from '@/lib/api';
 import type { YearMonth } from '@/lib/dates';
 import { formatNumber } from '@/lib/format';
@@ -40,14 +41,15 @@ function OpeningTable({
   onChange: (id: string, value: string) => void;
   disabled: boolean;
 }) {
+  const t = useT();
   return (
     <div className="overflow-hidden rounded-xl border">
       <Table>
         <TableHeader>
           <TableRow className="bg-muted/50">
             <TableHead className="pl-3">{title}</TableHead>
-            <TableHead className="text-right">Avtomatik</TableHead>
-            <TableHead className="w-40 pr-3 text-right">Qo'lda kiritilgan</TableHead>
+            <TableHead className="text-right">{t('wh.open.auto')}</TableHead>
+            <TableHead className="w-40 pr-3 text-right">{t('wh.open.manual')}</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -72,7 +74,7 @@ function OpeningTable({
                     onValueChange={(v) => onChange(item.id, v)}
                     aria-label={`${item.name} (${item.unit})`}
                     disabled={disabled}
-                    placeholder="avto"
+                    placeholder={t('wh.open.placeholder')}
                     className="h-10"
                   />
                 </TableCell>
@@ -89,6 +91,7 @@ function OpeningTable({
 type GroupKey = 'raw' | 'product';
 
 export function OpeningsPanel({ ym, period, raws, products }: Props) {
+  const t = useT();
   const rawIds = raws.map((r) => r.id);
   const productIds = products.map((p) => p.id);
   // Overrides: a typed 0 is a real value, so zeroIsEmpty is off.
@@ -111,7 +114,7 @@ export function OpeningsPanel({ ym, period, raws, products }: Props) {
         productOpening: buildPatch(form.values.product, productIds, false),
       },
       {
-        onSuccess: () => toast.success('Oy boshi qoldiqlari saqlandi'),
+        onSuccess: () => toast.success(t('wh.open.saved')),
         onError: (error) => toast.error(errorMessage(error)),
       },
     );
@@ -120,20 +123,19 @@ export function OpeningsPanel({ ym, period, raws, products }: Props) {
   return (
     <form noValidate className="grid gap-4" onSubmit={(event) => event.preventDefault()}>
       {form.hasRemoteChange && (
-        <RemoteChangeAlert title="Qoldiqlar boshqa foydalanuvchi tomonidan o'zgartirildi" onReload={() => form.reset()} />
+        <RemoteChangeAlert title={t('wh.open.remote')} onReload={() => form.reset()} />
       )}
       <p className="text-sm text-muted-foreground">
-        "Avtomatik" — oldingi oy oxiridagi qoldiq. Qiymatni o'zgartirish uchun o'ng ustunga kiriting; bo'sh qoldirilsa avtomatik
-        qiymat ishlatiladi.
+        {t('wh.open.hint')}
         {period.locked && (
           <Badge variant="secondary" className="ml-2">
-            Oy yopilgan
+            {t('report.locked')}
           </Badge>
         )}
       </p>
       <div className="grid gap-4 xl:grid-cols-2 xl:items-start">
         <OpeningTable
-          title="Xom ashyo"
+          title={t('wh.open.raw')}
           items={raws}
           auto={period.rawOpeningAuto}
           values={form.values.raw}
@@ -141,8 +143,8 @@ export function OpeningsPanel({ ym, period, raws, products }: Props) {
           disabled={readOnly}
         />
         <OpeningTable
-          title="Tayyor mahsulot"
-          items={products.map((p) => ({ id: p.id, name: p.name, unit: 'pachka' }))}
+          title={t('wh.open.product')}
+          items={products.map((p) => ({ id: p.id, name: p.name, unit: t('unit.pack') }))}
           auto={period.productOpeningAuto}
           values={form.values.product}
           onChange={(id, v) => form.setValue('product', id, v)}
@@ -151,11 +153,11 @@ export function OpeningsPanel({ ym, period, raws, products }: Props) {
       </div>
       <div className="flex justify-end gap-2">
         <Button type="button" variant="outline" size="lg" disabled={!isDirty || save.isPending} onClick={() => form.reset()}>
-          <RotateCcw /> Bekor qilish
+          <RotateCcw /> {t('common.cancel')}
         </Button>
         <Button type="button" size="lg" disabled={!isDirty || save.isPending} onClick={handleSave}>
           {save.isPending ? <Loader2 className="animate-spin" /> : <Save />}
-          Qoldiqlarni saqlash
+          {t('wh.open.save')}
         </Button>
       </div>
       <UnsavedChangesDialog blocker={blocker} />

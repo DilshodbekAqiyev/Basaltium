@@ -10,7 +10,10 @@ export type MessageParams = Record<string, string | number>;
 /** Edited texts per language: { ru: { "nav.home": "..." } }. A key that is absent here uses the shipped text. */
 export type Overrides = Record<Language, Record<string, string>>;
 
-export const LANGUAGE_NAMES: Record<Language, string> = { uz: "O'zbekcha", ru: 'Русский', en: 'English' };
+export const LANGUAGE_NAMES: Record<Language, string> = { uz: "O'zbekcha", uzc: 'Ўзбекча', ru: 'Русский', en: 'English' };
+
+/** The `lang` attribute of the page: Cyrillic Uzbek is `uz-Cyrl`, the rest are their own codes. */
+const HTML_LANG: Record<Language, string> = { uz: 'uz', uzc: 'uz-Cyrl', ru: 'ru', en: 'en' };
 
 const DEFAULT_LANGUAGE: Language = 'uz';
 const LANGUAGE_STORAGE = 'basaltium.language';
@@ -27,7 +30,7 @@ export function isLanguage(value: unknown): value is Language {
 }
 
 function emptyOverrides(): Overrides {
-  return { uz: {}, ru: {}, en: {} };
+  return { uz: {}, uzc: {}, ru: {}, en: {} };
 }
 
 /** Keeps only string texts under the known languages; anything else in stored or received data is dropped. */
@@ -81,11 +84,11 @@ const listeners = new Set<() => void>();
 
 function commit(next: Snapshot): void {
   snapshot = next;
-  document.documentElement.lang = next.language;
+  document.documentElement.lang = HTML_LANG[next.language];
   listeners.forEach((listener) => listener());
 }
 
-document.documentElement.lang = snapshot.language;
+document.documentElement.lang = HTML_LANG[snapshot.language];
 
 function subscribe(listener: () => void): () => void {
   listeners.add(listener);

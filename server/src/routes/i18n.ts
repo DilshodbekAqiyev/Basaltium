@@ -27,7 +27,7 @@ type Overrides = Record<Language, Record<string, string>>;
 /** Every edited text, grouped by language: { uz: { "nav.home": "..." }, ru: {}, en: {} }. */
 i18nPublicRouter.get('/', async (_req, res) => {
   const rows = await Translation.find({}, { lang: 1, key: 1, value: 1 }).lean();
-  const overrides: Overrides = { uz: {}, ru: {}, en: {} };
+  const overrides: Overrides = { uz: {}, uzc: {}, ru: {}, en: {} };
   for (const row of rows) overrides[row.lang][row.key] = row.value;
   ok(res, { overrides });
 });

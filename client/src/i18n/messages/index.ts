@@ -1,27 +1,40 @@
 import { common } from './common';
-import { LANGUAGES, type Language } from './define';
+import { toCyrillic } from '../translit';
+import { LANGUAGES, type Language, type SourceLanguage } from './define';
 import { dashboard } from './dashboard';
 import { layout } from './layout';
 import { report } from './report';
+import { sales } from './sales';
 import { shift } from './shift';
+import { spares } from './spares';
 import { translations } from './translations';
+import { uzcFixes } from './uzcFixes';
+import { warehouse } from './warehouse';
 
 export { LANGUAGES, type Language };
 
 /** Every area of the app's texts; a new area is added here and nowhere else. */
-const areas = [common, layout, dashboard, shift, report, translations] as const;
+const areas = [common, layout, dashboard, shift, report, warehouse, sales, spares, translations] as const;
 
 type AreaKeys<A> = A extends { uz: infer U } ? keyof U : never;
 export type MessageKey = AreaKeys<(typeof areas)[number]>;
 export type Dictionary = Record<MessageKey, string>;
 
-function merge(language: Language): Dictionary {
+function merge(language: SourceLanguage): Dictionary {
   return Object.assign({}, ...areas.map((area) => area[language])) as Dictionary;
 }
 
+/** Uzbek in Cyrillic: every Uzbek (Latin) text written in Cyrillic, except those fixed by hand in uzcFixes. */
+function cyrillicOf(uz: Dictionary): Dictionary {
+  return Object.fromEntries(Object.entries(uz).map(([key, text]) => [key, uzcFixes[key] ?? toCyrillic(text)])) as Dictionary;
+}
+
+const uzbek = merge('uz');
+
 /** The texts that ship with the app, per language. The superadmin's edits live apart (see store.ts). */
 export const dictionaries: Record<Language, Dictionary> = {
-  uz: merge('uz'),
+  uz: uzbek,
+  uzc: cyrillicOf(uzbek),
   ru: merge('ru'),
   en: merge('en'),
 };

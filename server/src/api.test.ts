@@ -1274,21 +1274,21 @@ test('i18n: edited texts are public to read, only the superadmin writes, errors 
   const keeper = new Client();
   assert.equal((await keeper.call('POST', '/auth/login', { username: 'tarjima-brig', password: 'secret12' })).status, 200);
 
-  type Overrides = { overrides: Record<'uz' | 'ru' | 'en', Record<string, string>> };
+  type Overrides = { overrides: Record<'uz' | 'uzc' | 'ru' | 'en', Record<string, string>> };
   const read = async (client: Client) => (await client.call<Overrides>('GET', '/i18n')).data.overrides;
-  assert.deepEqual(await read(anon), { uz: {}, ru: {}, en: {} }, 'readable before sign-in, nothing edited yet');
+  assert.deepEqual(await read(anon), { uz: {}, uzc: {}, ru: {}, en: {} }, 'readable before sign-in, nothing edited yet');
 
   // the superadmin edits, the edit is stored per language and shows for everyone
   assert.equal((await admin.call('PUT', '/i18n', { lang: 'ru', key: 'nav.home', value: '  Главная страница  ' })).status, 200);
   assert.equal((await admin.call('PUT', '/i18n', { lang: 'en', key: 'nav.home', value: 'Dashboard' })).status, 200);
-  assert.deepEqual(await read(anon), { uz: {}, ru: { 'nav.home': 'Главная страница' }, en: { 'nav.home': 'Dashboard' } });
+  assert.deepEqual(await read(anon), { uz: {}, uzc: {}, ru: { 'nav.home': 'Главная страница' }, en: { 'nav.home': 'Dashboard' } });
   assert.equal((await admin.call('PUT', '/i18n', { lang: 'ru', key: 'nav.home', value: 'Главная' })).status, 200);
   assert.equal((await read(keeper)).ru['nav.home'], 'Главная', 'a second save replaces the first');
 
   // an empty value and the reset both bring the default back
   assert.equal((await admin.call('PUT', '/i18n', { lang: 'en', key: 'nav.home', value: '   ' })).status, 200);
   assert.equal((await admin.call('DELETE', '/i18n?lang=ru&key=nav.home')).status, 200);
-  assert.deepEqual(await read(anon), { uz: {}, ru: {}, en: {} });
+  assert.deepEqual(await read(anon), { uz: {}, uzc: {}, ru: {}, en: {} });
 
   // nobody but the superadmin writes; bad input is refused
   assert.equal((await keeper.call('PUT', '/i18n', { lang: 'ru', key: 'nav.home', value: 'X' })).status, 403);

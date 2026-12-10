@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
+import { useT } from '@/i18n/store';
 import { errorMessage } from '@/lib/api';
 import { formatNumber, parseDecimal, toInputString } from '@/lib/format';
 import type { RawMaterialDto, ReceiptDto, ReceiptInput } from '@/lib/types';
@@ -27,6 +28,7 @@ const SUPPLIER_LIST_ID = 'receipt-suppliers';
 
 /** Mounted only while open, so its state starts fresh for every receipt. */
 export function ReceiptDialog({ onOpenChange, receipt, defaultDate, raws, suppliers }: Props) {
+  const t = useT();
   const [date, setDate] = useState(receipt?.date ?? defaultDate);
   const [item, setItem] = useState(receipt?.item ?? '');
   const [invoice, setInvoice] = useState(receipt ? toInputString(receipt.invoiceQty) : '');
@@ -53,12 +55,12 @@ export function ReceiptDialog({ onOpenChange, receipt, defaultDate, raws, suppli
 
   const validate = (): ReceiptInput | null => {
     const next: Record<string, string> = {};
-    if (!item) next.item = 'Xom ashyoni tanlang';
-    if (invoiceValue === null) next.invoice = 'Miqdorni kiriting';
-    if (acceptedValue === null) next.accepted = 'Miqdorni kiriting';
-    if (!supplier.trim()) next.supplier = 'Korxona nomini kiriting';
+    if (!item) next.item = t('wh.rc.pickItem');
+    if (invoiceValue === null) next.invoice = t('wh.rc.errQty');
+    if (acceptedValue === null) next.accepted = t('wh.rc.errQty');
+    if (!supplier.trim()) next.supplier = t('wh.rc.errSupplier');
     const wagonCount = wagons.trim() === '' ? null : Number(wagons);
-    if (wagonCount !== null && (!Number.isInteger(wagonCount) || wagonCount < 0)) next.wagons = 'Butun son kiriting';
+    if (wagonCount !== null && (!Number.isInteger(wagonCount) || wagonCount < 0)) next.wagons = t('field.err.int');
     setErrors(next);
     if (Object.keys(next).length > 0 || invoiceValue === null || acceptedValue === null) return null;
     return { date, item, invoiceQty: invoiceValue, acceptedQty: acceptedValue, supplier: supplier.trim(), wagons: wagonCount, note: note.trim() };
@@ -69,7 +71,7 @@ export function ReceiptDialog({ onOpenChange, receipt, defaultDate, raws, suppli
     if (!input) return;
     const options = {
       onSuccess: () => {
-        toast.success(receipt ? 'Kirim yangilandi' : 'Kirim saqlandi');
+        toast.success(receipt ? t('wh.rc.updated') : t('wh.rc.saved'));
         if (!keepOpen) return onOpenChange(false);
         // Next delivery of the same day, material and supplier: only the quantities start over.
         setInvoice('');
@@ -88,8 +90,8 @@ export function ReceiptDialog({ onOpenChange, receipt, defaultDate, raws, suppli
     <Dialog open onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>{receipt ? 'Kirimni tahrirlash' : 'Xom ashyo kirimi'}</DialogTitle>
-          <DialogDescription>Qabul qilingan miqdor omborga kirim bo'lib yoziladi.</DialogDescription>
+          <DialogTitle>{receipt ? t('wh.rc.edit') : t('wh.rc.new')}</DialogTitle>
+          <DialogDescription>{t('wh.rc.description')}</DialogDescription>
         </DialogHeader>
         <form
           noValidate
@@ -100,14 +102,14 @@ export function ReceiptDialog({ onOpenChange, receipt, defaultDate, raws, suppli
           }}
         >
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field id="r-date" label="Sana">
+            <Field id="r-date" label={t('col.date')}>
               <DatePicker id="r-date" value={date} onChange={setDate} className="w-full" />
             </Field>
-            <Field id="r-item" label="Xom ashyo" error={errors.item}>
+            <Field id="r-item" label={t('wh.rc.item')} error={errors.item}>
               <RawMaterialSelect id="r-item" value={item} onValueChange={setItem} raws={raws} invalid={Boolean(errors.item)} />
             </Field>
           </div>
-          <Field id="r-supplier" label="Korxona (qayerdan olindi)" error={errors.supplier}>
+          <Field id="r-supplier" label={t('wh.rc.supplier')} error={errors.supplier}>
             <Input
               id="r-supplier"
               className="h-11"
@@ -124,10 +126,10 @@ export function ReceiptDialog({ onOpenChange, receipt, defaultDate, raws, suppli
             </datalist>
           </Field>
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field id="r-invoice" label={`Kirim xati bo'yicha${unit ? `, ${unit}` : ''}`} error={errors.invoice}>
+            <Field id="r-invoice" label={`${t('wh.rc.invoiceQty')}${unit ? `, ${unit}` : ''}`} error={errors.invoice}>
               <DecimalInput id="r-invoice" className="h-11" value={invoice} aria-invalid={Boolean(errors.invoice)} onValueChange={handleInvoice} />
             </Field>
-            <Field id="r-accepted" label={`Qabul qilingani${unit ? `, ${unit}` : ''}`} error={errors.accepted}>
+            <Field id="r-accepted" label={`${t('wh.rc.acceptedQty')}${unit ? `, ${unit}` : ''}`} error={errors.accepted}>
               <DecimalInput
                 id="r-accepted"
                 className="h-11"
@@ -141,31 +143,31 @@ export function ReceiptDialog({ onOpenChange, receipt, defaultDate, raws, suppli
             </Field>
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field id="r-wagons" label="Vagon soni" help="Vagon kiritilsa, xom ashyo nomiga «(ТЕМИР ЙУЛ)» qo'shib yoziladi" error={errors.wagons}>
+            <Field id="r-wagons" label={t('wh.rc.wagons')} help={t('wh.rc.wagonsHelp')} error={errors.wagons}>
               <DecimalInput id="r-wagons" className="h-11" value={wagons} aria-invalid={Boolean(errors.wagons)} onValueChange={setWagons} />
             </Field>
             <div className="grid content-end gap-1.5 pb-2 text-sm">
-              <span className="text-muted-foreground">Farq</span>
+              <span className="text-muted-foreground">{t('wh.rc.diff')}</span>
               <span className={`num font-medium ${diff !== null && diff < 0 ? 'text-destructive' : ''}`}>
                 {diff === null ? '—' : `${diff > 0 ? '+' : ''}${formatNumber(diff, 2)} ${unit}`}
               </span>
             </div>
           </div>
-          <Field id="r-note" label="Izoh" help="Ixtiyoriy" error={errors.note}>
+          <Field id="r-note" label={t('col.note')} help={t('col.optional')} error={errors.note}>
             <Textarea id="r-note" rows={2} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
           </Field>
           <DialogFooter className="gap-2">
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-              Bekor qilish
+              {t('common.cancel')}
             </Button>
             {!receipt && (
               <Button type="button" variant="secondary" disabled={pending} onClick={() => submit(true)}>
-                Saqlash va yana
+                {t('wh.rc.saveAndMore')}
               </Button>
             )}
             <Button type="submit" disabled={pending}>
               {pending && <Loader2 className="animate-spin" />}
-              Saqlash
+              {t('save.save')}
             </Button>
           </DialogFooter>
         </form>

@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { useT } from '@/i18n/store';
 import { errorMessage } from '@/lib/api';
 import { todayYmd } from '@/lib/dates';
 import { formatNumber, parseDecimal, toInputString } from '@/lib/format';
@@ -24,6 +25,7 @@ type Props = {
 
 /** One receipt (kirim) or issue (chiqim) of an item. An issue cannot exceed what is in stock: the server refuses it. */
 export function SpareMoveDialog({ items, move, kind, onOpenChange }: Props) {
+  const t = useT();
   const [itemId, setItemId] = useState(move?.item ?? '');
   const [date, setDate] = useState(move?.date ?? todayYmd());
   const [qty, setQty] = useState(move ? toInputString(move.qty) : '');
@@ -40,15 +42,15 @@ export function SpareMoveDialog({ items, move, kind, onOpenChange }: Props) {
   const submit = () => {
     const amount = parseDecimal(qty);
     const next = {
-      item: itemId ? undefined : 'Ehtiyot qismni tanlang',
-      qty: amount !== null && amount > 0 ? undefined : "Miqdor noldan katta bo'lsin",
+      item: itemId ? undefined : t('spare.mv.errItem'),
+      qty: amount !== null && amount > 0 ? undefined : t('spare.mv.errQty'),
     };
     setErrors(next);
     if (next.item || next.qty || amount === null) return;
     const input = { item: itemId, date, kind: current, qty: amount, party: party.trim(), note: note.trim() };
     const options = {
       onSuccess: () => {
-        toast.success('Saqlandi');
+        toast.success(t('spare.mv.saved'));
         onOpenChange(false);
       },
       onError: (error: unknown) => toast.error(errorMessage(error)),
@@ -61,8 +63,8 @@ export function SpareMoveDialog({ items, move, kind, onOpenChange }: Props) {
     <Dialog open onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>{isIn ? 'Kirim' : 'Chiqim'}</DialogTitle>
-          <DialogDescription>{isIn ? 'Omborga qancha kelgan.' : "Ombordan qancha olib ketilgan. Qoldiqdan ortiq chiqim bo'lmaydi."}</DialogDescription>
+          <DialogTitle>{isIn ? t('spare.in') : t('spare.out')}</DialogTitle>
+          <DialogDescription>{isIn ? t('spare.mv.descriptionIn') : t('spare.mv.descriptionOut')}</DialogDescription>
         </DialogHeader>
         <form
           noValidate
@@ -72,10 +74,15 @@ export function SpareMoveDialog({ items, move, kind, onOpenChange }: Props) {
             submit();
           }}
         >
-          <Field id="move-item" label="Ehtiyot qism" error={errors.item} help={item ? `Omborda: ${formatNumber(item.balance, 3)} ${item.unit}` : undefined}>
+          <Field
+            id="move-item"
+            label={t('spare.col.item')}
+            error={errors.item}
+            help={item ? t('spare.mv.inStock', { qty: formatNumber(item.balance, 3), unit: item.unit }) : undefined}
+          >
             <Select value={itemId} onValueChange={setItemId} disabled={Boolean(move)}>
               <SelectTrigger id="move-item" className="h-11 w-full" aria-invalid={Boolean(errors.item)}>
-                <SelectValue placeholder="Tanlang" />
+                <SelectValue placeholder={t('act.choose')} />
               </SelectTrigger>
               <SelectContent>
                 {items
@@ -89,26 +96,26 @@ export function SpareMoveDialog({ items, move, kind, onOpenChange }: Props) {
             </Select>
           </Field>
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field id="move-date" label="Sana">
+            <Field id="move-date" label={t('col.date')}>
               <DatePicker id="move-date" value={date} onChange={setDate} />
             </Field>
-            <Field id="move-qty" label={item ? `Miqdor, ${item.unit}` : 'Miqdor'} error={errors.qty}>
+            <Field id="move-qty" label={item ? t('spare.mv.qtyUnit', { unit: item.unit }) : t('spare.col.qty')} error={errors.qty}>
               <DecimalInput id="move-qty" className="h-11" value={qty} aria-invalid={Boolean(errors.qty)} onValueChange={setQty} />
             </Field>
           </div>
-          <Field id="move-party" label={isIn ? 'Kimdan' : 'Kimga / nima uchun'}>
+          <Field id="move-party" label={isIn ? t('spare.mv.from') : t('spare.mv.to')}>
             <Input id="move-party" className="h-11" value={party} maxLength={160} onChange={(e) => setParty(e.target.value)} />
           </Field>
-          <Field id="move-note" label="Izoh">
+          <Field id="move-note" label={t('col.note')}>
             <Input id="move-note" className="h-11" value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} />
           </Field>
           <DialogFooter className="gap-2">
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-              Bekor qilish
+              {t('common.cancel')}
             </Button>
             <Button type="submit" disabled={pending}>
               {pending && <Loader2 className="animate-spin" />}
-              Saqlash
+              {t('save.save')}
             </Button>
           </DialogFooter>
         </form>

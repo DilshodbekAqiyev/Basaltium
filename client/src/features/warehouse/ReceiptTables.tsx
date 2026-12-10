@@ -1,6 +1,7 @@
 import { Pencil, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { useT, type MessageKey } from '@/i18n/store';
 import { formatDateShort, monthLabel } from '@/lib/dates';
 import { formatNumber } from '@/lib/format';
 import type { RawMaterialDto, ReceiptDto } from '@/lib/types';
@@ -18,11 +19,12 @@ function Diff({ invoice, accepted }: { invoice: number; accepted: number }) {
 type TotalsFooterProps = { totals: ReceiptTotals; colSpan: number; trailing?: number };
 
 function TotalsFooter({ totals, colSpan, trailing = 0 }: TotalsFooterProps) {
+  const t = useT();
   return (
     <TableFooter>
       <TableRow>
         <TableCell colSpan={colSpan} className="font-medium">
-          Jami
+          {t('entry.total')}
         </TableCell>
         <TableCell className={`${NUM} font-medium`}>{qty(totals.invoice)}</TableCell>
         <TableCell className={`${NUM} font-medium`}>{qty(totals.accepted)}</TableCell>
@@ -48,19 +50,20 @@ type ListProps = {
 };
 
 export function ReceiptListTable({ rows, itemById, lockedMonths, canEdit, totals, onEdit, onDelete }: ListProps) {
+  const t = useT();
   return (
     <Table>
       <TableHeader>
         <TableRow>
           <TableHead className="w-10">№</TableHead>
-          <TableHead>Sana</TableHead>
-          <TableHead>Xom ashyo</TableHead>
-          <TableHead className="text-right">Kirim xati bo'yicha</TableHead>
-          <TableHead className="text-right">Qabul qilingani</TableHead>
-          <TableHead className="text-right">Farq</TableHead>
-          <TableHead>Korxona</TableHead>
-          <TableHead className="text-right">Vagon</TableHead>
-          <TableHead>Izoh</TableHead>
+          <TableHead>{t('col.date')}</TableHead>
+          <TableHead>{t('wh.rc.item')}</TableHead>
+          <TableHead className="text-right">{t('wh.rc.invoiceQty')}</TableHead>
+          <TableHead className="text-right">{t('wh.rc.acceptedQty')}</TableHead>
+          <TableHead className="text-right">{t('wh.rc.diff')}</TableHead>
+          <TableHead>{t('wh.tbl.supplier')}</TableHead>
+          <TableHead className="text-right">{t('wh.tbl.wagon')}</TableHead>
+          <TableHead>{t('col.note')}</TableHead>
           {canEdit && <TableHead className="w-24" />}
         </TableRow>
       </TableHeader>
@@ -85,10 +88,10 @@ export function ReceiptListTable({ rows, itemById, lockedMonths, canEdit, totals
                 <TableCell className="text-right whitespace-nowrap">
                   {editable && (
                     <>
-                      <Button type="button" variant="ghost" size="icon" aria-label="Tahrirlash" onClick={() => onEdit(row)}>
+                      <Button type="button" variant="ghost" size="icon" aria-label={t('act.edit')} onClick={() => onEdit(row)}>
                         <Pencil />
                       </Button>
-                      <Button type="button" variant="ghost" size="icon" aria-label="O'chirish" onClick={() => onDelete(row)}>
+                      <Button type="button" variant="ghost" size="icon" aria-label={t('act.delete')} onClick={() => onDelete(row)}>
                         <Trash2 />
                       </Button>
                     </>
@@ -104,7 +107,7 @@ export function ReceiptListTable({ rows, itemById, lockedMonths, canEdit, totals
   );
 }
 
-const PERIOD_HEAD: Record<GroupMode, string> = { day: 'Sana', month: 'Oy', source: '' };
+const PERIOD_HEAD: Record<GroupMode, MessageKey | null> = { day: 'col.date', month: 'wh.tbl.month', source: null };
 
 function periodLabel(mode: GroupMode, period: string | null): string {
   if (!period) return '';
@@ -121,19 +124,21 @@ type GroupProps = {
 };
 
 export function ReceiptGroupTable({ mode, groups, itemById, totals }: GroupProps) {
+  const t = useT();
   const isSource = mode === 'source';
+  const periodHead = PERIOD_HEAD[mode];
   return (
     <Table>
       <TableHeader>
         <TableRow>
-          {!isSource && <TableHead>{PERIOD_HEAD[mode]}</TableHead>}
-          <TableHead>Xom ashyo</TableHead>
-          {isSource && <TableHead>Korxona (qayerdan)</TableHead>}
-          <TableHead className="text-right">Marta</TableHead>
-          <TableHead className="text-right">Vagon</TableHead>
-          <TableHead className="text-right">Kirim xati bo'yicha</TableHead>
-          <TableHead className="text-right">Qabul qilingani</TableHead>
-          <TableHead className="text-right">Farq</TableHead>
+          {periodHead && <TableHead>{t(periodHead)}</TableHead>}
+          <TableHead>{t('wh.rc.item')}</TableHead>
+          {isSource && <TableHead>{t('wh.tbl.supplierFrom')}</TableHead>}
+          <TableHead className="text-right">{t('wh.tbl.times')}</TableHead>
+          <TableHead className="text-right">{t('wh.tbl.wagon')}</TableHead>
+          <TableHead className="text-right">{t('wh.rc.invoiceQty')}</TableHead>
+          <TableHead className="text-right">{t('wh.rc.acceptedQty')}</TableHead>
+          <TableHead className="text-right">{t('wh.rc.diff')}</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -156,7 +161,7 @@ export function ReceiptGroupTable({ mode, groups, itemById, totals }: GroupProps
         <TableFooter>
           <TableRow>
             <TableCell colSpan={2} className="font-medium">
-              Jami
+              {t('entry.total')}
             </TableCell>
             <TableCell className={`${NUM} font-medium`}>{totals.count}</TableCell>
             <TableCell className={`${NUM} font-medium`}>{totals.wagons || ''}</TableCell>

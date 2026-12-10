@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
+import { useT } from '@/i18n/store';
 import { errorMessage } from '@/lib/api';
 import { formatNumber, parseDecimal, toInputString } from '@/lib/format';
 import type { ProductDto, SaleDto, SaleInput, SaleMetaDto } from '@/lib/types';
@@ -42,6 +43,7 @@ function lineFigures(product: ProductDto | undefined, packs: number | null): { m
 
 /** Mounted only while open, so its state starts fresh for every sale. */
 export function SaleDialog({ onOpenChange, sale, defaultDate, meta }: Props) {
+  const t = useT();
   const [date, setDate] = useState(sale?.date ?? defaultDate);
   const [customer, setCustomer] = useState(sale?.customer ?? '');
   const [customerAddress, setCustomerAddress] = useState(sale?.customerAddress ?? '');
@@ -81,16 +83,16 @@ export function SaleDialog({ onOpenChange, sale, defaultDate, meta }: Props) {
 
   const validate = (): SaleInput | null => {
     const next: Record<string, string> = {};
-    if (!customer.trim()) next.customer = 'Xaridor nomini kiriting';
+    if (!customer.trim()) next.customer = t('sale.dlg.errCustomer');
     const input: SaleInput['lines'] = [];
     const seen = new Set<string>();
     lines.forEach((l) => {
       const packs = parseDecimal(l.packs);
       const price = l.price.trim() === '' ? null : parseDecimal(l.price);
-      if (!l.product) next[`product-${l.key}`] = 'Mahsulotni tanlang';
-      else if (seen.has(l.product)) next[`product-${l.key}`] = 'Bu mahsulot ikki marta tanlangan';
-      if (packs === null || !Number.isInteger(packs) || packs < 1) next[`packs-${l.key}`] = 'Butun son kiriting';
-      if (l.price.trim() !== '' && price === null) next[`price-${l.key}`] = 'Son kiriting';
+      if (!l.product) next[`product-${l.key}`] = t('sale.dlg.errProduct');
+      else if (seen.has(l.product)) next[`product-${l.key}`] = t('sale.dlg.errDuplicate');
+      if (packs === null || !Number.isInteger(packs) || packs < 1) next[`packs-${l.key}`] = t('field.err.int');
+      if (l.price.trim() !== '' && price === null) next[`price-${l.key}`] = t('field.err.number');
       seen.add(l.product);
       if (l.product && packs !== null) input.push({ product: l.product, packs, price });
     });
@@ -117,7 +119,7 @@ export function SaleDialog({ onOpenChange, sale, defaultDate, meta }: Props) {
     if (!input) return;
     const options = {
       onSuccess: () => {
-        toast.success(sale ? 'Sotuv yangilandi' : 'Sotuv saqlandi');
+        toast.success(sale ? t('sale.dlg.updated') : t('sale.dlg.saved'));
         onOpenChange(false);
       },
       onError: (error: unknown) => toast.error(errorMessage(error)),
@@ -131,8 +133,8 @@ export function SaleDialog({ onOpenChange, sale, defaultDate, meta }: Props) {
       <Dialog open onOpenChange={onOpenChange}>
         <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-3xl">
           <DialogHeader>
-            <DialogTitle>{sale ? `Nakladnoy ${sale.number}` : 'Yangi sotuv (nakladnoy)'}</DialogTitle>
-            <DialogDescription>Sotilgan pachkalar ombordagi tayyor mahsulot qoldig'idan ayriladi. Nakladnoy raqami avtomatik beriladi.</DialogDescription>
+            <DialogTitle>{sale ? t('sale.dlg.titleEdit', { number: sale.number }) : t('sale.dlg.titleNew')}</DialogTitle>
+            <DialogDescription>{t('sale.dlg.description')}</DialogDescription>
           </DialogHeader>
           <form
             noValidate
@@ -143,42 +145,42 @@ export function SaleDialog({ onOpenChange, sale, defaultDate, meta }: Props) {
             }}
           >
             <section className="grid items-start gap-4 sm:grid-cols-2">
-              <Field id="s-date" label="Sana">
+              <Field id="s-date" label={t('col.date')}>
                 <DatePicker id="s-date" value={date} onChange={setDate} className="w-full" />
               </Field>
               <LookupField
                 id="s-customer"
-                label="Xaridor (korxona)"
+                label={t('sale.dlg.customer')}
                 value={customer}
                 onChange={setCustomer}
                 options={lookups.customer}
                 onMatch={setCustomerAddress}
                 error={errors.customer}
               />
-              <LookupField id="s-address" label="Xaridor manzili" value={customerAddress} onChange={setCustomerAddress} options={[]} className="sm:col-span-2" />
+              <LookupField id="s-address" label={t('sale.dlg.address')} value={customerAddress} onChange={setCustomerAddress} options={[]} className="sm:col-span-2" />
             </section>
 
             <section className="grid gap-3">
-              <h3 className="text-sm font-medium">Mahsulotlar</h3>
+              <h3 className="text-sm font-medium">{t('sale.dlg.products')}</h3>
               {lines.map((line, index) => {
                 const figure = figures[index];
                 return (
                   <div key={line.key} className="grid items-start gap-4 rounded-lg border p-3 sm:grid-cols-[minmax(0,1fr)_7.5rem_10rem_8.5rem]">
-                    <Field id={`s-product-${line.key}`} label="Mahsulot" className="min-w-0" error={errors[`product-${line.key}`]}>
+                    <Field id={`s-product-${line.key}`} label={t('col.product')} className="min-w-0" error={errors[`product-${line.key}`]}>
                       <Select value={line.product} onValueChange={(v) => patchLine(line.key, { product: v })}>
                         <SelectTrigger id={`s-product-${line.key}`} className="h-11 w-full min-w-0 [&>span]:truncate" aria-invalid={Boolean(errors[`product-${line.key}`])}>
-                          <SelectValue placeholder="Tanlang" />
+                          <SelectValue placeholder={t('act.choose')} />
                         </SelectTrigger>
                         <SelectContent>
                           {meta.products.map((p) => (
                             <SelectItem key={p.id} value={p.id}>
-                              {p.name} · {p.perPack} dona/pachka
+                              {p.name} · {t('wh.perPack', { count: p.perPack })}
                             </SelectItem>
                           ))}
                         </SelectContent>
                       </Select>
                     </Field>
-                    <Field id={`s-packs-${line.key}`} label="Pachka" error={errors[`packs-${line.key}`]}>
+                    <Field id={`s-packs-${line.key}`} label={t('col.packs')} error={errors[`packs-${line.key}`]}>
                       <DecimalInput
                         id={`s-packs-${line.key}`}
                         className="h-11"
@@ -187,7 +189,7 @@ export function SaleDialog({ onOpenChange, sale, defaultDate, meta }: Props) {
                         onValueChange={(v) => patchLine(line.key, { packs: v })}
                       />
                     </Field>
-                    <Field id={`s-price-${line.key}`} label="Narx, so'm/m³" help="Ixtiyoriy" error={errors[`price-${line.key}`]}>
+                    <Field id={`s-price-${line.key}`} label={t('sale.dlg.price')} help={t('col.optional')} error={errors[`price-${line.key}`]}>
                       <DecimalInput
                         id={`s-price-${line.key}`}
                         className="h-11"
@@ -197,12 +199,12 @@ export function SaleDialog({ onOpenChange, sale, defaultDate, meta }: Props) {
                       />
                     </Field>
                     <div className="flex items-center justify-between gap-3 sm:flex-col sm:items-end sm:justify-between sm:self-stretch">
-                      <span className="num whitespace-nowrap text-xs text-muted-foreground">{figure ? `${formatNumber(figure.m3, 3, 3)} m³ · ${formatNumber(figure.tons, 3)} t` : '—'}</span>
+                      <span className="num whitespace-nowrap text-xs text-muted-foreground">{figure ? t('sale.dlg.lineFigures', { m3: formatNumber(figure.m3, 3, 3), tons: formatNumber(figure.tons, 3) }) : '—'}</span>
                       <Button
                         type="button"
                         variant="ghost"
                         size="icon"
-                        aria-label="Qatorni o'chirish"
+                        aria-label={t('sale.dlg.removeLine')}
                         disabled={lines.length === 1}
                         onClick={() => setLines((prev) => prev.filter((l) => l.key !== line.key))}
                       >
@@ -214,37 +216,37 @@ export function SaleDialog({ onOpenChange, sale, defaultDate, meta }: Props) {
               })}
               <div className="flex flex-wrap items-center gap-2">
                 <Button type="button" variant="outline" disabled={lines.length >= meta.maxLines} onClick={addLine}>
-                  <Plus /> Mahsulot qo'shish
+                  <Plus /> {t('sale.dlg.addProduct')}
                 </Button>
                 <Button type="button" variant="ghost" onClick={() => setNewProductFor(lines[lines.length - 1]?.key ?? 0)}>
-                  Ro'yxatda yo'q mahsulot
+                  {t('sale.dlg.notListed')}
                 </Button>
                 <span className="num ml-auto text-sm font-medium">
-                  Jami: {formatNumber(totalM3, 3, 3)} m³ · {formatNumber(totalTons, 3)} t
+                  {t('sale.dlg.total', { m3: formatNumber(totalM3, 3, 3), tons: formatNumber(totalTons, 3) })}
                 </span>
               </div>
             </section>
 
             <section className="grid items-start gap-4 sm:grid-cols-2">
-              <LookupField id="s-transport" label="Transport turi" value={transport} onChange={setTransport} options={lookups.transport} />
-              <LookupField id="s-vehicle" label="Avtomashina raqami" value={vehicle} onChange={setVehicle} options={lookups.vehicle} />
-              <LookupField id="s-driver" label="Haydovchi (F.I.SH.)" value={driver} onChange={setDriver} options={lookups.driver} onMatch={setDriverPhone} />
-              <LookupField id="s-phone" label="Haydovchi telefoni" value={driverPhone} onChange={setDriverPhone} options={[]} />
-              <LookupField id="s-guard" label="Ohrana" value={guard} onChange={setGuard} options={lookups.guard} />
-              <LookupField id="s-receiver" label="Qabul qildi (oluvchi F.I.SH.)" value={receiver} onChange={setReceiver} options={lookups.receiver} />
-              <LookupField id="s-keeper" label="Topshirdi (omborchi)" value={handedBy} onChange={setHandedBy} options={lookups.keeper} />
-              <Field id="s-note" label="Izoh" help="Ixtiyoriy">
+              <LookupField id="s-transport" label={t('sale.dlg.transport')} value={transport} onChange={setTransport} options={lookups.transport} />
+              <LookupField id="s-vehicle" label={t('sale.dlg.vehicle')} value={vehicle} onChange={setVehicle} options={lookups.vehicle} />
+              <LookupField id="s-driver" label={t('sale.dlg.driver')} value={driver} onChange={setDriver} options={lookups.driver} onMatch={setDriverPhone} />
+              <LookupField id="s-phone" label={t('sale.dlg.phone')} value={driverPhone} onChange={setDriverPhone} options={[]} />
+              <LookupField id="s-guard" label={t('sale.dlg.guard')} value={guard} onChange={setGuard} options={lookups.guard} />
+              <LookupField id="s-receiver" label={t('sale.dlg.receiver')} value={receiver} onChange={setReceiver} options={lookups.receiver} />
+              <LookupField id="s-keeper" label={t('sale.dlg.keeper')} value={handedBy} onChange={setHandedBy} options={lookups.keeper} />
+              <Field id="s-note" label={t('col.note')} help={t('col.optional')}>
                 <Textarea id="s-note" rows={2} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
               </Field>
             </section>
 
             <DialogFooter className="gap-2">
               <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-                Bekor qilish
+                {t('common.cancel')}
               </Button>
               <Button type="submit" disabled={pending}>
                 {pending && <Loader2 className="animate-spin" />}
-                Saqlash
+                {t('save.save')}
               </Button>
             </DialogFooter>
           </form>

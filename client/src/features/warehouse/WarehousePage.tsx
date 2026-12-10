@@ -10,6 +10,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useAuth } from '@/features/auth/useAuth';
 import { usePeriod } from '@/features/monthly-report/api';
 import { ShiftFormSkeleton } from '@/features/shift-entry/ShiftFormSkeleton';
+import { useT } from '@/i18n/store';
 import { useCatalog, useSettings } from '@/hooks/useReference';
 import { currentYearMonth, todayYmd, type YearMonth } from '@/lib/dates';
 import { useWarehouseDay } from './api';
@@ -62,6 +63,7 @@ function useWarehouseParams() {
 }
 
 function DailyTab({ date, onDateChange }: { date: string; onDateChange: (date: string) => void }) {
+  const t = useT();
   const catalog = useCatalog();
   const settings = useSettings();
   const day = useWarehouseDay(date);
@@ -76,7 +78,7 @@ function DailyTab({ date, onDateChange }: { date: string; onDateChange: (date: s
         {day.data?.locked && (
           <Alert className="w-auto flex-1 py-1.5">
             <Lock />
-            <AlertDescription>Bu oy yopilgan — faqat ko'rish mumkin.</AlertDescription>
+            <AlertDescription>{t('wh.monthLocked')}</AlertDescription>
           </Alert>
         )}
       </div>
@@ -134,21 +136,22 @@ function OpeningsTab({ ym, onYmChange }: { ym: YearMonth; onYmChange: (ym: YearM
 }
 
 export default function WarehousePage() {
+  const t = useT();
   const { date, ym, tab, setDate, setYm, setTab } = useWarehouseParams();
   const { canEditReceipts } = useAuth();
   return (
     <div>
-      <PageHeader title="Ombor" description="Xom ashyo kirimi, kunlik kirim / sotuv va oy boshi qoldiqlari." />
+      <PageHeader title={t('wh.title')} description={t('wh.description')} />
       <Tabs value={tab} onValueChange={setTab}>
         <TabsList className="mb-4 group-data-horizontal/tabs:h-11">
           <TabsTrigger value="receipts" className="px-4">
-            Xom ashyo kirimi
+            {t('wh.tabReceipts')}
           </TabsTrigger>
           <TabsTrigger value="daily" className="px-4">
-            Kunlik kirim / sotuv
+            {t('wh.tabDaily')}
           </TabsTrigger>
           <TabsTrigger value="openings" className="px-4">
-            Oy boshi qoldiqlari
+            {t('wh.tabOpenings')}
           </TabsTrigger>
         </TabsList>
         <TabsContent value="receipts">

@@ -11,6 +11,7 @@ import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useAuth } from '@/features/auth/useAuth';
+import { useT } from '@/i18n/store';
 import { errorMessage } from '@/lib/api';
 import { currentYearMonth, formatDateShort } from '@/lib/dates';
 import { formatNumber } from '@/lib/format';
@@ -31,6 +32,7 @@ const includesText = (haystack: string, needle: string): boolean => haystack.toL
 
 /** Internal warehouse: spare parts for production, with the month's receipts (kirim) and issues (chiqim) of each. */
 export default function SparesPage() {
+  const t = useT();
   const { canEditSpares } = useAuth();
   const [ym, setYm] = useState(currentYearMonth);
   const [itemDialog, setItemDialog] = useState<ItemDialogState>(null);
@@ -63,7 +65,7 @@ export default function SparesPage() {
   const confirmDelete = () => {
     if (!toDelete) return;
     remove.mutate(toDelete.id, {
-      onSuccess: () => toast.success("Yozuv o'chirildi"),
+      onSuccess: () => toast.success(t('spare.deleted')),
       onError: (e) => toast.error(errorMessage(e)),
     });
     setToDelete(null);
@@ -72,8 +74,8 @@ export default function SparesPage() {
   return (
     <div>
       <PageHeader
-        title="Ichki ombor"
-        description="Ishlab chiqarish uchun ehtiyot qismlar: nechta, necha kg yoki necha metr kelgan va ketgan. Boshqa bo'limlarga bog'liq emas."
+        title={t('spare.title')}
+        description={t('spare.description')}
       />
       <div className="grid gap-4">
         <div className="flex flex-wrap items-center gap-3 rounded-xl border bg-card p-3">
@@ -81,13 +83,13 @@ export default function SparesPage() {
           {canEditSpares && (
             <div className="ml-auto flex flex-wrap gap-2">
               <Button variant="outline" onClick={() => setItemDialog({ item: null })}>
-                <Plus /> Yangi qism
+                <Plus /> {t('spare.newItem')}
               </Button>
               <Button disabled={!data || data.items.length === 0} onClick={() => setMoveDialog({ move: null, kind: 'in' })}>
-                <ArrowDownToLine /> Kirim
+                <ArrowDownToLine /> {t('spare.in')}
               </Button>
               <Button variant="secondary" disabled={!data || data.items.length === 0} onClick={() => setMoveDialog({ move: null, kind: 'out' })}>
-                <ArrowUpFromLine /> Chiqim
+                <ArrowUpFromLine /> {t('spare.out')}
               </Button>
             </div>
           )}
@@ -99,18 +101,18 @@ export default function SparesPage() {
               <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 className="h-10 pl-9"
-                placeholder="Qidirish: nom, kimdan / kimga, izoh"
-                aria-label="Qidirish"
+                placeholder={t('spare.search')}
+                aria-label={t('spare.searchLabel')}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
               />
             </div>
             <Select value={activeItem} onValueChange={setItemFilter}>
-              <SelectTrigger className="h-10 w-full sm:w-56" aria-label="Ehtiyot qism bo'yicha">
+              <SelectTrigger className="h-10 w-full sm:w-56" aria-label={t('spare.filterItem')}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value={ALL}>Barcha ehtiyot qismlar</SelectItem>
+                <SelectItem value={ALL}>{t('spare.allItems')}</SelectItem>
                 {data.items.map((i) => (
                   <SelectItem key={i.id} value={i.id}>
                     {i.name} ({i.unit})
@@ -119,18 +121,18 @@ export default function SparesPage() {
               </SelectContent>
             </Select>
             <Select value={kindFilter} onValueChange={(v) => setKindFilter(v as KindFilter)}>
-              <SelectTrigger className="h-10 w-full sm:w-40" aria-label="Turi bo'yicha">
+              <SelectTrigger className="h-10 w-full sm:w-40" aria-label={t('spare.filterKind')}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value={ALL}>Kirim va chiqim</SelectItem>
-                <SelectItem value="in">Faqat kirim</SelectItem>
-                <SelectItem value="out">Faqat chiqim</SelectItem>
+                <SelectItem value={ALL}>{t('spare.kindAll')}</SelectItem>
+                <SelectItem value="in">{t('spare.kindIn')}</SelectItem>
+                <SelectItem value="out">{t('spare.kindOut')}</SelectItem>
               </SelectContent>
             </Select>
             {filtering && (
               <Button variant="ghost" onClick={resetFilters}>
-                <X /> Tozalash
+                <X /> {t('spare.reset')}
               </Button>
             )}
           </div>
@@ -141,21 +143,21 @@ export default function SparesPage() {
         {data && (
           <>
             {data.items.length === 0 ? (
-              <EmptyState title="Ehtiyot qismlar yo'q" description={canEditSpares ? "«Yangi qism» tugmasi bilan birinchi qismni qo'shing." : undefined} />
+              <EmptyState title={t('spare.emptyItems')} description={canEditSpares ? t('spare.emptyItemsHint') : undefined} />
             ) : shownItems.length === 0 ? (
-              <EmptyState title="Filtrga mos ehtiyot qism topilmadi" />
+              <EmptyState title={t('spare.noItemMatch')} />
             ) : (
               <div className="overflow-x-auto rounded-xl border">
                 <Table>
                   <TableHeader>
                     <TableRow className="bg-muted/50">
-                      <TableHead className="pl-3">Ehtiyot qism</TableHead>
-                      <TableHead>Birlik</TableHead>
-                      <TableHead className="text-right">Oy boshida</TableHead>
-                      <TableHead className="text-right">Kirim</TableHead>
-                      <TableHead className="text-right">Chiqim</TableHead>
-                      <TableHead className="text-right">Oy oxirida</TableHead>
-                      <TableHead className={canEditSpares ? 'text-right' : 'pr-3 text-right'}>Hozir omborda</TableHead>
+                      <TableHead className="pl-3">{t('spare.col.item')}</TableHead>
+                      <TableHead>{t('spare.col.unit')}</TableHead>
+                      <TableHead className="text-right">{t('spare.col.opening')}</TableHead>
+                      <TableHead className="text-right">{t('spare.in')}</TableHead>
+                      <TableHead className="text-right">{t('spare.out')}</TableHead>
+                      <TableHead className="text-right">{t('spare.col.closing')}</TableHead>
+                      <TableHead className={canEditSpares ? 'text-right' : 'pr-3 text-right'}>{t('spare.col.balance')}</TableHead>
                       {canEditSpares && <TableHead className="pr-3 text-right" />}
                     </TableRow>
                   </TableHeader>
@@ -163,7 +165,7 @@ export default function SparesPage() {
                     {shownItems.map((i) => (
                       <TableRow key={i.id} className={i.active ? undefined : 'text-muted-foreground'}>
                         <TableCell className="pl-3">
-                          {i.name} {!i.active && <Badge variant="secondary">Yashirin</Badge>}
+                          {i.name} {!i.active && <Badge variant="secondary">{t('spare.hidden')}</Badge>}
                         </TableCell>
                         <TableCell>{i.unit}</TableCell>
                         <TableCell className="num text-right">{qty(i.opening)}</TableCell>
@@ -173,7 +175,7 @@ export default function SparesPage() {
                         <TableCell className={`num text-right font-medium ${canEditSpares ? '' : 'pr-3'}`}>{qty(i.balance)}</TableCell>
                         {canEditSpares && (
                           <TableCell className="pr-3 text-right">
-                            <Button variant="ghost" size="icon" aria-label={`${i.name}ni tahrirlash`} onClick={() => setItemDialog({ item: i })}>
+                            <Button variant="ghost" size="icon" aria-label={t('spare.editItem', { name: i.name })} onClick={() => setItemDialog({ item: i })}>
                               <Pencil />
                             </Button>
                           </TableCell>
@@ -185,22 +187,22 @@ export default function SparesPage() {
               </div>
             )}
 
-            <h2 className="text-sm font-medium text-muted-foreground">Oy harakatlari</h2>
+            <h2 className="text-sm font-medium text-muted-foreground">{t('spare.moves')}</h2>
             {data.moves.length === 0 ? (
-              <EmptyState title="Bu oyda kirim-chiqim yo'q" />
+              <EmptyState title={t('spare.noMoves')} />
             ) : shownMoves.length === 0 ? (
-              <EmptyState title="Filtrga mos yozuv topilmadi" />
+              <EmptyState title={t('spare.noMoveMatch')} />
             ) : (
               <div className="overflow-x-auto rounded-xl border">
                 <Table>
                   <TableHeader>
                     <TableRow className="bg-muted/50">
-                      <TableHead className="pl-3">Sana</TableHead>
-                      <TableHead>Turi</TableHead>
-                      <TableHead>Ehtiyot qism</TableHead>
-                      <TableHead className="text-right">Miqdor</TableHead>
-                      <TableHead>Kimdan / kimga</TableHead>
-                      <TableHead>Izoh</TableHead>
+                      <TableHead className="pl-3">{t('col.date')}</TableHead>
+                      <TableHead>{t('spare.col.kind')}</TableHead>
+                      <TableHead>{t('spare.col.item')}</TableHead>
+                      <TableHead className="text-right">{t('spare.col.qty')}</TableHead>
+                      <TableHead>{t('spare.col.party')}</TableHead>
+                      <TableHead>{t('col.note')}</TableHead>
                       {canEditSpares && <TableHead className="pr-3 text-right" />}
                     </TableRow>
                   </TableHeader>
@@ -209,7 +211,7 @@ export default function SparesPage() {
                       <TableRow key={m.id}>
                         <TableCell className="num whitespace-nowrap pl-3">{formatDateShort(m.date)}</TableCell>
                         <TableCell>
-                          <Badge variant={m.kind === 'in' ? 'default' : 'secondary'}>{m.kind === 'in' ? 'Kirim' : 'Chiqim'}</Badge>
+                          <Badge variant={m.kind === 'in' ? 'default' : 'secondary'}>{m.kind === 'in' ? t('spare.in') : t('spare.out')}</Badge>
                         </TableCell>
                         <TableCell>{m.itemName}</TableCell>
                         <TableCell className="num whitespace-nowrap text-right">
@@ -220,10 +222,10 @@ export default function SparesPage() {
                         <TableCell className="text-muted-foreground">{m.note}</TableCell>
                         {canEditSpares && (
                           <TableCell className="whitespace-nowrap pr-3 text-right">
-                            <Button variant="ghost" size="icon" aria-label="Tahrirlash" onClick={() => setMoveDialog({ move: m, kind: m.kind })}>
+                            <Button variant="ghost" size="icon" aria-label={t('act.edit')} onClick={() => setMoveDialog({ move: m, kind: m.kind })}>
                               <Pencil />
                             </Button>
-                            <Button variant="ghost" size="icon" aria-label="O'chirish" onClick={() => setToDelete(m)}>
+                            <Button variant="ghost" size="icon" aria-label={t('act.delete')} onClick={() => setToDelete(m)}>
                               <Trash2 />
                             </Button>
                           </TableCell>
@@ -245,9 +247,17 @@ export default function SparesPage() {
       <ConfirmDialog
         open={toDelete !== null}
         onOpenChange={(open) => !open && setToDelete(null)}
-        title="Yozuvni o'chirish"
-        description={toDelete ? `${toDelete.itemName}: ${toDelete.kind === 'in' ? 'kirim' : 'chiqim'} ${qty(toDelete.qty)} ${toDelete.unit} o'chiriladi.` : ''}
-        confirmLabel="O'chirish"
+        title={t('spare.deleteTitle')}
+        description={
+          toDelete
+            ? t(toDelete.kind === 'in' ? 'spare.deleteDescriptionIn' : 'spare.deleteDescriptionOut', {
+                item: toDelete.itemName,
+                qty: qty(toDelete.qty),
+                unit: toDelete.unit,
+              })
+            : ''
+        }
+        confirmLabel={t('act.delete')}
         isDestructive
         onConfirm={confirmDelete}
       />

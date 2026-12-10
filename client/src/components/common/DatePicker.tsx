@@ -2,6 +2,7 @@ import { CalendarIcon, ChevronLeft, ChevronRight } from 'lucide-react';
 import { enUS } from 'react-day-picker/locale/en-US';
 import { ru } from 'react-day-picker/locale/ru';
 import { uz } from 'react-day-picker/locale/uz';
+import { uzCyrl } from 'react-day-picker/locale/uz-Cyrl';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Calendar } from '@/components/ui/calendar';
@@ -10,7 +11,7 @@ import { useLanguage, useT, type Language } from '@/i18n/store';
 import { formatDateLong, fromYmd, toYmd } from '@/lib/dates';
 import { cn } from '@/lib/utils';
 
-const CALENDAR_LOCALES: Record<Language, typeof uz> = { uz, ru, en: enUS };
+const CALENDAR_LOCALES: Record<Language, typeof uz> = { uz, uzc: uzCyrl, ru, en: enUS };
 
 type Props = {
   value: string;

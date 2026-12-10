@@ -10,6 +10,7 @@ import { EntryRow } from '@/features/shift-entry/EntryRow';
 import { SaveBar } from '@/features/shift-entry/SaveBar';
 import { useServerForm, type QtyGroup } from '@/hooks/useServerForm';
 import { useUnsavedChanges } from '@/hooks/useUnsavedChanges';
+import { useT } from '@/i18n/store';
 import { errorMessage } from '@/lib/api';
 import { formatPacks } from '@/lib/format';
 import { buildPatch, numericValue } from '@/lib/qtyForm';
@@ -28,6 +29,7 @@ type GroupKey = 'raw' | 'sale';
 
 /** Keyed by the parent on date only; fresh server data is adopted unless it conflicts with unsaved edits. */
 export function DailyWarehouseForm({ day, raws, products, rawHeader, productHeader }: Props) {
+  const t = useT();
   const rawIds = raws.map((r) => r.id);
   const productIds = products.map((p) => p.id);
   const groups: Record<GroupKey, QtyGroup<WarehouseDayDto>> = {
@@ -58,7 +60,7 @@ export function DailyWarehouseForm({ day, raws, products, rawHeader, productHead
       {
         onSuccess: () => {
           setSavedAt(new Date().toISOString());
-          toast.success("Ombor ma'lumotlari saqlandi");
+          toast.success(t('wh.daily.saved'));
         },
         onError: (error) => {
           setHasSaveError(true);
@@ -76,20 +78,20 @@ export function DailyWarehouseForm({ day, raws, products, rawHeader, productHead
   return (
     <form noValidate onSubmit={(event) => event.preventDefault()}>
       {form.hasRemoteChange && (
-        <RemoteChangeAlert title="Bu kun ma'lumotlari boshqa foydalanuvchi tomonidan o'zgartirildi" onReload={handleReset} />
+        <RemoteChangeAlert title={t('wh.daily.remote')} onReload={handleReset} />
       )}
       <div className="grid gap-4 xl:grid-cols-2 xl:items-start">
         <Card className="gap-0 py-0">
           <CardHeader className="border-b py-4">
             <CardTitle className="flex items-center gap-2">
-              <PackagePlus className="size-4 text-primary" aria-hidden /> Xom ashyo kirimi (КИРИМ)
+              <PackagePlus className="size-4 text-primary" aria-hidden /> {t('wh.daily.rawTitle')}
             </CardTitle>
-            <CardDescription>{rawHeader || 'Faqat omborda hisobi yuritiladigan xom ashyolar'}</CardDescription>
+            <CardDescription>{rawHeader || t('wh.daily.rawHeader')}</CardDescription>
           </CardHeader>
           <CardContent className="px-0">
             {raws.length === 0 ? (
               <div className="p-4">
-                <EmptyState title="Hisobi yuritiladigan xom ashyo yo'q" />
+                <EmptyState title={t('wh.daily.rawEmpty')} />
               </div>
             ) : (
               <ul className="divide-y">
@@ -98,7 +100,7 @@ export function DailyWarehouseForm({ day, raws, products, rawHeader, productHead
                     key={r.id}
                     id={`in-${r.id}`}
                     name={r.name}
-                    meta={day.receipted.includes(r.id) ? 'Kirimlar jurnalidan hisoblanadi' : `O'lchov birligi: ${r.unit}`}
+                    meta={day.receipted.includes(r.id) ? t('wh.daily.fromJournal') : t('entry.unitLine', { unit: r.unit })}
                     unit={r.unit}
                     value={form.values.raw[r.id] ?? ''}
                     onChange={(v) => handleChange('raw', r.id, v)}
@@ -112,9 +114,9 @@ export function DailyWarehouseForm({ day, raws, products, rawHeader, productHead
         <Card className="gap-0 py-0">
           <CardHeader className="border-b py-4">
             <CardTitle className="flex items-center gap-2">
-              <PackageMinus className="size-4 text-primary" aria-hidden /> Mahsulot sotuvi (СОТУВ)
+              <PackageMinus className="size-4 text-primary" aria-hidden /> {t('wh.daily.saleTitle')}
             </CardTitle>
-            <CardDescription>{productHeader || "Sotilgan / jo'natilgan pachkalar"}</CardDescription>
+            <CardDescription>{productHeader || t('wh.daily.saleHeader')}</CardDescription>
           </CardHeader>
           <CardContent className="px-0">
             <ul className="divide-y">
@@ -123,8 +125,8 @@ export function DailyWarehouseForm({ day, raws, products, rawHeader, productHead
                   key={p.id}
                   id={`sale-${p.id}`}
                   name={p.name}
-                  meta={`${p.perPack} dona/pachka`}
-                  unit="pachka"
+                  meta={t('wh.perPack', { count: p.perPack })}
+                  unit={t('unit.pack')}
                   value={form.values.sale[p.id] ?? ''}
                   onChange={(v) => handleChange('sale', p.id, v)}
                   readOnly={salesReadOnly}
@@ -142,7 +144,7 @@ export function DailyWarehouseForm({ day, raws, products, rawHeader, productHead
           onReset={handleReset}
           savedAt={savedAt}
           hasSaveError={hasSaveError}
-          summary={`Sotuv: ${formatPacks(soldPacks)} pachka`}
+          summary={t('wh.daily.summary', { packs: formatPacks(soldPacks) })}
         />
       )}
       <UnsavedChangesDialog blocker={blocker} />

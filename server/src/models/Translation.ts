@@ -1,7 +1,7 @@
 import { Schema, model, type InferSchemaType } from 'mongoose';
 
 /** The interface languages. The default texts live in the client; this collection only holds the superadmin's edits. */
-export const LANGUAGES = ['uz', 'ru', 'en'] as const;
+export const LANGUAGES = ['uz', 'uzc', 'ru', 'en'] as const;
 export type Language = (typeof LANGUAGES)[number];
 
 /** One edited text: `key` is the dotted id from the client's dictionaries (e.g. "nav.home"). */

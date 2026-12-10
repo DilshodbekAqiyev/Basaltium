@@ -9,6 +9,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useAuth } from '@/features/auth/useAuth';
+import { useT } from '@/i18n/store';
 import { errorMessage } from '@/lib/api';
 import { currentYearMonth, formatDateShort, todayYmd } from '@/lib/dates';
 import { formatNumber } from '@/lib/format';
@@ -22,17 +23,18 @@ const money = (value: number | null): string => (value === null ? '—' : format
 type DialogState = { sale: SaleDto | null } | null;
 
 function SummaryTable({ title, rows }: { title: string; rows: SaleSummaryDto[] }) {
+  const t = useT();
   return (
     <div className="overflow-x-auto rounded-xl border">
       <Table>
         <TableHeader>
           <TableRow className="bg-muted/50">
             <TableHead className="pl-3">{title}</TableHead>
-            <TableHead className="text-right">Nakladnoy</TableHead>
-            <TableHead className="text-right">Pachka</TableHead>
-            <TableHead className="text-right">m³</TableHead>
-            <TableHead className="text-right">Tonna</TableHead>
-            <TableHead className="pr-3 text-right">Summa</TableHead>
+            <TableHead className="text-right">{t('sale.col.invoice')}</TableHead>
+            <TableHead className="text-right">{t('col.packs')}</TableHead>
+            <TableHead className="text-right">{t('unit.m3')}</TableHead>
+            <TableHead className="text-right">{t('col.tons')}</TableHead>
+            <TableHead className="pr-3 text-right">{t('sale.col.amount')}</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -54,6 +56,7 @@ function SummaryTable({ title, rows }: { title: string; rows: SaleSummaryDto[] }
 
 /** The month's sales: who bought what, how much was sold, the nakladnoy of each sale as an Excel file. */
 export default function SalesPage() {
+  const t = useT();
   const { canEditSales } = useAuth();
   const [ym, setYm] = useState(currentYearMonth);
   const [dialog, setDialog] = useState<DialogState>(null);
@@ -78,13 +81,13 @@ export default function SalesPage() {
 
   const print = (sale: SaleDto) => {
     if (!meta.data) return;
-    if (!printNakladnoy(sale, meta.data.seller)) toast.error("Chop etish oynasi ochilmadi: brauzerda qalqib chiquvchi oynalarga ruxsat bering");
+    if (!printNakladnoy(sale, meta.data.seller)) toast.error(t('sale.printBlocked'));
   };
 
   const confirmCancel = () => {
     if (!toCancel) return;
     cancel.mutate(toCancel.id, {
-      onSuccess: () => toast.success('Sotuv bekor qilindi, pachkalar omborga qaytdi'),
+      onSuccess: () => toast.success(t('sale.cancelledToast')),
       onError: (e) => toast.error(errorMessage(e)),
     });
     setToCancel(null);
@@ -92,14 +95,14 @@ export default function SalesPage() {
 
   return (
     <div>
-      <PageHeader title="Sotuv" description="Sotilgan tayyor mahsulot: kim olgan, qancha, qaysi mashinada. Har bir sotuv uchun nakladnoy Excel faylda yuklab olinadi." />
+      <PageHeader title={t('sale.title')} description={t('sale.description')} />
       <div className="grid gap-4">
         <div className="flex flex-wrap items-center gap-3 rounded-xl border bg-card p-3">
           <MonthPicker value={ym} onChange={setYm} />
-          {data?.locked && <Badge variant="secondary">Oy yopilgan</Badge>}
+          {data?.locked && <Badge variant="secondary">{t('report.locked')}</Badge>}
           {canEditSales && (
             <Button className="ml-auto" disabled={!canWrite || !meta.data} onClick={() => setDialog({ sale: null })}>
-              <Plus /> Yangi sotuv
+              <Plus /> {t('sale.new')}
             </Button>
           )}
         </div>
@@ -109,25 +112,30 @@ export default function SalesPage() {
         {data && (
           <>
             <p className="text-sm text-muted-foreground">
-              {data.totals.sales} ta nakladnoy · {formatNumber(data.totals.packs, 0)} pachka · {formatNumber(data.totals.m3, 3, 3)} m³ · {formatNumber(data.totals.tons, 3)} tonna
+              {t('sale.totals', {
+                count: data.totals.sales,
+                packs: formatNumber(data.totals.packs, 0),
+                m3: formatNumber(data.totals.m3, 3, 3),
+                tons: formatNumber(data.totals.tons, 3),
+              })}
             </p>
             {data.sales.length === 0 ? (
-              <EmptyState title="Bu oyda sotuv yo'q" description={canWrite ? "«Yangi sotuv» tugmasi bilan nakladnoy kiriting." : undefined} />
+              <EmptyState title={t('sale.empty')} description={canWrite ? t('sale.emptyHint') : undefined} />
             ) : (
               <div className="overflow-x-auto rounded-xl border">
                 <Table>
                   <TableHeader>
                     <TableRow className="bg-muted/50">
                       <TableHead className="pl-3">№</TableHead>
-                      <TableHead>Sana</TableHead>
-                      <TableHead>Xaridor</TableHead>
-                      <TableHead>Mahsulot</TableHead>
-                      <TableHead className="text-right">Pachka</TableHead>
-                      <TableHead className="text-right">m³</TableHead>
-                      <TableHead className="text-right">Tonna</TableHead>
-                      <TableHead className="text-right">Summa</TableHead>
-                      <TableHead>Mashina / haydovchi</TableHead>
-                      <TableHead className="pr-3 text-right">Amallar</TableHead>
+                      <TableHead>{t('col.date')}</TableHead>
+                      <TableHead>{t('col.customer')}</TableHead>
+                      <TableHead>{t('col.product')}</TableHead>
+                      <TableHead className="text-right">{t('col.packs')}</TableHead>
+                      <TableHead className="text-right">{t('unit.m3')}</TableHead>
+                      <TableHead className="text-right">{t('col.tons')}</TableHead>
+                      <TableHead className="text-right">{t('sale.col.amount')}</TableHead>
+                      <TableHead>{t('sale.col.vehicle')}</TableHead>
+                      <TableHead className="pr-3 text-right">{t('sale.col.actions')}</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -157,21 +165,21 @@ export default function SalesPage() {
                         <TableCell className="pr-3">
                           <div className="flex justify-end gap-1">
                             {s.status === 'cancelled' ? (
-                              <Badge variant="outline">Bekor qilingan</Badge>
+                              <Badge variant="outline">{t('sale.cancelledBadge')}</Badge>
                             ) : (
                               <>
-                                <Button variant="ghost" size="icon" aria-label="Nakladnoyni chop etish (A4)" disabled={!meta.data} onClick={() => print(s)}>
+                                <Button variant="ghost" size="icon" aria-label={t('sale.printAria')} disabled={!meta.data} onClick={() => print(s)}>
                                   <Printer />
                                 </Button>
-                                <Button variant="ghost" size="icon" aria-label="Nakladnoyni yuklab olish (Excel)" disabled={busyId === s.id} onClick={() => void download(s)}>
+                                <Button variant="ghost" size="icon" aria-label={t('sale.downloadAria')} disabled={busyId === s.id} onClick={() => void download(s)}>
                                   <Download />
                                 </Button>
                                 {canWrite && (
                                   <>
-                                    <Button variant="ghost" size="icon" aria-label="Tahrirlash" disabled={!meta.data} onClick={() => setDialog({ sale: s })}>
+                                    <Button variant="ghost" size="icon" aria-label={t('act.edit')} disabled={!meta.data} onClick={() => setDialog({ sale: s })}>
                                       <Pencil />
                                     </Button>
-                                    <Button variant="ghost" size="icon" aria-label="Bekor qilish" onClick={() => setToCancel(s)}>
+                                    <Button variant="ghost" size="icon" aria-label={t('common.cancel')} onClick={() => setToCancel(s)}>
                                       <Ban />
                                     </Button>
                                   </>
@@ -186,7 +194,7 @@ export default function SalesPage() {
                   <TableFooter>
                     <TableRow>
                       <TableCell colSpan={4} className="pl-3 font-medium">
-                        Jami (bekor qilinmaganlar)
+                        {t('sale.totalActive')}
                       </TableCell>
                       <TableCell className="num text-right font-medium">{formatNumber(data.totals.packs, 0)}</TableCell>
                       <TableCell className="num text-right font-medium">{formatNumber(data.totals.m3, 3, 3)}</TableCell>
@@ -199,8 +207,8 @@ export default function SalesPage() {
             )}
             {data.byCustomer.length > 0 && (
               <div className="grid gap-4 xl:grid-cols-2">
-                <SummaryTable title="Kim qancha olgan" rows={data.byCustomer} />
-                <SummaryTable title="Nima qancha sotilgan" rows={data.byProduct} />
+                <SummaryTable title={t('sale.byCustomer')} rows={data.byCustomer} />
+                <SummaryTable title={t('sale.byProduct')} rows={data.byProduct} />
               </div>
             )}
           </>
@@ -219,9 +227,12 @@ export default function SalesPage() {
       <ConfirmDialog
         open={toCancel !== null}
         onOpenChange={(open) => !open && setToCancel(null)}
-        title="Sotuvni bekor qilish"
-        description={toCancel && `Nakladnoy ${toCancel.number} · ${toCancel.customer} · ${formatNumber(toCancel.totals.packs, 0)} pachka. Pachkalar omborga qaytadi, nakladnoy raqami saqlanib qoladi.`}
-        confirmLabel="Bekor qilish"
+        title={t('sale.cancelTitle')}
+        description={
+          toCancel &&
+          t('sale.cancelDescription', { number: toCancel.number, customer: toCancel.customer, packs: formatNumber(toCancel.totals.packs, 0) })
+        }
+        confirmLabel={t('common.cancel')}
         isDestructive
         onConfirm={confirmCancel}
       />

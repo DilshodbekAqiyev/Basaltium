@@ -1,6 +1,8 @@
 /** The interface languages; Uzbek is the source language and the fallback for any missing text. */
-export const LANGUAGES = ['uz', 'ru', 'en'] as const;
+export const LANGUAGES = ['uz', 'uzc', 'ru', 'en'] as const;
 export type Language = (typeof LANGUAGES)[number];
+/** The languages whose texts are written by hand; Uzbek in Cyrillic (`uzc`) is derived from Uzbek in Latin. */
+export type SourceLanguage = Exclude<Language, 'uzc'>;
 
 /**
  * One area of the app's texts (login, navigation, ...). The Uzbek object names the keys; the Russian and English
