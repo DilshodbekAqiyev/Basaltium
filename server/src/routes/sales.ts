@@ -162,7 +162,12 @@ salesRouter.get('/:id/export', async (req, res) => {
   const buffer = await buildNakladnoyWorkbook(sale);
   await audit(currentUser(req), 'export', 'sale', { id, number: sale.number });
   res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-  res.setHeader('Content-Disposition', `attachment; filename="nakladnoy_${sale.number.replace('/', '-')}.xlsx"`);
+  const baseName = sale.number.replace('/', '-');
+  // The file name starts with "Накладной"; the plain filename is the ASCII fallback for clients without filename*.
+  res.setHeader(
+    'Content-Disposition',
+    `attachment; filename="nakladnoy_${baseName.replace(/[^\w.-]/g, '_')}.xlsx"; filename*=UTF-8''${encodeURIComponent(`Накладной_${baseName}.xlsx`)}`,
+  );
   res.setHeader('Cache-Control', 'no-store');
   res.send(buffer);
 });

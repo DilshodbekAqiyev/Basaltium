@@ -52,5 +52,5 @@ export function useCancelSale() {
 
 /** Downloads the nakladnoy as an .xlsx (two copies on one A4 sheet). */
 export function downloadNakladnoy(sale: Pick<SaleDto, 'id' | 'number'>): Promise<void> {
-  return downloadFile(`/sales/${sale.id}/export`, `Nakladnoy_${sale.number.replace('/', '-')}.xlsx`);
+  return downloadFile(`/sales/${sale.id}/export`, `Накладной_${sale.number.replace('/', '-')}.xlsx`);
 }
