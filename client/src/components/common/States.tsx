@@ -3,6 +3,7 @@ import { AlertTriangle, Inbox, RotateCw } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
+import { useT } from '@/i18n/store';
 import { errorMessage } from '@/lib/api';
 
 type EmptyProps = {
@@ -33,6 +34,7 @@ type ErrorProps = {
 };
 
 export function ErrorState({ error, onRetry }: ErrorProps) {
+  const t = useT();
   return (
     <div
       role="alert"
@@ -40,12 +42,12 @@ export function ErrorState({ error, onRetry }: ErrorProps) {
     >
       <AlertTriangle className="size-8 text-destructive" aria-hidden />
       <div>
-        <p className="font-medium">Ma'lumotni yuklab bo'lmadi</p>
+        <p className="font-medium">{t('state.loadFailed')}</p>
         <p className="mt-1 text-sm text-muted-foreground">{errorMessage(error)}</p>
       </div>
       {onRetry && (
         <Button variant="outline" onClick={onRetry}>
-          <RotateCw /> Qayta urinish
+          <RotateCw /> {t('common.retry')}
         </Button>
       )}
     </div>
@@ -53,8 +55,9 @@ export function ErrorState({ error, onRetry }: ErrorProps) {
 }
 
 export function TableSkeleton({ rows = 6, cols = 4 }: { rows?: number; cols?: number }) {
+  const t = useT();
   return (
-    <div className="space-y-2" aria-busy="true" aria-label="Yuklanmoqda">
+    <div className="space-y-2" aria-busy="true" aria-label={t('common.loading')}>
       {Array.from({ length: rows }, (_, r) => (
         <div key={r} className="flex gap-2">
           {Array.from({ length: cols }, (_, c) => (
@@ -67,8 +70,9 @@ export function TableSkeleton({ rows = 6, cols = 4 }: { rows?: number; cols?: nu
 }
 
 export function PageSkeleton() {
+  const t = useT();
   return (
-    <div className="space-y-6" aria-busy="true" aria-label="Yuklanmoqda">
+    <div className="space-y-6" aria-busy="true" aria-label={t('common.loading')}>
       <div className="space-y-2">
         <Skeleton className="h-7 w-56" />
         <Skeleton className="h-4 w-80 max-w-full" />

@@ -17,6 +17,7 @@ import {
   ShiftHistoryPage,
   SparesPage,
   StockPage,
+  TranslationsPage,
   UsersPage,
   WarehousePage,
 } from './pages';
@@ -91,6 +92,7 @@ export const router = createBrowserRouter([
           { path: 'norms', element: <NormsPage /> },
           { path: 'users', element: <UsersPage /> },
           { path: 'settings', element: <SettingsPage /> },
+          { path: 'translations', element: <TranslationsPage /> },
           { path: 'audit', element: <AuditPage /> },
         ],
       },

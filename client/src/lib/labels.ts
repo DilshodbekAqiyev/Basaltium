@@ -1,46 +1,21 @@
+import { labelMap } from '@/i18n/lazy';
+import { t } from '@/i18n/store';
 import { isCoreBrigade, type BrigadeNumber, type CoreBrigadeNumber, type NormDisplay, type DailySection, type ProductSection, type RawSection, type Role, type Shift } from './types';
 
-export const ROLE_LABELS: Record<Role, string> = {
-  superadmin: 'Superadmin',
-  brigadier: 'Brigadir',
-  director: 'Ishlab chiqarish direktori',
-  warehouse: 'Ombor mudiri',
-  ceo: 'Bosh direktor',
-  hr: "Kadrlar bo'limi boshlig'i",
-  sales: "Sotuv bo'limi",
-  spares: 'Ichki ombor egasi',
-};
+// The label tables below are constants for their callers but read the current language's text on every access.
+export const ROLE_LABELS: Record<Role, string> = labelMap('role', ['superadmin', 'brigadier', 'director', 'warehouse', 'ceo', 'hr', 'sales', 'spares']);
 
-export const SHIFT_LABELS: Record<Shift, string> = {
-  day: 'Kunduzgi smena (08:00–20:00)',
-  night: 'Tungi smena (20:00–08:00)',
-};
+export const SHIFT_LABELS: Record<Shift, string> = labelMap('shift', ['day', 'night']);
 
-export const SHIFT_SHORT: Record<Shift, string> = {
-  day: 'Kunduzgi',
-  night: 'Tungi',
-};
+export const SHIFT_SHORT: Record<Shift, string> = labelMap('shiftShort', ['day', 'night']);
 
-export const RAW_SECTION_LABELS: Record<RawSection, string> = {
-  stone: 'Tosh xom ashyo (щебень)',
-  chemical: 'Kimyoviy materiallar',
-  utility: 'Energiya va kommunal',
-};
+export const RAW_SECTION_LABELS: Record<RawSection, string> = labelMap('section', ['stone', 'chemical', 'utility']);
 
-export const DAILY_SECTION_LABELS: Record<DailySection, string> = { ...RAW_SECTION_LABELS, product: 'Mahsulotlar tomonida' };
+export const DAILY_SECTION_LABELS: Record<DailySection, string> = labelMap('section', ['stone', 'chemical', 'utility', 'product']);
 
-export const PRODUCT_SECTION_LABELS: Record<ProductSection, string> = {
-  main: 'Asosiy mahsulotlar',
-  nk: 'НК mahsulotlar',
-  sort2: '2-sort mahsulotlar',
-  sort3: '3-sort mahsulotlar',
-};
+export const PRODUCT_SECTION_LABELS: Record<ProductSection, string> = labelMap('productSection', ['main', 'nk', 'sort2', 'sort3']);
 
-export const NORM_DISPLAY_LABELS: Record<NormDisplay, string> = {
-  number: 'Raqam',
-  dash: 'Chiziqcha (—)',
-  blank: "Bo'sh",
-};
+export const NORM_DISPLAY_LABELS: Record<NormDisplay, string> = labelMap('normDisplay', ['number', 'dash', 'blank']);
 
 /** Static class map so Tailwind can see every brigade colour. */
 type BrigadeStyle = { chip: string; dot: string; ring: string; text: string };
@@ -84,13 +59,12 @@ export function brigadeStyle(brigade: BrigadeNumber): BrigadeStyle {
   return isCoreBrigade(brigade) ? CORE_BRIGADE_STYLES[brigade] : TEST_BRIGADE_STYLE;
 }
 
-/** A hidden added brigade: its figures stay out of every common page. */
-export const TEST_BRIGADE_NOTE = 'Yashirin — umumiy hisobotga kirmaydi';
-/** An added brigade shown in reports: in-app report and dashboard only, never Excel or core totals. */
-export const EXTRA_BRIGADE_NOTE = "Qo'shimcha — Excel va jamiga kirmaydi";
-
+/**
+ * What an added (test) brigade means for the reports. Hidden: its figures stay out of every common page.
+ * Shown: in-app report and dashboard only, never Excel or core totals.
+ */
 export function addedBrigadeNote(shown: boolean): string {
-  return shown ? EXTRA_BRIGADE_NOTE : TEST_BRIGADE_NOTE;
+  return t(shown ? 'brigade.noteExtra' : 'brigade.noteHidden');
 }
 
 /** Dashboard series exist for core brigades only. */

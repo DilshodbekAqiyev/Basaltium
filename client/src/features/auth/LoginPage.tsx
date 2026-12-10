@@ -1,6 +1,7 @@
 import { AlertCircle, Eye, EyeOff, Loader2, LogIn, Send } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { LanguageSwitcher } from '@/components/layout/LanguageSwitcher';
 import { Logo } from '@/components/layout/Logo';
 import { ThemeToggle } from '@/components/layout/ThemeToggle';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -8,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useTelegramLogin, useTelegramLoginEnabled } from '@/features/telegram/api';
+import { useT } from '@/i18n/store';
 import { errorMessage } from '@/lib/api';
 import { useLogin, useMe } from './api';
 
@@ -36,6 +38,7 @@ function BasaltPattern() {
 }
 
 export default function LoginPage() {
+  const t = useT();
   const { data: me } = useMe();
   const login = useLogin();
   const navigate = useNavigate();
@@ -56,7 +59,8 @@ export default function LoginPage() {
 
   return (
     <div className="relative grid min-h-svh lg:grid-cols-[1.1fr_1fr]">
-      <div className="absolute top-3 right-3 z-10">
+      <div className="absolute top-3 right-3 z-10 flex items-center gap-1">
+        <LanguageSwitcher />
         <ThemeToggle />
       </div>
       <section className="relative hidden overflow-hidden bg-sidebar text-sidebar-foreground lg:flex lg:flex-col lg:justify-between lg:p-12">
@@ -67,13 +71,10 @@ export default function LoginPage() {
         <BasaltPattern />
         <Logo className="relative" />
         <div className="relative max-w-md">
-          <h2 className="font-heading text-3xl font-semibold tracking-tight">Smena hisobidan oylik hisobotgacha — bir joyda.</h2>
-          <p className="mt-4 text-sm leading-relaxed text-sidebar-foreground/70">
-            Brigadalar har smenada xom ashyo sarfi va tayyor mahsulotni kiritadi, ombor kirim va sotuvni yuritadi. Oy oxirida
-            hisobot asl Excel shaklida bir tugma bilan yuklab olinadi.
-          </p>
+          <h2 className="font-heading text-3xl font-semibold tracking-tight">{t('login.heroTitle')}</h2>
+          <p className="mt-4 text-sm leading-relaxed text-sidebar-foreground/70">{t('login.heroText')}</p>
         </div>
-        <p className="relative text-xs text-sidebar-foreground/45">Bazalt paxta ishlab chiqarish liniyasi</p>
+        <p className="relative text-xs text-sidebar-foreground/45">{t('login.heroFooter')}</p>
       </section>
 
       <section className="flex items-center justify-center px-4 py-12 sm:px-8">
@@ -81,8 +82,8 @@ export default function LoginPage() {
           <div className="mb-8 lg:hidden">
             <Logo />
           </div>
-          <h1 className="font-heading text-2xl font-semibold tracking-tight">Kirish</h1>
-          <p className="mt-1.5 text-sm text-muted-foreground">Login va parolingizni kiriting</p>
+          <h1 className="font-heading text-2xl font-semibold tracking-tight">{t('login.title')}</h1>
+          <p className="mt-1.5 text-sm text-muted-foreground">{t('login.subtitle')}</p>
 
           <form className="mt-8 grid gap-5" onSubmit={handleSubmit} noValidate>
             {login.isError && (
@@ -92,7 +93,7 @@ export default function LoginPage() {
               </Alert>
             )}
             <div className="grid gap-2">
-              <Label htmlFor="username">Login</Label>
+              <Label htmlFor="username">{t('login.username')}</Label>
               <Input
                 id="username"
                 name="username"
@@ -108,7 +109,7 @@ export default function LoginPage() {
               />
             </div>
             <div className="grid gap-2">
-              <Label htmlFor="password">Parol</Label>
+              <Label htmlFor="password">{t('login.password')}</Label>
               <div className="relative">
                 <Input
                   id="password"
@@ -125,7 +126,7 @@ export default function LoginPage() {
                   variant="ghost"
                   size="icon"
                   className="absolute top-1/2 right-1.5 -translate-y-1/2"
-                  aria-label={showPassword ? 'Parolni yashirish' : "Parolni ko'rsatish"}
+                  aria-label={showPassword ? t('login.hidePassword') : t('login.showPassword')}
                   aria-pressed={showPassword}
                   onClick={() => setShowPassword((v) => !v)}
                 >
@@ -135,7 +136,7 @@ export default function LoginPage() {
             </div>
             <Button type="submit" className="h-11 text-base" disabled={login.isPending || !username.trim() || !password}>
               {login.isPending ? <Loader2 className="animate-spin" /> : <LogIn />}
-              Kirish
+              {t('login.submit')}
             </Button>
           </form>
 
@@ -143,7 +144,7 @@ export default function LoginPage() {
             <div className="mt-6 grid gap-3">
               <div className="flex items-center gap-3 text-xs text-muted-foreground">
                 <span className="h-px flex-1 bg-border" />
-                yoki
+                {t('login.or')}
                 <span className="h-px flex-1 bg-border" />
               </div>
               {telegram.error && (
@@ -155,24 +156,24 @@ export default function LoginPage() {
               {telegram.waiting ? (
                 <div className="grid gap-2 rounded-lg border p-3 text-sm">
                   <p className="flex items-center gap-2">
-                    <Loader2 className="size-4 animate-spin" aria-hidden /> Telegram'da tasdiqlashni kutyapmiz…
+                    <Loader2 className="size-4 animate-spin" aria-hidden /> {t('login.tgWaiting')}
                   </p>
                   {telegram.url && (
                     <a className="font-medium text-primary underline" href={telegram.url} target="_blank" rel="noopener noreferrer">
-                      Telegram ochilmadimi? Botni ochish
+                      {t('login.tgNotOpened')}
                     </a>
                   )}
                   <Button type="button" variant="ghost" size="sm" onClick={telegram.cancel}>
-                    Bekor qilish
+                    {t('common.cancel')}
                   </Button>
                 </div>
               ) : (
                 <Button type="button" variant="outline" className="h-11 text-base" onClick={() => void telegram.start()}>
                   <Send />
-                  Telegram orqali kirish
+                  {t('login.tgButton')}
                 </Button>
               )}
-              <p className="text-xs text-muted-foreground">Avval Profil sahifasida Telegramni ulagan bo'lishingiz kerak.</p>
+              <p className="text-xs text-muted-foreground">{t('login.tgHint')}</p>
             </div>
           )}
         </div>

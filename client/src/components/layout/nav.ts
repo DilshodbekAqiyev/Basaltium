@@ -6,6 +6,7 @@ import {
   ClipboardPen,
   FileSpreadsheet,
   History,
+  Languages,
   LayoutDashboard,
   ReceiptText,
   Scale,
@@ -17,11 +18,13 @@ import {
   Users,
   Warehouse,
 } from 'lucide-react';
+import type { MessageKey } from '@/i18n/store';
 import type { Role } from '@/lib/types';
 
 export interface NavItem {
   to: string;
-  label: string;
+  /** Translation key of the menu text. */
+  label: MessageKey;
   icon: LucideIcon;
   roles: readonly Role[];
   /** Common figures (dashboard, monthly report): closed to test-brigade brigadiers. */
@@ -29,7 +32,7 @@ export interface NavItem {
 }
 
 export interface NavGroup {
-  label: string;
+  label: MessageKey;
   items: NavItem[];
 }
 
@@ -47,34 +50,35 @@ const ATTENDANCE: readonly Role[] = ['superadmin', 'brigadier', 'director', 'ceo
 
 export const NAV_GROUPS: NavGroup[] = [
   {
-    label: 'Ish',
+    label: 'nav.group.work',
     items: [
-      { to: '/', label: 'Bosh sahifa', icon: LayoutDashboard, roles: EVERYONE, commonData: true },
-      { to: '/shift', label: 'Smena hisoboti', icon: ClipboardPen, roles: EVERYONE },
-      { to: '/shifts', label: 'Smenalar tarixi', icon: History, roles: EVERYONE },
-      { to: '/report', label: 'Oylik hisobot', icon: FileSpreadsheet, roles: EVERYONE, commonData: true },
-      { to: '/schedule', label: 'Smena jadvali', icon: CalendarRange, roles: STAFF },
-      { to: '/attendance', label: 'Tabel', icon: UserCheck, roles: ATTENDANCE },
+      { to: '/', label: 'nav.home', icon: LayoutDashboard, roles: EVERYONE, commonData: true },
+      { to: '/shift', label: 'nav.shift', icon: ClipboardPen, roles: EVERYONE },
+      { to: '/shifts', label: 'nav.shifts', icon: History, roles: EVERYONE },
+      { to: '/report', label: 'nav.report', icon: FileSpreadsheet, roles: EVERYONE, commonData: true },
+      { to: '/schedule', label: 'nav.schedule', icon: CalendarRange, roles: STAFF },
+      { to: '/attendance', label: 'nav.attendance', icon: UserCheck, roles: ATTENDANCE },
     ],
   },
   {
-    label: 'Omborxona',
+    label: 'nav.group.warehouse',
     items: [
-      { to: '/warehouse', label: 'Ombor', icon: Warehouse, roles: WAREHOUSE_VIEW, commonData: true },
-      { to: '/stock', label: "Tayyor mahsulot qoldig'i", icon: Boxes, roles: STOCK_VIEW, commonData: true },
-      { to: '/sales', label: 'Sotuv', icon: ReceiptText, roles: STOCK_VIEW, commonData: true },
-      { to: '/spares', label: 'Ichki ombor', icon: Wrench, roles: SPARES_VIEW, commonData: true },
+      { to: '/warehouse', label: 'nav.warehouse', icon: Warehouse, roles: WAREHOUSE_VIEW, commonData: true },
+      { to: '/stock', label: 'nav.stock', icon: Boxes, roles: STOCK_VIEW, commonData: true },
+      { to: '/sales', label: 'nav.sales', icon: ReceiptText, roles: STOCK_VIEW, commonData: true },
+      { to: '/spares', label: 'nav.spares', icon: Wrench, roles: SPARES_VIEW, commonData: true },
     ],
   },
   {
-    label: 'Boshqaruv',
+    label: 'nav.group.admin',
     items: [
-      { to: '/catalog', label: "Ma'lumotnomalar", icon: BookOpen, roles: ADMIN },
-      { to: '/norms', label: "Me'yorlar", icon: Scale, roles: ADMIN },
-      { to: '/users', label: 'Foydalanuvchilar', icon: Users, roles: ADMIN },
-      { to: '/settings', label: 'Sozlamalar', icon: Settings, roles: ADMIN },
-      { to: '/audit', label: 'Audit', icon: ScrollText, roles: ADMIN },
-      { to: '/profile', label: 'Profil', icon: UserRound, roles: [...EVERYONE, 'hr', 'sales', 'spares'] },
+      { to: '/catalog', label: 'nav.catalog', icon: BookOpen, roles: ADMIN },
+      { to: '/norms', label: 'nav.norms', icon: Scale, roles: ADMIN },
+      { to: '/users', label: 'nav.users', icon: Users, roles: ADMIN },
+      { to: '/settings', label: 'nav.settings', icon: Settings, roles: ADMIN },
+      { to: '/translations', label: 'nav.translations', icon: Languages, roles: ADMIN },
+      { to: '/audit', label: 'nav.audit', icon: ScrollText, roles: ADMIN },
+      { to: '/profile', label: 'nav.profile', icon: UserRound, roles: [...EVERYONE, 'hr', 'sales', 'spares'] },
     ],
   },
 ];

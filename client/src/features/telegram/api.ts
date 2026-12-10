@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
-import { ApiError, api, errorMessage } from '@/lib/api';
+import { t } from '@/i18n/store';
+import { api, errorMessage } from '@/lib/api';
 import { meKey } from '@/features/auth/api';
 import type { BrigadeNumber, UserDto } from '@/lib/types';
 
@@ -145,10 +146,10 @@ export function useTelegramLogin(onDone: () => void) {
         }
         if (poll.status === 'expired') break;
       }
-      if (!current.signal.aborted) setError("Vaqt tugadi. Telegram'da tasdiqlamadingiz. Qayta urinib ko'ring.");
+      if (!current.signal.aborted) setError(t('login.tgTimeout'));
     } catch (cause) {
       if (!(cause instanceof DOMException && cause.name === 'AbortError') && !current.signal.aborted) {
-        setError(cause instanceof ApiError ? cause.message : errorMessage(cause));
+        setError(errorMessage(cause));
       }
     } finally {
       if (controller.current === current) {

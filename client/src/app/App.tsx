@@ -5,6 +5,8 @@ import { ThemeProvider } from '@/components/theme/ThemeProvider';
 import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { meKey } from '@/features/auth/api';
+import { useTranslationSync } from '@/features/i18n/api';
+import { useLanguage } from '@/i18n/store';
 import { ApiError, onUnauthorized } from '@/lib/api';
 import { router } from './router';
 
@@ -38,13 +40,22 @@ function useSessionExpiry() {
   );
 }
 
+/** Keeps the edited translations in step with the server; renders nothing. */
+function TranslationSync() {
+  useTranslationSync();
+  return null;
+}
+
 export function App() {
   useSessionExpiry();
+  // The router remounts on a language change so texts read outside React hooks (constants, helpers) refresh too.
+  const { language } = useLanguage();
   return (
     <ThemeProvider>
       <QueryClientProvider client={queryClient}>
+        <TranslationSync />
         <TooltipProvider delayDuration={300}>
-          <RouterProvider router={router} />
+          <RouterProvider key={language} router={router} />
           <Toaster richColors closeButton position="top-center" />
         </TooltipProvider>
       </QueryClientProvider>

@@ -11,6 +11,7 @@ import { settingsRouter, auditRouter } from './routes/admin.js';
 import { shiftsRouter } from './routes/shifts.js';
 import { salesRouter } from './routes/sales.js';
 import { sparesRouter } from './routes/spares.js';
+import { i18nAdminRouter, i18nPublicRouter } from './routes/i18n.js';
 import { periodsRouter, reportsRouter, warehouseRouter } from './routes/warehouse.js';
 import { receiptsRouter } from './routes/receipts.js';
 import { attendanceRouter } from './routes/attendance.js';
@@ -32,9 +33,9 @@ function securityHeaders(_req: Request, res: Response, next: NextFunction): void
  */
 function csrfGuard(req: Request, _res: Response, next: NextFunction): void {
   if (!MUTATING.has(req.method)) return next();
-  if (req.headers['sec-fetch-site'] === 'cross-site') throw new AppError('FORBIDDEN', "Boshqa saytdan so'rov taqiqlangan");
+  if (req.headers['sec-fetch-site'] === 'cross-site') throw new AppError('FORBIDDEN', "Boshqa saytdan so'rov taqiqlangan").withKey('err.crossSite');
   const hasBody = Boolean(req.headers['transfer-encoding']) || Number(req.headers['content-length'] ?? 0) > 0;
-  if (hasBody && !req.is('application/json')) throw new AppError('VALIDATION', "So'rov JSON formatida bo'lishi kerak");
+  if (hasBody && !req.is('application/json')) throw new AppError('VALIDATION', "So'rov JSON formatida bo'lishi kerak").withKey('err.jsonOnly');
   next();
 }
 
@@ -59,9 +60,12 @@ export function createApp(): express.Express {
   api.use('/auth', authRouter);
   // The webhook and the cron have no session: each proves itself with a secret instead.
   api.use('/telegram', telegramPublicRouter);
+  // The edited interface texts are read before sign-in too (the login page is translated); only GET lives here.
+  api.use('/i18n', i18nPublicRouter);
   api.use(requireAuth);
   api.use(restrictReadOnlyRoles);
   api.use('/users', requireSuperadmin, usersRouter);
+  api.use('/i18n', requireSuperadmin, i18nAdminRouter);
   api.use('/settings', settingsRouter);
   api.use('/catalog', catalogRouter);
   api.use(['/warehouse', '/periods', '/reports', '/dashboard', '/receipts'], denySandboxedBrigadier);
@@ -77,7 +81,7 @@ export function createApp(): express.Express {
   api.use(shiftsRouter);
   api.use(reportsRouter);
   api.use((_req, _res) => {
-    throw new AppError('NOT_FOUND', "So'ralgan manzil topilmadi");
+    throw new AppError('NOT_FOUND', "So'ralgan manzil topilmadi").withKey('err.routeNotFound');
   });
 
   app.use('/api', api);

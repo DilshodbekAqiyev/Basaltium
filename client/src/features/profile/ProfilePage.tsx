@@ -11,6 +11,7 @@ import { Input } from '@/components/ui/input';
 import { useChangePassword } from '@/features/auth/api';
 import { useAuth } from '@/features/auth/useAuth';
 import { TelegramCard } from '@/features/telegram/TelegramCard';
+import { useT } from '@/i18n/store';
 import { errorMessage } from '@/lib/api';
 import { formatDateTime } from '@/lib/dates';
 import { ROLE_LABELS } from '@/lib/labels';
@@ -27,6 +28,7 @@ function InfoRow({ label, children }: { label: string; children: ReactNode }) {
 }
 
 export default function ProfilePage() {
+  const t = useT();
   const { user } = useAuth();
   const changePassword = useChangePassword();
   const [current, setCurrent] = useState('');
@@ -44,7 +46,7 @@ export default function ProfilePage() {
       { currentPassword: current, newPassword: next },
       {
         onSuccess: () => {
-          toast.success("Parol o'zgartirildi");
+          toast.success(t('profile.password.changed'));
           setCurrent('');
           setNext('');
           setConfirm('');
@@ -56,7 +58,7 @@ export default function ProfilePage() {
 
   return (
     <div className="mx-auto max-w-3xl">
-      <PageHeader title="Profil" description="Shaxsiy ma'lumotlar va parol" />
+      <PageHeader title={t('profile.title')} description={t('profile.subtitle')} />
       <div className="grid gap-6 md:grid-cols-[1fr_1.2fr]">
         <Card>
           <CardHeader>
@@ -65,12 +67,12 @@ export default function ProfilePage() {
           </CardHeader>
           <CardContent>
             <dl className="divide-y">
-              <InfoRow label="Rol">
+              <InfoRow label={t('profile.role')}>
                 <Badge variant={user.role === 'superadmin' ? 'default' : 'secondary'}>{ROLE_LABELS[user.role]}</Badge>
               </InfoRow>
-              <InfoRow label="Brigada">{user.brigade !== null ? <BrigadeChip brigade={user.brigade} /> : '—'}</InfoRow>
-              <InfoRow label="Oxirgi kirish">{formatDateTime(user.lastLoginAt)}</InfoRow>
-              <InfoRow label="Yaratilgan">{formatDateTime(user.createdAt)}</InfoRow>
+              <InfoRow label={t('profile.brigade')}>{user.brigade !== null ? <BrigadeChip brigade={user.brigade} /> : '—'}</InfoRow>
+              <InfoRow label={t('profile.lastLogin')}>{formatDateTime(user.lastLoginAt)}</InfoRow>
+              <InfoRow label={t('profile.created')}>{formatDateTime(user.createdAt)}</InfoRow>
             </dl>
           </CardContent>
         </Card>
@@ -78,13 +80,13 @@ export default function ProfilePage() {
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <KeyRound className="size-4 text-primary" aria-hidden /> Parolni o'zgartirish
+              <KeyRound className="size-4 text-primary" aria-hidden /> {t('profile.password.title')}
             </CardTitle>
-            <CardDescription>Yangi parol kamida {MIN_PASSWORD} belgidan iborat bo'lishi kerak.</CardDescription>
+            <CardDescription>{t('profile.password.hint', { min: MIN_PASSWORD })}</CardDescription>
           </CardHeader>
           <CardContent>
             <form className="grid gap-4" onSubmit={handleSubmit}>
-              <Field id="current-password" label="Joriy parol">
+              <Field id="current-password" label={t('profile.password.current')}>
                 <Input
                   id="current-password"
                   type="password"
@@ -94,7 +96,7 @@ export default function ProfilePage() {
                   onChange={(e) => setCurrent(e.target.value)}
                 />
               </Field>
-              <Field id="new-password" label="Yangi parol" error={tooShort ? `Kamida ${MIN_PASSWORD} belgi` : null}>
+              <Field id="new-password" label={t('profile.password.new')} error={tooShort ? t('profile.password.tooShort', { min: MIN_PASSWORD }) : null}>
                 <Input
                   id="new-password"
                   type="password"
@@ -105,7 +107,7 @@ export default function ProfilePage() {
                   onChange={(e) => setNext(e.target.value)}
                 />
               </Field>
-              <Field id="confirm-password" label="Yangi parolni takrorlang" error={mismatch ? 'Parollar mos emas' : null}>
+              <Field id="confirm-password" label={t('profile.password.confirm')} error={mismatch ? t('profile.password.mismatch') : null}>
                 <Input
                   id="confirm-password"
                   type="password"
@@ -118,7 +120,7 @@ export default function ProfilePage() {
               </Field>
               <Button type="submit" className="h-10" disabled={!canSubmit || changePassword.isPending}>
                 {changePassword.isPending && <Loader2 className="animate-spin" />}
-                Parolni saqlash
+                {t('profile.password.save')}
               </Button>
             </form>
           </CardContent>

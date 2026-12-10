@@ -18,3 +18,4 @@ export const UsersPage = lazy(() => import('@/features/users/UsersPage'));
 export const SettingsPage = lazy(() => import('@/features/settings/SettingsPage'));
 export const ProfilePage = lazy(() => import('@/features/profile/ProfilePage'));
 export const AuditPage = lazy(() => import('@/features/audit/AuditPage'));
+export const TranslationsPage = lazy(() => import('@/features/i18n/TranslationsPage'));

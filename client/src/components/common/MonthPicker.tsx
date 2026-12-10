@@ -2,6 +2,7 @@ import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { useT } from '@/i18n/store';
 import { MONTH_NAMES, addMonths, monthLabel, type YearMonth } from '@/lib/dates';
 import { cn } from '@/lib/utils';
 
@@ -11,12 +12,13 @@ type Props = {
 };
 
 export function MonthPicker({ value, onChange }: Props) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const [viewYear, setViewYear] = useState(value.year);
 
   return (
     <div className="inline-flex items-center gap-1">
-      <Button variant="outline" size="icon-lg" className="size-11 lg:size-9" aria-label="Oldingi oy" onClick={() => onChange(addMonths(value, -1))}>
+      <Button variant="outline" size="icon-lg" className="size-11 lg:size-9" aria-label={t('monthPicker.prevMonth')} onClick={() => onChange(addMonths(value, -1))}>
         <ChevronLeft />
       </Button>
       <Popover
@@ -34,11 +36,11 @@ export function MonthPicker({ value, onChange }: Props) {
         </PopoverTrigger>
         <PopoverContent className="w-72" align="center">
           <div className="mb-2 flex items-center justify-between">
-            <Button variant="ghost" size="icon-sm" aria-label="Oldingi yil" onClick={() => setViewYear((y) => y - 1)}>
+            <Button variant="ghost" size="icon-sm" aria-label={t('monthPicker.prevYear')} onClick={() => setViewYear((y) => y - 1)}>
               <ChevronLeft />
             </Button>
             <span className="num font-semibold">{viewYear}</span>
-            <Button variant="ghost" size="icon-sm" aria-label="Keyingi yil" onClick={() => setViewYear((y) => y + 1)}>
+            <Button variant="ghost" size="icon-sm" aria-label={t('monthPicker.nextYear')} onClick={() => setViewYear((y) => y + 1)}>
               <ChevronRight />
             </Button>
           </div>
@@ -63,7 +65,7 @@ export function MonthPicker({ value, onChange }: Props) {
           </div>
         </PopoverContent>
       </Popover>
-      <Button variant="outline" size="icon-lg" className="size-11 lg:size-9" aria-label="Keyingi oy" onClick={() => onChange(addMonths(value, 1))}>
+      <Button variant="outline" size="icon-lg" className="size-11 lg:size-9" aria-label={t('monthPicker.nextMonth')} onClick={() => onChange(addMonths(value, 1))}>
         <ChevronRight />
       </Button>
     </div>

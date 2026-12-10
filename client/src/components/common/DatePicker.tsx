@@ -1,11 +1,16 @@
 import { CalendarIcon, ChevronLeft, ChevronRight } from 'lucide-react';
+import { enUS } from 'react-day-picker/locale/en-US';
+import { ru } from 'react-day-picker/locale/ru';
 import { uz } from 'react-day-picker/locale/uz';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Calendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { useLanguage, useT, type Language } from '@/i18n/store';
 import { formatDateLong, fromYmd, toYmd } from '@/lib/dates';
 import { cn } from '@/lib/utils';
+
+const CALENDAR_LOCALES: Record<Language, typeof uz> = { uz, ru, en: enUS };
 
 type Props = {
   value: string;
@@ -23,6 +28,8 @@ function shiftDay(date: string, delta: number): string {
 }
 
 export function DatePicker({ value, onChange, id, className, withStepper = false }: Props) {
+  const t = useT();
+  const { language } = useLanguage();
   const [open, setOpen] = useState(false);
 
   const picker = (
@@ -36,7 +43,7 @@ export function DatePicker({ value, onChange, id, className, withStepper = false
       <PopoverContent className="w-auto p-0" align="start">
         <Calendar
           mode="single"
-          locale={uz}
+          locale={CALENDAR_LOCALES[language]}
           weekStartsOn={1}
           selected={fromYmd(value)}
           defaultMonth={fromYmd(value)}
@@ -54,11 +61,11 @@ export function DatePicker({ value, onChange, id, className, withStepper = false
   if (!withStepper) return picker;
   return (
     <div className="flex items-center gap-1">
-      <Button variant="outline" size="icon-lg" className="size-11" aria-label="Oldingi kun" onClick={() => onChange(shiftDay(value, -1))}>
+      <Button variant="outline" size="icon-lg" className="size-11" aria-label={t('datePicker.prevDay')} onClick={() => onChange(shiftDay(value, -1))}>
         <ChevronLeft />
       </Button>
       {picker}
-      <Button variant="outline" size="icon-lg" className="size-11" aria-label="Keyingi kun" onClick={() => onChange(shiftDay(value, 1))}>
+      <Button variant="outline" size="icon-lg" className="size-11" aria-label={t('datePicker.nextDay')} onClick={() => onChange(shiftDay(value, 1))}>
         <ChevronRight />
       </Button>
     </div>

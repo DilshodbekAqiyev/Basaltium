@@ -63,10 +63,10 @@ function readSession(req: Request): { userId: string; tokenVersion: number } | n
  */
 export async function requireAuth(req: Request, _res: Response, next: NextFunction): Promise<void> {
   const session = readSession(req);
-  if (!session) throw new AppError('UNAUTHENTICATED', 'Tizimga kiring');
+  if (!session) throw new AppError('UNAUTHENTICATED', 'Tizimga kiring').withKey('err.signIn');
   const user = await User.findById(session.userId).lean();
   if (!user || !user.active || (user.tokenVersion ?? 0) !== session.tokenVersion) {
-    throw new AppError('UNAUTHENTICATED', 'Sessiya tugagan, qayta kiring');
+    throw new AppError('UNAUTHENTICATED', 'Sessiya tugagan, qayta kiring').withKey('err.sessionExpired');
   }
   req.user = {
     id: String(user._id),
@@ -81,20 +81,20 @@ export async function requireAuth(req: Request, _res: Response, next: NextFuncti
 /** Common data (monthly report, export, dashboard, periods, warehouse) is closed to hidden added brigades. */
 export async function denySandboxedBrigadier(req: Request, _res: Response, next: NextFunction): Promise<void> {
   if (req.user && (await isSandboxedBrigadier(req.user))) {
-    throw new AppError('FORBIDDEN', "Brigadangiz umumiy hisobotlarda ko'rsatilmagan");
+    throw new AppError('FORBIDDEN', "Brigadangiz umumiy hisobotlarda ko'rsatilmagan").withKey('err.brigadeHidden');
   }
   next();
 }
 
 export function requireSuperadmin(req: Request, _res: Response, next: NextFunction): void {
-  if (req.user?.role !== 'superadmin') throw new AppError('FORBIDDEN', "Bu amal faqat superadmin uchun");
+  if (req.user?.role !== 'superadmin') throw new AppError('FORBIDDEN', "Bu amal faqat superadmin uchun").withKey('err.superadminOnly');
   next();
 }
 
 /** Route guard for the listed roles. */
 export function requireRole(...roles: Role[]) {
   return (req: Request, _res: Response, next: NextFunction): void => {
-    if (!req.user || !roles.includes(req.user.role)) throw new AppError('FORBIDDEN', "Bu amal uchun ruxsatingiz yo'q");
+    if (!req.user || !roles.includes(req.user.role)) throw new AppError('FORBIDDEN', "Bu amal uchun ruxsatingiz yo'q").withKey('err.noPermission');
     next();
   };
 }
@@ -127,20 +127,20 @@ export function restrictReadOnlyRoles(req: Request, _res: Response, next: NextFu
   const role = req.user?.role;
   if (OWN_TELEGRAM.test(req.path)) return next();
   if (role === 'ceo' && !(req.method === 'GET' && CEO_READABLE.test(req.path))) {
-    throw new AppError('FORBIDDEN', "Bosh direktor faqat statistikani ko'ra oladi");
+    throw new AppError('FORBIDDEN', "Bosh direktor faqat statistikani ko'ra oladi").withKey('err.ceoReadOnly');
   }
   if (role === 'hr' && !(req.method === 'GET' && HR_READABLE.test(req.path))) {
-    throw new AppError('FORBIDDEN', "Kadrlar bo'limi faqat tabelni ko'ra oladi");
+    throw new AppError('FORBIDDEN', "Kadrlar bo'limi faqat tabelni ko'ra oladi").withKey('err.hrReadOnly');
   }
   const salesAllowed =
     SALES_ROUTES.test(req.path) ||
     (req.method === 'GET' && SALES_READABLE.test(req.path)) ||
     (req.method === 'POST' && CATALOG_PRODUCT_CREATE.test(req.path));
   if (role === 'sales' && !salesAllowed) {
-    throw new AppError('FORBIDDEN', "Sotuv bo'limi faqat sotuv va tayyor mahsulot qoldig'ini ishlata oladi");
+    throw new AppError('FORBIDDEN', "Sotuv bo'limi faqat sotuv va tayyor mahsulot qoldig'ini ishlata oladi").withKey('err.salesOnly');
   }
   if (role === 'spares' && !(SPARES_ROUTES.test(req.path) || (req.method === 'GET' && SPARES_READABLE.test(req.path)))) {
-    throw new AppError('FORBIDDEN', "Ichki ombor egasi faqat ichki omborni ishlata oladi");
+    throw new AppError('FORBIDDEN', "Ichki ombor egasi faqat ichki omborni ishlata oladi").withKey('err.sparesOnly');
   }
   next();
 }
@@ -149,7 +149,7 @@ export function restrictReadOnlyRoles(req: Request, _res: Response, next: NextFu
 export const requireScheduleEditor = requireRole('superadmin', 'director');
 
 export function currentUser(req: Request): SessionUser {
-  if (!req.user) throw new AppError('UNAUTHENTICATED', 'Tizimga kiring');
+  if (!req.user) throw new AppError('UNAUTHENTICATED', 'Tizimga kiring').withKey('err.signIn');
   return req.user;
 }
 
@@ -167,7 +167,7 @@ export async function assertNotThrottled(username: string, ip: string): Promise<
   const keys = throttleKeys(username, ip);
   const rows = await LoginAttempt.find({ key: { $in: keys.map((k) => k.key) }, expiresAt: { $gt: new Date() } }).lean();
   const blocked = keys.some(({ key, limit }) => (rows.find((r) => r.key === key)?.count ?? 0) >= limit);
-  if (blocked) throw new AppError('RATE_LIMITED', "Juda ko'p urinish. 15 daqiqadan so'ng qayta urinib ko'ring");
+  if (blocked) throw new AppError('RATE_LIMITED', "Juda ko'p urinish. 15 daqiqadan so'ng qayta urinib ko'ring").withKey('err.rateLimited');
 }
 
 export async function recordLoginFailure(username: string, ip: string): Promise<void> {

@@ -1,4 +1,5 @@
 import type { Blocker } from 'react-router-dom';
+import { useT } from '@/i18n/store';
 import { ConfirmDialog } from './ConfirmDialog';
 
 type Props = {
@@ -6,16 +7,17 @@ type Props = {
 };
 
 export function UnsavedChangesDialog({ blocker }: Props) {
+  const t = useT();
   return (
     <ConfirmDialog
       open={blocker.state === 'blocked'}
       onOpenChange={(open) => {
         if (!open && blocker.state === 'blocked') blocker.reset();
       }}
-      title="Saqlanmagan o'zgarishlar bor"
-      description="Kiritilgan ma'lumotlar saqlanmagan. Sahifadan chiqsangiz, ular yo'qoladi."
-      confirmLabel="Saqlamasdan chiqish"
-      cancelLabel="Qolish"
+      title={t('unsaved.title')}
+      description={t('unsaved.description')}
+      confirmLabel={t('unsaved.leave')}
+      cancelLabel={t('unsaved.stay')}
       isDestructive
       onConfirm={() => {
         if (blocker.state === 'blocked') blocker.proceed();

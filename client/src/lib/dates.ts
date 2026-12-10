@@ -1,4 +1,6 @@
 import { parseISO } from 'date-fns';
+import { labelList } from '@/i18n/lazy';
+import { t, translateKey } from '@/i18n/store';
 
 /** The plant runs on Tashkent time regardless of the browser's time zone. */
 export const PLANT_TIME_ZONE = 'Asia/Tashkent';
@@ -10,22 +12,10 @@ export interface YearMonth {
 
 const pad = (n: number): string => String(n).padStart(2, '0');
 
-export const MONTH_NAMES = [
-  'Yanvar',
-  'Fevral',
-  'Mart',
-  'Aprel',
-  'May',
-  'Iyun',
-  'Iyul',
-  'Avgust',
-  'Sentabr',
-  'Oktabr',
-  'Noyabr',
-  'Dekabr',
-] as const;
+/** January..December and Monday..Sunday in the current language; they read the live text on every access. */
+export const MONTH_NAMES = labelList('month', 12);
 
-export const WEEKDAY_SHORT = ['Du', 'Se', 'Ch', 'Pa', 'Ju', 'Sh', 'Ya'] as const;
+export const WEEKDAY_SHORT = labelList('weekday', 7);
 
 export function isoDate(year: number, month: number, day: number): string {
   return `${year}-${pad(month)}-${pad(day)}`;
@@ -119,7 +109,7 @@ export function weekdayIndex(date: string): number {
 
 export function formatDateLong(date: string): string {
   const { year, month, day } = parseYmd(date);
-  return `${day}-${MONTH_NAMES[month - 1].toLowerCase()}, ${year}`;
+  return t('date.long', { day, month: translateKey(`monthOf.${month}`), year });
 }
 
 export function formatDateShort(date: string): string {

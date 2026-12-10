@@ -62,7 +62,7 @@ authRouter.post('/login', async (req, res) => {
   else await burnPasswordCheck(password);
   if (!user || !valid) {
     await recordLoginFailure(username, ip);
-    throw new AppError('UNAUTHENTICATED', "Login yoki parol noto'g'ri");
+    throw new AppError('UNAUTHENTICATED', "Login yoki parol noto'g'ri").withKey('err.badLogin');
   }
   await clearLoginFailures(username);
   user.lastLoginAt = new Date();
@@ -79,7 +79,7 @@ authRouter.get('/telegram/config', (_req, res) => {
 });
 
 authRouter.post('/telegram/start', async (req, res) => {
-  if (!telegramEnabled()) throw new AppError('VALIDATION', 'Telegram bot hali sozlanmagan');
+  if (!telegramEnabled()) throw new AppError('VALIDATION', 'Telegram bot hali sozlanmagan').withKey('err.telegramOff');
   const device = `IP: ${req.ip ?? "noma'lum"}\nQurilma: ${(req.get('user-agent') ?? '').slice(0, 80) || "noma'lum"}`;
   ok(res, await startLogin(device));
 });
@@ -91,7 +91,7 @@ authRouter.get('/telegram/poll', async (req, res) => {
   const poll = await pollLogin(token);
   if (poll.status !== 'done') return ok(res, { status: poll.status });
   const user = await User.findById(poll.userId);
-  if (!user || !user.active) throw new AppError('UNAUTHENTICATED', 'Hisob faol emas');
+  if (!user || !user.active) throw new AppError('UNAUTHENTICATED', 'Hisob faol emas').withKey('err.inactive');
   user.lastLoginAt = new Date();
   await user.save();
   issueSession(res, String(user._id), user.tokenVersion ?? 0);
@@ -106,7 +106,7 @@ authRouter.post('/logout', (_req, res) => {
 
 authRouter.get('/me', requireAuth, async (req, res) => {
   const user = await User.findById(currentUser(req).id).lean();
-  if (!user) throw new AppError('UNAUTHENTICATED', 'Tizimga kiring');
+  if (!user) throw new AppError('UNAUTHENTICATED', 'Tizimga kiring').withKey('err.signIn');
   ok(res, { user: userToDto(user) });
 });
 
@@ -116,9 +116,9 @@ authRouter.put('/password', requireAuth, async (req, res) => {
   const body = parse(changePasswordSchema, req.body);
   const session = currentUser(req);
   const user = await User.findById(session.id).select('+passwordHash');
-  if (!user) throw new AppError('UNAUTHENTICATED', 'Tizimga kiring');
+  if (!user) throw new AppError('UNAUTHENTICATED', 'Tizimga kiring').withKey('err.signIn');
   if (!(await verifyPassword(body.currentPassword, user.passwordHash))) {
-    throw new AppError('VALIDATION', "Joriy parol noto'g'ri");
+    throw new AppError('VALIDATION', "Joriy parol noto'g'ri").withKey('err.wrongPassword');
   }
   user.passwordHash = await hashPassword(body.newPassword);
   user.tokenVersion = (user.tokenVersion ?? 0) + 1; // signs out every other device

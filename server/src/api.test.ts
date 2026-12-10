@@ -28,7 +28,7 @@ after(async () => {
 
 class Client {
   cookie = '';
-  async call<T = unknown>(method: string, path: string, body?: unknown): Promise<{ status: number; data: T; error?: { code: string; message: string } }> {
+  async call<T = unknown>(method: string, path: string, body?: unknown): Promise<{ status: number; data: T; error?: { code: string; message: string; messageKey?: string } }> {
     const res = await fetch(base + path, {
       method,
       headers: { 'content-type': 'application/json', cookie: this.cookie },
@@ -38,7 +38,7 @@ class Client {
     if (setCookie) this.cookie = setCookie.split(';')[0];
     const type = res.headers.get('content-type') ?? '';
     if (!type.includes('json')) return { status: res.status, data: (await res.arrayBuffer()) as T };
-    const json = (await res.json()) as { data: T; error?: { code: string; message: string } };
+    const json = (await res.json()) as { data: T; error?: { code: string; message: string; messageKey?: string } };
     return { status: res.status, data: json.data, error: json.error };
   }
 }
@@ -1264,4 +1264,44 @@ test('spares: the internal warehouse is kept by its owner, balances never go bel
   for (const path of ['/catalog', '/warehouse/stock?date=2029-03-09', '/dashboard?year=2029&month=3', '/sales?year=2029&month=3', '/users']) {
     assert.equal((await owner.call('GET', path)).status, 403, `${path} is closed to the warehouse owner`);
   }
+});
+
+test('i18n: edited texts are public to read, only the superadmin writes, errors name their translation key', async () => {
+  const anon = new Client();
+  const admin = new Client();
+  assert.equal((await admin.call('POST', '/auth/login', { username: 'admin', password: 'admin-pass-123' })).status, 200);
+  assert.equal((await admin.call('POST', '/users', { username: 'tarjima-brig', fullName: 'Tarjima', password: 'secret12', role: 'warehouse' })).status, 201);
+  const keeper = new Client();
+  assert.equal((await keeper.call('POST', '/auth/login', { username: 'tarjima-brig', password: 'secret12' })).status, 200);
+
+  type Overrides = { overrides: Record<'uz' | 'ru' | 'en', Record<string, string>> };
+  const read = async (client: Client) => (await client.call<Overrides>('GET', '/i18n')).data.overrides;
+  assert.deepEqual(await read(anon), { uz: {}, ru: {}, en: {} }, 'readable before sign-in, nothing edited yet');
+
+  // the superadmin edits, the edit is stored per language and shows for everyone
+  assert.equal((await admin.call('PUT', '/i18n', { lang: 'ru', key: 'nav.home', value: '  Главная страница  ' })).status, 200);
+  assert.equal((await admin.call('PUT', '/i18n', { lang: 'en', key: 'nav.home', value: 'Dashboard' })).status, 200);
+  assert.deepEqual(await read(anon), { uz: {}, ru: { 'nav.home': 'Главная страница' }, en: { 'nav.home': 'Dashboard' } });
+  assert.equal((await admin.call('PUT', '/i18n', { lang: 'ru', key: 'nav.home', value: 'Главная' })).status, 200);
+  assert.equal((await read(keeper)).ru['nav.home'], 'Главная', 'a second save replaces the first');
+
+  // an empty value and the reset both bring the default back
+  assert.equal((await admin.call('PUT', '/i18n', { lang: 'en', key: 'nav.home', value: '   ' })).status, 200);
+  assert.equal((await admin.call('DELETE', '/i18n?lang=ru&key=nav.home')).status, 200);
+  assert.deepEqual(await read(anon), { uz: {}, ru: {}, en: {} });
+
+  // nobody but the superadmin writes; bad input is refused
+  assert.equal((await keeper.call('PUT', '/i18n', { lang: 'ru', key: 'nav.home', value: 'X' })).status, 403);
+  assert.equal((await keeper.call('DELETE', '/i18n?lang=ru&key=nav.home')).status, 403);
+  assert.equal((await anon.call('PUT', '/i18n', { lang: 'ru', key: 'nav.home', value: 'X' })).status, 401);
+  assert.equal((await admin.call('PUT', '/i18n', { lang: 'de', key: 'nav.home', value: 'X' })).status, 400, 'unknown language');
+  assert.equal((await admin.call('PUT', '/i18n', { lang: 'ru', key: 'bad key!', value: 'X' })).status, 400, 'key with spaces');
+  assert.equal((await admin.call('PUT', '/i18n', { lang: 'ru', key: 'nav.home', value: 'x'.repeat(2001) })).status, 400, 'too long');
+
+  // an error names its translation key next to the Uzbek fallback text
+  const wrong = await anon.call('POST', '/auth/login', { username: 'admin', password: 'wrong' });
+  assert.deepEqual([wrong.status, wrong.error?.messageKey, wrong.error?.message], [401, 'err.badLogin', "Login yoki parol noto'g'ri"]);
+  assert.equal((await anon.call('GET', '/catalog')).error?.messageKey, 'err.signIn');
+  assert.equal((await keeper.call('GET', '/users')).error?.messageKey, 'err.superadminOnly');
+  assert.equal((await admin.call('PUT', '/i18n', { lang: 'de', key: 'a', value: 'X' })).error?.messageKey, 'err.validation');
 });

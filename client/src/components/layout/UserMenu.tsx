@@ -15,6 +15,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { useLogout } from '@/features/auth/api';
 import { useAuth } from '@/features/auth/useAuth';
+import { useT } from '@/i18n/store';
 import { errorMessage } from '@/lib/api';
 import { ROLE_LABELS } from '@/lib/labels';
 
@@ -28,6 +29,7 @@ function initials(name: string): string {
 }
 
 export function UserMenu() {
+  const t = useT();
   const { user } = useAuth();
   const logout = useLogout();
   const navigate = useNavigate();
@@ -45,7 +47,7 @@ export function UserMenu() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" className="h-10 gap-2 px-1.5 sm:px-2" aria-label="Foydalanuvchi menyusi">
+        <Button variant="ghost" className="h-10 gap-2 px-1.5 sm:px-2" aria-label={t('layout.userMenu')}>
           <Avatar className="size-7">
             <AvatarFallback className="bg-primary/15 text-xs font-semibold text-foreground">
               {initials(user.fullName || user.username)}
@@ -65,10 +67,10 @@ export function UserMenu() {
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
         <DropdownMenuItem onSelect={() => navigate('/profile')}>
-          <UserRound /> Profil
+          <UserRound /> {t('user.profile')}
         </DropdownMenuItem>
         <DropdownMenuItem variant="destructive" onSelect={handleLogout} disabled={logout.isPending}>
-          <LogOut /> Chiqish
+          <LogOut /> {t('user.logout')}
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

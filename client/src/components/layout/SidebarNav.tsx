@@ -1,6 +1,7 @@
 import { NavLink } from 'react-router-dom';
 import { useAuth } from '@/features/auth/useAuth';
 import { useIsSandboxed } from '@/hooks/useReference';
+import { useT } from '@/i18n/store';
 import { cn } from '@/lib/utils';
 import { navForUser } from './nav';
 
@@ -9,15 +10,16 @@ type Props = {
 };
 
 export function SidebarNav({ onNavigate }: Props) {
+  const t = useT();
   const { user } = useAuth();
   const groups = navForUser(user, useIsSandboxed(user));
 
   return (
-    <nav aria-label="Asosiy menyu" className="flex flex-col gap-6">
+    <nav aria-label={t('layout.mainMenu')} className="flex flex-col gap-6">
       {groups.map((group) => (
         <div key={group.label}>
           <p className="mb-2 px-3 text-[11px] font-semibold tracking-wider text-sidebar-foreground/45 uppercase">
-            {group.label}
+            {t(group.label)}
           </p>
           <ul className="flex flex-col gap-0.5">
             {group.items.map(({ to, label, icon: Icon }) => (
@@ -40,7 +42,7 @@ export function SidebarNav({ onNavigate }: Props) {
                         className={cn('size-4.5 shrink-0', isActive ? 'text-sidebar-primary' : 'text-sidebar-foreground/55')}
                         aria-hidden
                       />
-                      <span className="truncate">{label}</span>
+                      <span className="truncate">{t(label)}</span>
                       {isActive && <span className="ml-auto h-4 w-1 rounded-full bg-sidebar-primary" aria-hidden />}
                     </>
                   )}
