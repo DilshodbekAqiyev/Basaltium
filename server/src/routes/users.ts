@@ -38,7 +38,7 @@ usersRouter.get('/', async (_req, res) => {
 
 usersRouter.post('/', async (req, res) => {
   const body = parse(createSchema, req.body);
-  if (await User.exists({ username: body.username })) throw new AppError('CONFLICT', 'Bu login band');
+  if (await User.exists({ username: body.username })) throw new AppError('CONFLICT', 'Bu login band').withKey('srv.usr.loginTaken');
   if (body.role === 'brigadier' && body.brigade !== null) await assertBrigade(body.brigade, { forWrite: true });
   const user = await User.create({
     username: body.username,
@@ -56,9 +56,9 @@ usersRouter.patch('/:id', async (req, res) => {
   const body = parse(updateSchema, req.body);
   const session = currentUser(req);
   const user = await User.findById(id);
-  if (!user) throw notFound('Foydalanuvchi');
+  if (!user) throw notFound('Foydalanuvchi', 'srv.nf.user');
   if (id === session.id && (body.active === false || (body.role && body.role !== 'superadmin'))) {
-    throw new AppError('CONFLICT', "O'zingizni o'chira yoki rolingizni pasaytira olmaysiz");
+    throw new AppError('CONFLICT', "O'zingizni o'chira yoki rolingizni pasaytira olmaysiz").withKey('srv.usr.selfDemote');
   }
   if (body.fullName !== undefined) user.fullName = body.fullName;
   if (body.role !== undefined) user.role = body.role;
@@ -68,7 +68,7 @@ usersRouter.patch('/:id', async (req, res) => {
   if (body.brigade !== undefined) user.brigade = body.brigade;
   if (body.active !== undefined) user.active = body.active;
   if (user.role !== 'brigadier') user.brigade = null;
-  if (user.role === 'brigadier' && user.brigade === null) throw new AppError('VALIDATION', 'Brigadirga brigada tanlang');
+  if (user.role === 'brigadier' && user.brigade === null) throw new AppError('VALIDATION', 'Brigadirga brigada tanlang').withKey('srv.usr.brigadeRequired');
   if (body.password) {
     user.passwordHash = await hashPassword(body.password);
     user.tokenVersion = (user.tokenVersion ?? 0) + 1; // reset revokes the user's existing sessions
@@ -81,9 +81,9 @@ usersRouter.patch('/:id', async (req, res) => {
 usersRouter.delete('/:id', async (req, res) => {
   const id = parse(objectIdSchema, req.params.id);
   const session = currentUser(req);
-  if (id === session.id) throw new AppError('CONFLICT', "O'zingizni o'chira olmaysiz");
+  if (id === session.id) throw new AppError('CONFLICT', "O'zingizni o'chira olmaysiz").withKey('srv.usr.selfDelete');
   const user = await User.findByIdAndDelete(id);
-  if (!user) throw notFound('Foydalanuvchi');
+  if (!user) throw notFound('Foydalanuvchi', 'srv.nf.user');
   await audit(session, 'delete', 'user', { userId: id, username: user.username });
   ok(res, {});
 });

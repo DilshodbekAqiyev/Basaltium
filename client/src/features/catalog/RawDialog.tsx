@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { useT } from '@/i18n/store';
 import { errorMessage } from '@/lib/api';
 import { parseDecimal, toInputString } from '@/lib/format';
 import { DAILY_SECTION_LABELS, NORM_DISPLAY_LABELS, RAW_SECTION_LABELS } from '@/lib/labels';
@@ -15,10 +16,12 @@ import { MAX_ALLOCATION_COLUMNS, type DailySection, type NormDisplay, type RawMa
 import { useCreateItem, useUpdateItem } from './api';
 import { ToggleField } from './ToggleField';
 
-const schema = z.object({
-  name: z.string().trim().min(1, 'Nomini kiriting'),
-  unit: z.string().trim().min(1, "O'lchov birligini kiriting"),
-});
+// Built per call so the error messages follow the current language.
+const makeSchema = (t: ReturnType<typeof useT>) =>
+  z.object({
+    name: z.string().trim().min(1, t('cat.raw.errName')),
+    unit: z.string().trim().min(1, t('cat.raw.errUnit')),
+  });
 
 type Props = {
   open: boolean;
@@ -47,6 +50,7 @@ const EMPTY: RawMaterialInput = {
 };
 
 export function RawDialog({ open, onOpenChange, item, nextOrder, allocatedCount }: Props) {
+  const t = useT();
   const [form, setForm] = useState<RawMaterialInput>(() => (item ? { ...item } : { ...EMPTY, order: nextOrder }));
   const [normText, setNormText] = useState(() => toInputString(item?.norm));
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -58,7 +62,7 @@ export function RawDialog({ open, onOpenChange, item, nextOrder, allocatedCount 
   const set = <K extends keyof RawMaterialInput>(key: K, value: RawMaterialInput[K]) => setForm((prev) => ({ ...prev, [key]: value }));
 
   const handleSubmit = () => {
-    const parsed = schema.safeParse(form);
+    const parsed = makeSchema(t).safeParse(form);
     if (!parsed.success) {
       setErrors(Object.fromEntries(parsed.error.issues.map((i) => [String(i.path[0]), i.message])));
       return;
@@ -66,7 +70,7 @@ export function RawDialog({ open, onOpenChange, item, nextOrder, allocatedCount 
     const body: RawMaterialInput = { ...form, ...parsed.data, norm: parseDecimal(normText) };
     const options = {
       onSuccess: () => {
-        toast.success(item ? 'Xom ashyo yangilandi' : "Xom ashyo qo'shildi");
+        toast.success(item ? t('cat.raw.updated') : t('cat.raw.added'));
         onOpenChange(false);
       },
       onError: (error: unknown) => toast.error(errorMessage(error)),
@@ -79,17 +83,17 @@ export function RawDialog({ open, onOpenChange, item, nextOrder, allocatedCount 
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[92svh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
-          <DialogTitle>{item ? 'Xom ashyoni tahrirlash' : "Yangi xom ashyo"}</DialogTitle>
-          <DialogDescription>Nom kirill yozuvida, hisobotdagidek kiritiladi.</DialogDescription>
+          <DialogTitle>{item ? t('cat.raw.titleEdit') : t('cat.raw.titleNew')}</DialogTitle>
+          <DialogDescription>{t('cat.raw.description')}</DialogDescription>
         </DialogHeader>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field id="raw-name" label="Nomi" error={errors.name} className="sm:col-span-2">
+          <Field id="raw-name" label={t('cat.raw.name')} error={errors.name} className="sm:col-span-2">
             <Input id="raw-name" className="h-10" value={form.name} aria-invalid={Boolean(errors.name)} onChange={(e) => set('name', e.target.value)} />
           </Field>
-          <Field id="raw-unit" label="O'lchov birligi" help="Masalan: кг, кв/ч, м3, л" error={errors.unit}>
+          <Field id="raw-unit" label={t('cat.raw.unit')} help={t('cat.raw.unitHelp')} error={errors.unit}>
             <Input id="raw-unit" className="h-10" value={form.unit} aria-invalid={Boolean(errors.unit)} onChange={(e) => set('unit', e.target.value)} />
           </Field>
-          <Field id="raw-section" label="Bo'lim" help="Hisobotdagi guruh: tosh, kimyo yoki energiya">
+          <Field id="raw-section" label={t('cat.section')} help={t('cat.raw.sectionHelp')}>
             <Select value={form.section} onValueChange={(v) => set('section', v as RawSection)}>
               <SelectTrigger id="raw-section" className="h-10 w-full">
                 <SelectValue />
@@ -103,13 +107,13 @@ export function RawDialog({ open, onOpenChange, item, nextOrder, allocatedCount 
               </SelectContent>
             </Select>
           </Field>
-          <Field id="raw-dailySection" label="Kunlik hisobotda joyi" help="Smena varag'ida qayerga yoziladi (oylik hisobot Bo'limga ko'ra)">
+          <Field id="raw-dailySection" label={t('cat.raw.dailySection')} help={t('cat.raw.dailySectionHelp')}>
             <Select value={form.dailySection ?? SAME_AS_SECTION} onValueChange={(v) => set('dailySection', v === SAME_AS_SECTION ? null : (v as DailySection))}>
               <SelectTrigger id="raw-dailySection" className="h-10 w-full">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value={SAME_AS_SECTION}>Bo'lim bilan bir xil</SelectItem>
+                <SelectItem value={SAME_AS_SECTION}>{t('cat.raw.sameAsSection')}</SelectItem>
                 {(Object.keys(DAILY_SECTION_LABELS) as DailySection[]).map((s) => (
                   <SelectItem key={s} value={s}>
                     {DAILY_SECTION_LABELS[s]}
@@ -118,10 +122,10 @@ export function RawDialog({ open, onOpenChange, item, nextOrder, allocatedCount 
               </SelectContent>
             </Select>
           </Field>
-          <Field id="raw-norm" label="Me'yor (1 tonnaga)" help="Bo'sh qoldirish mumkin">
+          <Field id="raw-norm" label={t('cat.raw.norm')} help={t('cat.raw.normHelp')}>
             <DecimalInput id="raw-norm" className="h-10" value={normText} onValueChange={setNormText} />
           </Field>
-          <Field id="raw-normDisplay" label="Me'yor ko'rinishi" help="Excel'da me'yor katagida nima chiqadi">
+          <Field id="raw-normDisplay" label={t('cat.raw.normDisplay')} help={t('cat.raw.normDisplayHelp')}>
             <Select value={form.normDisplay} onValueChange={(v) => set('normDisplay', v as NormDisplay)}>
               <SelectTrigger id="raw-normDisplay" className="h-10 w-full">
                 <SelectValue />
@@ -135,7 +139,7 @@ export function RawDialog({ open, onOpenChange, item, nextOrder, allocatedCount 
               </SelectContent>
             </Select>
           </Field>
-          <Field id="raw-perTonDisplay" label="1 tonnaga sarf ko'rinishi" help="Haqiqiy sarf katagi ko'rinishi">
+          <Field id="raw-perTonDisplay" label={t('cat.raw.perTonDisplay')} help={t('cat.raw.perTonDisplayHelp')}>
             <Select value={form.perTonDisplay} onValueChange={(v) => set('perTonDisplay', v as NormDisplay)}>
               <SelectTrigger id="raw-perTonDisplay" className="h-10 w-full">
                 <SelectValue />
@@ -150,33 +154,33 @@ export function RawDialog({ open, onOpenChange, item, nextOrder, allocatedCount 
             </Select>
           </Field>
           <div className="grid gap-3 sm:col-span-2 sm:grid-cols-2">
-            <ToggleField id="raw-trackStock" label="Ombor hisobi" help="Qoldiq va kirim (КИРИМ) yuritiladi" checked={form.trackStock} onChange={(v) => set('trackStock', v)} />
+            <ToggleField id="raw-trackStock" label={t('cat.raw.trackStock')} help={t('cat.raw.trackStockHelp')} checked={form.trackStock} onChange={(v) => set('trackStock', v)} />
             <ToggleField
               id="raw-allocate"
-              label="Mahsulotga taqsimlash"
-              help={`Mahsulotlar varag'ida ustun sifatida (${allocatedCount}/${MAX_ALLOCATION_COLUMNS} band)`}
+              label={t('cat.raw.allocate')}
+              help={t('cat.raw.allocateHelp', { count: allocatedCount, max: MAX_ALLOCATION_COLUMNS })}
               checked={form.allocate}
               disabled={allocationFull}
               onChange={(v) => set('allocate', v)}
             />
             <ToggleField
               id="raw-exclude"
-              label="Oraliq jamidan chiqarish"
-              help="Bo'lim jamisiga qo'shilmaydi"
+              label={t('cat.raw.exclude')}
+              help={t('cat.raw.excludeHelp')}
               checked={form.excludeFromSubtotal}
               onChange={(v) => set('excludeFromSubtotal', v)}
             />
-            <ToggleField id="raw-hidden" label="Excel'da yashirish" help="Eksport faylida ko'rinmaydi" checked={form.hiddenInExport} onChange={(v) => set('hiddenInExport', v)} />
-            <ToggleField id="raw-active" label="Faol" help="Nofaol bo'lsa kiritish shakllarida chiqmaydi" checked={form.active} onChange={(v) => set('active', v)} />
+            <ToggleField id="raw-hidden" label={t('cat.raw.hidden')} help={t('cat.raw.hiddenHelp')} checked={form.hiddenInExport} onChange={(v) => set('hiddenInExport', v)} />
+            <ToggleField id="raw-active" label={t('cat.active')} help={t('cat.raw.activeHelp')} checked={form.active} onChange={(v) => set('active', v)} />
           </div>
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
-            Bekor qilish
+            {t('common.cancel')}
           </Button>
           <Button onClick={handleSubmit} disabled={pending}>
             {pending && <Loader2 className="animate-spin" />}
-            Saqlash
+            {t('save.save')}
           </Button>
         </DialogFooter>
       </DialogContent>

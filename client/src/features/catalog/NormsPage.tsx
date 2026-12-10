@@ -10,6 +10,7 @@ import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useCatalog } from '@/hooks/useReference';
+import { useT } from '@/i18n/store';
 import { errorMessage } from '@/lib/api';
 import { parseDecimal, toInputString } from '@/lib/format';
 import { RAW_SECTION_LABELS } from '@/lib/labels';
@@ -36,21 +37,22 @@ interface SectionProps {
 }
 
 function NormsSection({ section, items, drafts, unitDrafts, onChange, onUnitChange }: SectionProps) {
+  const t = useT();
   return (
     <Card>
       <CardHeader>
         <CardTitle>{RAW_SECTION_LABELS[section]}</CardTitle>
         {section === 'stone' && (
-          <CardDescription>Tosh bo'limida me'yor umumiy: hisobotda faqat birinchi qatordagi me'yor ishlatiladi.</CardDescription>
+          <CardDescription>{t('cat.norm.stoneNote')}</CardDescription>
         )}
       </CardHeader>
       <CardContent className="px-0">
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead className="pl-4">Xom ashyo</TableHead>
-              <TableHead className="w-28">Birlik</TableHead>
-              <TableHead className="w-44 pr-4 text-right">Me'yor (1 tonnaga)</TableHead>
+              <TableHead className="pl-4">{t('cat.norm.colRaw')}</TableHead>
+              <TableHead className="w-28">{t('cat.colUnit')}</TableHead>
+              <TableHead className="w-44 pr-4 text-right">{t('cat.norm.colNorm')}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -64,16 +66,16 @@ function NormsSection({ section, items, drafts, unitDrafts, onChange, onUnitChan
                   <TableCell className="max-w-[18rem] pl-4 whitespace-normal">
                     <div className="text-sm">{item.name}</div>
                     <div className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
-                      {unitDraft}/tn
-                      {item.normDisplay !== 'number' && <Badge variant="outline">Hisobotda yashirin</Badge>}
-                      {ignored && <Badge variant="outline">Hisobga olinmaydi</Badge>}
+                      {t('cat.norm.perTon', { unit: unitDraft })}
+                      {item.normDisplay !== 'number' && <Badge variant="outline">{t('cat.norm.hiddenInReport')}</Badge>}
+                      {ignored && <Badge variant="outline">{t('cat.norm.ignored')}</Badge>}
                     </div>
                   </TableCell>
                   <TableCell>
                     <Input
                       className="h-10"
                       list="norm-units"
-                      aria-label={`${item.name}: birlik`}
+                      aria-label={t('cat.norm.unitAria', { name: item.name })}
                       value={unitDraft}
                       maxLength={20}
                       onChange={(e) => onUnitChange(item.id, e.target.value)}
@@ -82,7 +84,7 @@ function NormsSection({ section, items, drafts, unitDrafts, onChange, onUnitChan
                   <TableCell className="pr-4">
                     <DecimalInput
                       className="h-10"
-                      aria-label={`${item.name}: me'yor`}
+                      aria-label={t('cat.norm.normAria', { name: item.name })}
                       value={draft}
                       onValueChange={(value) => onChange(item.id, value)}
                     />
@@ -98,6 +100,7 @@ function NormsSection({ section, items, drafts, unitDrafts, onChange, onUnitChan
 }
 
 export default function NormsPage() {
+  const t = useT();
   const { data, isLoading, error, refetch } = useCatalog();
   const [edits, setEdits] = useState<Drafts>({});
   const [unitEdits, setUnitEdits] = useState<Drafts>({});
@@ -116,7 +119,7 @@ export default function NormsPage() {
         onSuccess: () => {
           setEdits({});
           setUnitEdits({});
-          toast.success(`${changes.length} ta me'yor saqlandi`);
+          toast.success(t('cat.norm.saved', { count: changes.length }));
         },
         onError: (err: unknown) => toast.error(errorMessage(err)),
       },
@@ -126,12 +129,12 @@ export default function NormsPage() {
   return (
     <div>
       <PageHeader
-        title="Me'yorlar"
-        description="Har bir xom ashyoning 1 tonna mahsulotga sarf me'yori. Me'yor va o'lchov birligini bir joyda o'zgartirib, bir marta saqlang."
+        title={t('cat.norm.title')}
+        description={t('cat.norm.description')}
         actions={
           <Button size="lg" onClick={handleSave} disabled={changes.length === 0 || hasEmptyUnit || update.isPending}>
             {update.isPending && <Loader2 className="animate-spin" />}
-            Saqlash{changes.length > 0 ? ` (${changes.length})` : ''}
+            {t('save.save')}{changes.length > 0 ? ` (${changes.length})` : ''}
           </Button>
         }
       />

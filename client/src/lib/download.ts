@@ -1,12 +1,17 @@
 import { ApiError, buildUrl, isEnvelope, notifyUnauthorized } from './api';
 
-async function exportErrorMessage(response: Response): Promise<string> {
-  const fallback = `Faylni yuklab bo'lmadi (${response.status})`;
+/** The failure of a refused download: the server's own error when it sent one, otherwise a generic one. */
+async function exportError(response: Response): Promise<ApiError> {
+  const generic = new ApiError(`Faylni yuklab bo'lmadi (${response.status})`, response.status, 'EXPORT', undefined, 'err.exportFailed', {
+    status: response.status,
+  });
   try {
     const payload: unknown = await response.json();
-    return isEnvelope(payload) && !payload.success ? payload.error.message : fallback;
+    if (!isEnvelope(payload) || payload.success) return generic;
+    const { message, details, messageKey, params } = payload.error;
+    return new ApiError(message, response.status, 'EXPORT', details, messageKey, params);
   } catch {
-    return fallback;
+    return generic;
   }
 }
 
@@ -16,13 +21,13 @@ export async function downloadFile(path: string, fileName: string): Promise<void
   try {
     response = await fetch(buildUrl(path), { credentials: 'include' });
   } catch {
-    throw new ApiError("Server bilan aloqa yo'q. Internetni tekshiring.", 0, 'NETWORK');
+    throw new ApiError("Server bilan aloqa yo'q. Internetni tekshiring.", 0, 'NETWORK', undefined, 'err.network');
   }
   if (response.status === 401) {
     notifyUnauthorized();
-    throw new ApiError('Tizimga kiring', 401, 'UNAUTHENTICATED');
+    throw new ApiError('Tizimga kiring', 401, 'UNAUTHENTICATED', undefined, 'err.signIn');
   }
-  if (!response.ok) throw new ApiError(await exportErrorMessage(response), response.status, 'EXPORT');
+  if (!response.ok) throw await exportError(response);
 
   const url = URL.createObjectURL(await response.blob());
   try {

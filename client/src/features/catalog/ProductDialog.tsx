@@ -9,6 +9,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { productAutoName, productM3, productTons } from '@/features/shift-entry/calc';
+import { useT, type MessageKey } from '@/i18n/store';
 import { errorMessage } from '@/lib/api';
 import { formatNumber, parseDecimal, toInputString } from '@/lib/format';
 import { PRODUCT_SECTION_LABELS } from '@/lib/labels';
@@ -16,27 +17,28 @@ import type { ProductDto, ProductInput, ProductSection } from '@/lib/types';
 import { useCreateItem, useUpdateItem } from './api';
 import { ToggleField } from './ToggleField';
 
-const positive = (label: string) => z.number({ error: `${label}ni kiriting` }).positive(`${label} musbat bo'lishi kerak`);
-
-const schema = z.object({
-  // Blank = auto name (the server derives it on create; on edit it is derived here).
-  name: z.string().trim().max(300),
-  length: positive('Uzunlik'),
-  width: positive('Kenglik'),
-  thickness: positive('Qalinlik'),
-  density: positive('Zichlik'),
-  perPack: positive('Pachkadagi soni'),
-});
-
 type NumericKey = 'length' | 'width' | 'thickness' | 'density' | 'perPack';
 
-const NUMERIC_FIELDS: { key: NumericKey; label: string; help: string }[] = [
-  { key: 'length', label: 'Uzunlik, mm', help: 'Plita uzunligi' },
-  { key: 'width', label: 'Kenglik, mm', help: 'Plita kengligi' },
-  { key: 'thickness', label: 'Qalinlik, mm', help: 'Plita qalinligi' },
-  { key: 'density', label: 'Zichlik, kg/m³', help: "Tonnani hisoblash uchun (П-100 → 100)" },
-  { key: 'perPack', label: 'Pachkadagi soni', help: 'Bir pachkadagi plitalar soni' },
-];
+const NUMERIC_KEYS: NumericKey[] = ['length', 'width', 'thickness', 'density', 'perPack'];
+
+type Translate = ReturnType<typeof useT>;
+
+// Built per call so the error messages follow the current language.
+const makeSchema = (t: Translate) => {
+  const positive = (key: NumericKey) => {
+    const label = t(`cat.prod.f.${key}` as MessageKey);
+    return z.number({ error: t('cat.prod.errRequired', { label }) }).positive(t('cat.prod.errPositive', { label }));
+  };
+  return z.object({
+    // Blank = auto name (the server derives it on create; on edit it is derived here).
+    name: z.string().trim().max(300),
+    length: positive('length'),
+    width: positive('width'),
+    thickness: positive('thickness'),
+    density: positive('density'),
+    perPack: positive('perPack'),
+  });
+};
 
 type Props = {
   open: boolean;
@@ -46,6 +48,7 @@ type Props = {
 };
 
 export function ProductDialog({ open, onOpenChange, item, nextOrder }: Props) {
+  const t = useT();
   const [name, setName] = useState(item?.name ?? '');
   const [section, setSection] = useState<ProductSection>(item?.section ?? 'main');
   const [active, setActive] = useState(item?.active ?? true);
@@ -69,10 +72,10 @@ export function ProductDialog({ open, onOpenChange, item, nextOrder }: Props) {
       ? ({ ...parsedNumbers, id: '', name, section, order: 0, active } as ProductDto)
       : null;
 
-  const autoName = preview ? productAutoName(preview) : 'П-zichlik (uzunlik*kenglik*qalinlik)';
+  const autoName = preview ? productAutoName(preview) : t('cat.prod.autoName');
 
   const handleSubmit = () => {
-    const parsed = schema.safeParse({ name, ...parsedNumbers });
+    const parsed = makeSchema(t).safeParse({ name, ...parsedNumbers });
     if (!parsed.success) {
       setErrors(Object.fromEntries(parsed.error.issues.map((i) => [String(i.path[0]), i.message])));
       return;
@@ -88,7 +91,7 @@ export function ProductDialog({ open, onOpenChange, item, nextOrder }: Props) {
     };
     const options = {
       onSuccess: () => {
-        toast.success(item ? 'Mahsulot yangilandi' : "Mahsulot qo'shildi");
+        toast.success(item ? t('cat.prod.updated') : t('cat.prod.added'));
         onOpenChange(false);
       },
       onError: (error: unknown) => toast.error(errorMessage(error)),
@@ -101,25 +104,25 @@ export function ProductDialog({ open, onOpenChange, item, nextOrder }: Props) {
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[92svh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
-          <DialogTitle>{item ? 'Mahsulotni tahrirlash' : 'Yangi mahsulot'}</DialogTitle>
-          <DialogDescription>Hajm va tonna shu o'lchamlar asosida hisoblanadi.</DialogDescription>
+          <DialogTitle>{item ? t('cat.prod.titleEdit') : t('cat.prod.titleNew')}</DialogTitle>
+          <DialogDescription>{t('cat.prod.description')}</DialogDescription>
         </DialogHeader>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field id="prod-name" label="Nomi (ixtiyoriy)" help={`Bo'sh qoldirilsa: ${autoName}`} error={errors.name} className="sm:col-span-2">
+          <Field id="prod-name" label={t('cat.prod.name')} help={t('cat.prod.nameHelp', { name: autoName })} error={errors.name} className="sm:col-span-2">
             <Input id="prod-name" className="h-10" value={name} placeholder={autoName} aria-invalid={Boolean(errors.name)} onChange={(e) => setName(e.target.value)} />
           </Field>
-          {NUMERIC_FIELDS.map((f) => (
-            <Field key={f.key} id={`prod-${f.key}`} label={f.label} help={f.help} error={errors[f.key]}>
+          {NUMERIC_KEYS.map((key) => (
+            <Field key={key} id={`prod-${key}`} label={t(`cat.prod.l.${key}` as MessageKey)} help={t(`cat.prod.h.${key}` as MessageKey)} error={errors[key]}>
               <DecimalInput
-                id={`prod-${f.key}`}
+                id={`prod-${key}`}
                 className="h-10"
-                value={numbers[f.key]}
-                aria-invalid={Boolean(errors[f.key])}
-                onValueChange={(v) => setNumbers((prev) => ({ ...prev, [f.key]: v }))}
+                value={numbers[key]}
+                aria-invalid={Boolean(errors[key])}
+                onValueChange={(v) => setNumbers((prev) => ({ ...prev, [key]: v }))}
               />
             </Field>
           ))}
-          <Field id="prod-section" label="Bo'lim" help="Asosiy, НК, 2-sort yoki 3-sort">
+          <Field id="prod-section" label={t('cat.section')} help={t('cat.prod.sectionHelp')}>
             <Select value={section} onValueChange={(v) => setSection(v as ProductSection)}>
               <SelectTrigger id="prod-section" className="h-10 w-full">
                 <SelectValue />
@@ -134,21 +137,21 @@ export function ProductDialog({ open, onOpenChange, item, nextOrder }: Props) {
             </Select>
           </Field>
           <div className="sm:col-span-2">
-            <ToggleField id="prod-active" label="Faol" help="Nofaol mahsulot kiritish shakllarida chiqmaydi" checked={active} onChange={setActive} />
+            <ToggleField id="prod-active" label={t('cat.active')} help={t('cat.prod.activeHelp')} checked={active} onChange={setActive} />
           </div>
           {preview && (
             <p className="num rounded-lg bg-muted px-3 py-2 text-xs text-muted-foreground sm:col-span-2">
-              1 pachka = {formatNumber(productM3(preview, 1), 4)} m³ = {formatNumber(productTons(preview, 1), 4)} tn
+              {t('cat.prod.preview', { m3: formatNumber(productM3(preview, 1), 4), tons: formatNumber(productTons(preview, 1), 4) })}
             </p>
           )}
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
-            Bekor qilish
+            {t('common.cancel')}
           </Button>
           <Button onClick={handleSubmit} disabled={pending}>
             {pending && <Loader2 className="animate-spin" />}
-            Saqlash
+            {t('save.save')}
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -34,12 +34,12 @@ const listQuery = z.object({
 type ListQuery = z.infer<typeof listQuery>;
 
 async function findReceipts({ from, to, item, supplier }: ListQuery) {
-  if (from > to) throw new AppError('VALIDATION', "Davr boshi oxiridan keyin bo'lishi mumkin emas");
+  if (from > to) throw new AppError('VALIDATION', "Davr boshi oxiridan keyin bo'lishi mumkin emas").withKey('srv.rcp.range');
   const filter: Record<string, unknown> = { date: { $gte: from, $lte: to } };
   if (item) filter.item = new Types.ObjectId(item);
   if (supplier) filter.supplier = supplier;
   const rows = await Receipt.find(filter).sort({ date: 1, createdAt: 1 }).limit(MAX_ROWS + 1).lean();
-  if (rows.length > MAX_ROWS) throw new AppError('VALIDATION', 'Davr juda uzun: qisqaroq davr tanlang');
+  if (rows.length > MAX_ROWS) throw new AppError('VALIDATION', 'Davr juda uzun: qisqaroq davr tanlang').withKey('srv.rcp.tooLong');
   return rows;
 }
 
@@ -102,7 +102,7 @@ async function assertWritable(user: SessionUser, date: string): Promise<{ year: 
   const { year, month } = parseIsoDate(date);
   const locked = await isMonthLocked(year, month);
   const decision = canWriteReceipts(user, locked);
-  if (!decision.allowed) throw new AppError(locked ? 'LOCKED' : 'FORBIDDEN', decision.reason ?? 'Ruxsat yo‘q');
+  if (!decision.allowed) throw new AppError(locked ? 'LOCKED' : 'FORBIDDEN', decision.reason ?? 'Ruxsat yo‘q').withKey(decision.reasonKey ?? 'srv.perm.denied', decision.reasonParams);
   return { year, month };
 }
 
@@ -160,7 +160,7 @@ receiptsRouter.put('/:id', async (req, res) => {
   const body = parse(receiptBody, req.body);
   const user = currentUser(req);
   const existing = await Receipt.findById(id);
-  if (!existing) throw new AppError('NOT_FOUND', 'Kirim topilmadi');
+  if (!existing) throw new AppError('NOT_FOUND', 'Kirim topilmadi').withKey('srv.nf.receipt');
   await assertWritable(user, existing.date);
   const { year, month } = await assertWritable(user, body.date);
   await assertItemsExist([body.item], []);
@@ -180,7 +180,7 @@ receiptsRouter.delete('/:id', async (req, res) => {
   const { id } = parse(idParams, req.params);
   const user = currentUser(req);
   const existing = await Receipt.findById(id);
-  if (!existing) throw new AppError('NOT_FOUND', 'Kirim topilmadi');
+  if (!existing) throw new AppError('NOT_FOUND', 'Kirim topilmadi').withKey('srv.nf.receipt');
   await assertWritable(user, existing.date);
   await Receipt.deleteOne({ _id: existing._id });
   await syncRawIn(existing.date, String(existing.item), user);

@@ -57,7 +57,7 @@ warehouseRouter.put('/', async (req, res) => {
   const { year, month } = parseIsoDate(body.date);
   const locked = await isMonthLocked(year, month);
   const decision = canWriteWarehouse(user, locked);
-  if (!decision.allowed) throw new AppError(locked ? 'LOCKED' : 'FORBIDDEN', decision.reason ?? 'Ruxsat yo‘q');
+  if (!decision.allowed) throw new AppError(locked ? 'LOCKED' : 'FORBIDDEN', decision.reason ?? 'Ruxsat yo‘q').withKey(decision.reasonKey ?? 'srv.perm.denied', decision.reasonParams);
   // The warehouse manager writes the raw-material intake only; a sales quantity in the request is left untouched.
   const productSale = canWriteProductSales(user) ? body.product_sale : {};
   await assertItemsExist(Object.keys(body.raw_in), Object.keys(productSale));
@@ -99,7 +99,7 @@ const openingsBody = z.object({ rawOpening: openingRecordSchema, productOpening:
 periodsRouter.put('/:year/:month/openings', requireSuperadmin, async (req, res) => {
   const { year, month } = parse(yearMonthSchema, req.params);
   const body = parse(openingsBody, req.body);
-  if (await isMonthLocked(year, month)) throw new AppError('LOCKED', "Bu oy yopilgan. Avval oyni oching");
+  if (await isMonthLocked(year, month)) throw new AppError('LOCKED', "Bu oy yopilgan. Avval oyni oching").withKey('srv.wh.monthLocked');
   await assertItemsExist(Object.keys(body.rawOpening), Object.keys(body.productOpening));
   const set: Record<string, number> = {};
   const unset: Record<string, ''> = {};

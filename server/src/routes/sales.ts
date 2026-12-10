@@ -67,7 +67,7 @@ async function assertWritable(user: SessionUser, date: string): Promise<{ year: 
   const { year, month } = parseIsoDate(date);
   const locked = await isMonthLocked(year, month);
   const decision = canWriteSales(user, locked);
-  if (!decision.allowed) throw new AppError(locked ? 'LOCKED' : 'FORBIDDEN', decision.reason ?? 'Ruxsat yo‘q');
+  if (!decision.allowed) throw new AppError(locked ? 'LOCKED' : 'FORBIDDEN', decision.reason ?? 'Ruxsat yo‘q').withKey(decision.reasonKey ?? 'srv.perm.denied', decision.reasonParams);
   return { year, month };
 }
 
@@ -86,7 +86,7 @@ const lookupsOf = (b: SaleBody): LookupValue[] => [
 
 async function loadView(id: string): Promise<SaleView> {
   const doc = await Sale.findById(id).lean();
-  if (!doc) throw new AppError('NOT_FOUND', 'Sotuv topilmadi');
+  if (!doc) throw new AppError('NOT_FOUND', 'Sotuv topilmadi').withKey('srv.nf.sale');
   return (await viewsOf([doc]))[0];
 }
 
@@ -201,12 +201,12 @@ salesRouter.put('/:id', async (req, res) => {
   const body = parse(saleBody, req.body);
   const user = currentUser(req);
   const existing = await Sale.findById(id);
-  if (!existing) throw new AppError('NOT_FOUND', 'Sotuv topilmadi');
-  if (existing.status === 'cancelled') throw new AppError('CONFLICT', "Bekor qilingan sotuvni o'zgartirib bo'lmaydi");
+  if (!existing) throw new AppError('NOT_FOUND', 'Sotuv topilmadi').withKey('srv.nf.sale');
+  if (existing.status === 'cancelled') throw new AppError('CONFLICT', "Bekor qilingan sotuvni o'zgartirib bo'lmaydi").withKey('srv.sale.cancelledEdit');
   await assertWritable(user, existing.date);
   const { year, month } = await assertWritable(user, body.date);
   if (year !== existing.year || month !== existing.month) {
-    throw new AppError('VALIDATION', "Sana boshqa oyga o'tkazilmaydi: sotuvni bekor qilib, yangisini kiriting");
+    throw new AppError('VALIDATION', "Sana boshqa oyga o'tkazilmaydi: sotuvni bekor qilib, yangisini kiriting").withKey('srv.sale.otherMonth');
   }
   const productIds = body.lines.map((l) => l.product);
   await assertItemsExist([], productIds);
@@ -225,8 +225,8 @@ salesRouter.post('/:id/cancel', async (req, res) => {
   const { id } = parse(idParams, req.params);
   const user = currentUser(req);
   const existing = await Sale.findById(id);
-  if (!existing) throw new AppError('NOT_FOUND', 'Sotuv topilmadi');
-  if (existing.status === 'cancelled') throw new AppError('CONFLICT', 'Sotuv allaqachon bekor qilingan');
+  if (!existing) throw new AppError('NOT_FOUND', 'Sotuv topilmadi').withKey('srv.nf.sale');
+  if (existing.status === 'cancelled') throw new AppError('CONFLICT', 'Sotuv allaqachon bekor qilingan').withKey('srv.sale.alreadyCancelled');
   await assertWritable(user, existing.date);
   existing.set({ status: 'cancelled', cancelledAt: new Date(), cancelledBy: new Types.ObjectId(user.id), updatedBy: new Types.ObjectId(user.id) });
   await existing.save();

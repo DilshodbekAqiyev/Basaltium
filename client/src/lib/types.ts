@@ -234,6 +234,9 @@ export interface ShiftReportDto {
   locked: boolean;
   canEdit: boolean;
   reason: string | null;
+  /** Translation key of `reason` (the server names it), with its {placeholders}. */
+  reasonKey: string | null;
+  reasonParams: Record<string, string | number> | null;
   raw_use: QtyMap;
   product_out: QtyMap;
   updatedAt: string | null;

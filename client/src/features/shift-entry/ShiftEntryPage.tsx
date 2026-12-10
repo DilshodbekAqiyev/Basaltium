@@ -6,7 +6,7 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { useAuth } from '@/features/auth/useAuth';
 import { useBrigades, useCatalog } from '@/hooks/useReference';
-import { useT } from '@/i18n/store';
+import { hasMessage, translateKey, useT } from '@/i18n/store';
 import { formatDateTime } from '@/lib/dates';
 import { addedBrigadeNote } from '@/lib/labels';
 import { isCoreBrigade, type ShiftReportDto } from '@/lib/types';
@@ -46,7 +46,9 @@ function ReportStatus({ report }: { report: ShiftReportDto }) {
         <Alert>
           <ShieldAlert />
           <AlertTitle>{t('entry.readOnly')}</AlertTitle>
-          <AlertDescription>{report.reason ?? t('entry.noEditRight')}</AlertDescription>
+          <AlertDescription>
+            {report.reasonKey && hasMessage(report.reasonKey) ? translateKey(report.reasonKey, report.reasonParams ?? undefined) : (report.reason ?? t('entry.noEditRight'))}
+          </AlertDescription>
         </Alert>
       )}
     </div>

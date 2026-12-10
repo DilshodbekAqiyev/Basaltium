@@ -160,7 +160,7 @@ export async function assertStock(date: string, wanted: Map<string, number>, rel
     const available = (row?.balance ?? 0) + (release.get(id) ?? 0);
     if (packs > available) short.push(`${row?.name ?? id}: omborda ${available} pachka, ${packs} pachka so'raldi`);
   }
-  if (short.length) throw new AppError('CONFLICT', `Omborda yetarli tayyor mahsulot yo'q. ${short.join('; ')}`);
+  if (short.length) throw new AppError('CONFLICT', `Omborda yetarli tayyor mahsulot yo'q. ${short.join('; ')}`).withKey('srv.sale.noStock', { items: short.join('; ') });
 }
 
 export interface LookupValue {

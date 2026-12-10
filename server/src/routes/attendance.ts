@@ -77,7 +77,7 @@ function resolveHours(status: AttendanceStatus, hours: number | null): number {
 
 export function assertCanWrite(user: SessionUser, brigade: number): void {
   const decision = canWriteAttendance(user, brigade);
-  if (!decision.allowed) throw new AppError('FORBIDDEN', decision.reason ?? "O'zgartirish taqiqlangan");
+  if (!decision.allowed) throw new AppError('FORBIDDEN', decision.reason ?? "O'zgartirish taqiqlangan").withKey(decision.reasonKey ?? 'srv.perm.denied', decision.reasonParams);
 }
 
 /** The workers of a brigade with their marks of one month; checks that the user may read that brigade. */
@@ -85,7 +85,7 @@ async function loadSheet(req: Request) {
   const user = currentUser(req);
   const query = parse(sheetQuery, req.query);
   const brigade = query.brigade ?? user.brigade ?? 1;
-  if (!canReadAttendance(user, brigade)) throw new AppError('FORBIDDEN', "Boshqa brigadaning tabelini ko'ra olmaysiz");
+  if (!canReadAttendance(user, brigade)) throw new AppError('FORBIDDEN', "Boshqa brigadaning tabelini ko'ra olmaysiz").withKey('srv.att.otherView');
 
   const days = daysInMonth(query.year, query.month);
   const first = isoDate(query.year, query.month, 1);
@@ -164,7 +164,7 @@ attendanceRouter.post('/workers', async (req, res) => {
   assertCanWrite(currentUser(req), body.brigade);
   await rememberPosition(body.position);
   const count = await AttendanceWorker.countDocuments({ brigade: body.brigade, active: true });
-  if (count >= MAX_WORKERS) throw new AppError('VALIDATION', `Brigadada ${MAX_WORKERS} tadan ortiq xodim bo'lishi mumkin emas`);
+  if (count >= MAX_WORKERS) throw new AppError('VALIDATION', `Brigadada ${MAX_WORKERS} tadan ortiq xodim bo'lishi mumkin emas`).withKey('srv.att.maxWorkers', { max: MAX_WORKERS });
   const last = await AttendanceWorker.findOne({ brigade: body.brigade }).sort({ order: -1 }).lean();
   const worker = await AttendanceWorker.create({ ...body, order: (last?.order ?? 0) + 1 });
   await audit(currentUser(req), 'create', 'attendance-worker', { brigade: body.brigade, fullName: body.fullName });
@@ -175,7 +175,7 @@ attendanceRouter.put('/workers/:id', async (req, res) => {
   const id = parse(objectIdSchema, req.params.id);
   const patch = parse(workerPatch, req.body);
   const worker = await AttendanceWorker.findById(id);
-  if (!worker) throw notFound('Xodim');
+  if (!worker) throw notFound('Xodim', 'srv.nf.worker');
   assertCanWrite(currentUser(req), worker.brigade);
   await rememberPosition(patch.position);
   worker.set(patch);
@@ -190,11 +190,11 @@ attendanceRouter.put('/marks', async (req, res) => {
   assertCanWrite(user, body.brigade);
 
   const today = localClock(new Date(), config.timeZone).date;
-  if (body.marks.some((m) => m.date > today)) throw new AppError('VALIDATION', "Kelajak sanasiga belgi qo'yib bo'lmaydi");
+  if (body.marks.some((m) => m.date > today)) throw new AppError('VALIDATION', "Kelajak sanasiga belgi qo'yib bo'lmaydi").withKey('srv.att.future');
 
   const ids = [...new Set(body.marks.map((m) => m.worker))];
   const found = await AttendanceWorker.countDocuments({ _id: { $in: ids }, brigade: body.brigade });
-  if (found !== ids.length) throw new AppError('VALIDATION', "Xodim bu brigadaga tegishli emas");
+  if (found !== ids.length) throw new AppError('VALIDATION', "Xodim bu brigadaga tegishli emas").withKey('srv.att.notInBrigade');
 
   const ops = body.marks.map((m) =>
     m.status === null

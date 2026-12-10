@@ -96,6 +96,7 @@ export const common = defineArea(
 
     'err.network': "Server bilan aloqa yo'q. Internetni tekshiring.",
     'err.badResponse': 'Kutilmagan server javobi ({status})',
+    'err.exportFailed': "Faylni yuklab bo'lmadi ({status})",
     'err.unknown': "Noma'lum xatolik",
     'err.signIn': 'Tizimga kiring',
     'err.sessionExpired': 'Sessiya tugagan, qayta kiring',
@@ -214,6 +215,7 @@ export const common = defineArea(
 
     'err.network': 'Нет связи с сервером. Проверьте интернет.',
     'err.badResponse': 'Неожиданный ответ сервера ({status})',
+    'err.exportFailed': 'Не удалось скачать файл ({status})',
     'err.unknown': 'Неизвестная ошибка',
     'err.signIn': 'Войдите в систему',
     'err.sessionExpired': 'Сессия истекла, войдите снова',
@@ -332,6 +334,7 @@ export const common = defineArea(
 
     'err.network': 'Cannot reach the server. Check your internet connection.',
     'err.badResponse': 'Unexpected server response ({status})',
+    'err.exportFailed': 'Could not download the file ({status})',
     'err.unknown': 'Unknown error',
     'err.signIn': 'Please sign in',
     'err.sessionExpired': 'Session expired, sign in again',

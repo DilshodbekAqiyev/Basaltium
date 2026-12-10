@@ -7,6 +7,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { useT } from '@/i18n/store';
 
 type MoveProps = {
   name: string;
@@ -16,12 +17,13 @@ type MoveProps = {
 };
 
 export function MoveButtons({ name, canUp, canDown, onMove }: MoveProps) {
+  const t = useT();
   return (
     <div className="flex flex-col">
-      <Button variant="ghost" size="icon-xs" aria-label={`${name}: yuqoriga`} disabled={!canUp} onClick={() => onMove(-1)}>
+      <Button variant="ghost" size="icon-xs" aria-label={t('cat.row.up', { name })} disabled={!canUp} onClick={() => onMove(-1)}>
         <ArrowUp />
       </Button>
-      <Button variant="ghost" size="icon-xs" aria-label={`${name}: pastga`} disabled={!canDown} onClick={() => onMove(1)}>
+      <Button variant="ghost" size="icon-xs" aria-label={t('cat.row.down', { name })} disabled={!canDown} onClick={() => onMove(1)}>
         <ArrowDown />
       </Button>
     </div>
@@ -37,23 +39,24 @@ type MenuProps = {
 };
 
 export function RowMenu({ name, active, onEdit, onToggleActive, onDelete }: MenuProps) {
+  const t = useT();
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon" aria-label={`${name}: amallar`}>
+        <Button variant="ghost" size="icon" aria-label={t('cat.row.actions', { name })}>
           <MoreHorizontal />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         <DropdownMenuItem onSelect={onEdit}>
-          <Pencil /> Tahrirlash
+          <Pencil /> {t('act.edit')}
         </DropdownMenuItem>
         <DropdownMenuItem onSelect={onToggleActive}>
-          <Power /> {active ? 'Nofaol qilish' : 'Faollashtirish'}
+          <Power /> {active ? t('cat.row.deactivate') : t('cat.row.activate')}
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem variant="destructive" onSelect={onDelete}>
-          <Trash2 /> O'chirish
+          <Trash2 /> {t('act.delete')}
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

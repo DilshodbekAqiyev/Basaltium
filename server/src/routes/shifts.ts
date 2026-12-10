@@ -137,6 +137,8 @@ async function buildShiftReport(user: SessionUser, ref: ShiftRef & { brigade: Br
     locked,
     canEdit: decision.allowed,
     reason: decision.reason,
+    reasonKey: decision.reasonKey ?? null,
+    reasonParams: decision.reasonParams ?? null,
     raw_use,
     product_out,
     updatedAt: latest ? ((latest as { updatedAt?: Date }).updatedAt?.toISOString() ?? null) : null,
@@ -149,7 +151,7 @@ shiftsRouter.get('/shift-reports', async (req, res) => {
   const user = currentUser(req);
   await assertBrigade(ref.brigade, { forWrite: false });
   if (!canReadShift(user, ref.brigade, openBrigades(await getSettings()))) {
-    throw new AppError('FORBIDDEN', "Bu brigadaning ma'lumotlarini ko'ra olmaysiz");
+    throw new AppError('FORBIDDEN', "Bu brigadaning ma'lumotlarini ko'ra olmaysiz").withKey('srv.shift.otherView');
   }
   ok(res, await buildShiftReport(user, ref));
 });
@@ -159,7 +161,7 @@ async function loadShiftSheet(user: SessionUser, ref: ShiftRef & { brigade: Brig
   await assertBrigade(ref.brigade, { forWrite: false });
   const settings = await getSettings();
   if (!canReadShift(user, ref.brigade, openBrigades(settings))) {
-    throw new AppError('FORBIDDEN', "Bu brigadaning ma'lumotlarini ko'ra olmaysiz");
+    throw new AppError('FORBIDDEN', "Bu brigadaning ma'lumotlarini ko'ra olmaysiz").withKey('srv.shift.otherView');
   }
   const [entries, raws, products] = await Promise.all([
     Entry.find({ date: ref.date, shift: ref.shift, brigade: ref.brigade, kind: { $in: BRIGADE_ENTRY_KINDS } }).lean(),
@@ -197,7 +199,7 @@ shiftsRouter.put('/shift-reports', async (req, res) => {
   const { year, month } = parseIsoDate(body.date);
   const [scheduled, locked] = await Promise.all([scheduledBrigade(body), isMonthLocked(year, month)]);
   const decision = canWriteShift({ user, target: body, scheduledBrigade: scheduled, monthLocked: locked, now: currentShift(new Date(), config.timeZone) });
-  if (!decision.allowed) throw new AppError(locked ? 'LOCKED' : 'FORBIDDEN', decision.reason ?? 'Ruxsat yo‘q');
+  if (!decision.allowed) throw new AppError(locked ? 'LOCKED' : 'FORBIDDEN', decision.reason ?? 'Ruxsat yo‘q').withKey(decision.reasonKey ?? 'srv.perm.denied', decision.reasonParams);
 
   // Test-only grades only on hidden added brigades' shifts: open brigades' figures are seen by others.
   const allowTestOnly = !openBrigades(await getSettings()).has(body.brigade);
@@ -225,7 +227,7 @@ export async function assertItemsExist(rawIds: string[], productIds: string[], o
     productIds.length ? Product.countDocuments({ _id: { $in: productIds }, ...productFilter }) : 0,
   ]);
   if (raws !== rawIds.length || products !== productIds.length) {
-    throw new AppError('VALIDATION', "Ro'yxatda yo'q xom ashyo yoki mahsulot yuborildi");
+    throw new AppError('VALIDATION', "Ro'yxatda yo'q xom ashyo yoki mahsulot yuborildi").withKey('srv.shift.unknownItem');
   }
 }
 
@@ -273,7 +275,7 @@ shiftsRouter.get('/shift-reports/list', async (req, res) => {
   const match: Record<string, unknown> = { year, month, kind: { $in: BRIGADE_ENTRY_KINDS } };
   const open = openBrigades(await getSettings());
   if (brigade) {
-    if (!canReadShift(user, brigade, open)) throw new AppError('FORBIDDEN', "Bu brigadaning ma'lumotlarini ko'ra olmaysiz");
+    if (!canReadShift(user, brigade, open)) throw new AppError('FORBIDDEN', "Bu brigadaning ma'lumotlarini ko'ra olmaysiz").withKey('srv.shift.otherView');
     match.brigade = brigade;
   } else if (user.role === 'brigadier') {
     // Same visibility as single shifts: open brigades see each other, a hidden one only itself.

@@ -38,7 +38,7 @@ const idParams = z.object({ id: objectIdSchema });
 // Everyone allowed in reads; only the owner and the superadmin change anything.
 sparesRouter.use((req, _res, next) => {
   if (req.method !== 'GET' && !canWriteSpares(currentUser(req))) {
-    throw new AppError('FORBIDDEN', "Ichki omborni faqat ombor egasi va admin o'zgartiradi");
+    throw new AppError('FORBIDDEN', "Ichki omborni faqat ombor egasi va admin o'zgartiradi").withKey('srv.spare.writeRole');
   }
   next();
 });
@@ -72,7 +72,7 @@ sparesRouter.get('/', async (req, res) => {
 
 async function assertNameFree(name: string, exceptId?: string): Promise<void> {
   const same = await SpareItem.findOne({ name }).collation(collation).lean();
-  if (same && String(same._id) !== exceptId) throw new AppError('CONFLICT', `"${name}" ro'yxatda allaqachon bor`);
+  if (same && String(same._id) !== exceptId) throw new AppError('CONFLICT', `"${name}" ro'yxatda allaqachon bor`).withKey('srv.spare.duplicate', { name });
 }
 
 sparesRouter.post('/items', async (req, res) => {
@@ -90,7 +90,7 @@ sparesRouter.put('/items/:id', async (req, res) => {
   const body = parse(itemBody, req.body);
   const user = currentUser(req);
   const item = await SpareItem.findById(id);
-  if (!item) throw new AppError('NOT_FOUND', 'Ehtiyot qism topilmadi');
+  if (!item) throw new AppError('NOT_FOUND', 'Ehtiyot qism topilmadi').withKey('srv.nf.spare');
   await assertNameFree(body.name, id);
   item.set({ name: body.name, unit: body.unit, active: body.active, updatedBy: new Types.ObjectId(user.id) });
   await item.save();
@@ -99,7 +99,7 @@ sparesRouter.put('/items/:id', async (req, res) => {
 });
 
 async function assertItemExists(id: string): Promise<void> {
-  if (!(await SpareItem.exists({ _id: id }))) throw new AppError('NOT_FOUND', 'Ehtiyot qism topilmadi');
+  if (!(await SpareItem.exists({ _id: id }))) throw new AppError('NOT_FOUND', 'Ehtiyot qism topilmadi').withKey('srv.nf.spare');
 }
 
 sparesRouter.post('/moves', async (req, res) => {
@@ -119,8 +119,8 @@ sparesRouter.put('/moves/:id', async (req, res) => {
   const body = parse(moveBody, req.body);
   const user = currentUser(req);
   const move = await SpareMove.findById(id);
-  if (!move) throw new AppError('NOT_FOUND', 'Yozuv topilmadi');
-  if (String(move.item) !== body.item) throw new AppError('VALIDATION', "Yozuvning ehtiyot qismini o'zgartirib bo'lmaydi: o'chirib, yangisini kiriting");
+  if (!move) throw new AppError('NOT_FOUND', 'Yozuv topilmadi').withKey('srv.nf.move');
+  if (String(move.item) !== body.item) throw new AppError('VALIDATION', "Yozuvning ehtiyot qismini o'zgartirib bo'lmaydi: o'chirib, yangisini kiriting").withKey('srv.spare.itemChange');
   const qty = roundQty(body.qty);
   await assertBalanceHolds(move.item, { removeId: id, add: { date: body.date, kind: body.kind, qty } });
   move.set({ date: body.date, kind: body.kind, qty, party: body.party, note: body.note, updatedBy: new Types.ObjectId(user.id) });
@@ -133,7 +133,7 @@ sparesRouter.delete('/moves/:id', async (req, res) => {
   const { id } = parse(idParams, req.params);
   const user = currentUser(req);
   const move = await SpareMove.findById(id);
-  if (!move) throw new AppError('NOT_FOUND', 'Yozuv topilmadi');
+  if (!move) throw new AppError('NOT_FOUND', 'Yozuv topilmadi').withKey('srv.nf.move');
   await assertBalanceHolds(move.item, { removeId: id });
   await move.deleteOne();
   const { year, month } = parseIsoDate(move.date);

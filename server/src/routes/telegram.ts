@@ -28,7 +28,7 @@ import { brigadeNumberSchema, objectIdSchema } from './schemas.js';
 const MAX_MESSAGE_CHARS = 1_000;
 
 function requireBot(): void {
-  if (!telegramEnabled()) throw new AppError('VALIDATION', 'Telegram bot hali sozlanmagan');
+  if (!telegramEnabled()) throw new AppError('VALIDATION', 'Telegram bot hali sozlanmagan').withKey('srv.tg.notConfigured');
 }
 
 /** Compares two secrets without leaking where they differ. */
@@ -40,7 +40,7 @@ function sameSecret(given: string, expected: string): boolean {
 export const telegramPublicRouter = Router();
 
 telegramPublicRouter.post('/webhook', async (req, res) => {
-  if (!isWebhookSecret(req.headers['x-telegram-bot-api-secret-token'])) throw new AppError('FORBIDDEN', "Ruxsat yo'q");
+  if (!isWebhookSecret(req.headers['x-telegram-bot-api-secret-token'])) throw new AppError('FORBIDDEN', "Ruxsat yo'q").withKey('srv.tg.forbidden');
   try {
     await handleUpdate(req.body);
   } catch (error) {
@@ -53,8 +53,8 @@ telegramPublicRouter.post('/webhook', async (req, res) => {
 /** Vercel Cron authenticates with `Authorization: Bearer <CRON_SECRET>`. */
 function requireCron(req: Request): void {
   const secret = config.cronSecret;
-  if (!secret) throw new AppError('FORBIDDEN', 'Cron sozlanmagan');
-  if (!sameSecret(req.headers.authorization ?? '', `Bearer ${secret}`)) throw new AppError('FORBIDDEN', "Ruxsat yo'q");
+  if (!secret) throw new AppError('FORBIDDEN', 'Cron sozlanmagan').withKey('srv.tg.cronNotConfigured');
+  if (!sameSecret(req.headers.authorization ?? '', `Bearer ${secret}`)) throw new AppError('FORBIDDEN', "Ruxsat yo'q").withKey('srv.tg.forbidden');
 }
 
 /** Called by Vercel Cron after each shift ends. */
@@ -115,7 +115,7 @@ telegramRouter.post('/test', requireSuperadmin, async (req, res) => {
 /** A worker of a brigade the signed-in user may edit (its own brigadier, or the superadmin). */
 async function writableWorker(req: Request) {
   const worker = await AttendanceWorker.findById(parse(objectIdSchema, req.params.id));
-  if (!worker) throw notFound('Xodim');
+  if (!worker) throw notFound('Xodim', 'srv.nf.worker');
   assertCanWrite(currentUser(req), worker.brigade);
   return worker;
 }

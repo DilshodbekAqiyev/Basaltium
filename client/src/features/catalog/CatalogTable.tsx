@@ -5,6 +5,7 @@ import { EmptyState } from '@/components/common/States';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { useT } from '@/i18n/store';
 import { errorMessage } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import { useDeleteItem, useReorderItems, useUpdateItem, type CatalogKind } from './api';
@@ -28,6 +29,7 @@ type Props<T extends CatalogItem> = {
 };
 
 export function CatalogTable<T extends CatalogItem>({ kind, items, sectionLabels, headers, renderCells, renderMeta, onEdit }: Props<T>) {
+  const t = useT();
   const [toDelete, setToDelete] = useState<T | null>(null);
   const reorder = useReorderItems(kind);
   const update = useUpdateItem(kind);
@@ -44,7 +46,7 @@ export function CatalogTable<T extends CatalogItem>({ kind, items, sectionLabels
     update.mutate(
       { id: item.id, patch: { active: !item.active } },
       {
-        onSuccess: () => toast.success(item.active ? 'Nofaol qilindi' : 'Faollashtirildi'),
+        onSuccess: () => toast.success(item.active ? t('cat.tbl.deactivated') : t('cat.tbl.activated')),
         onError: (error) => toast.error(errorMessage(error)),
       },
     );
@@ -53,13 +55,13 @@ export function CatalogTable<T extends CatalogItem>({ kind, items, sectionLabels
   const confirmDelete = () => {
     if (!toDelete) return;
     remove.mutate(toDelete.id, {
-      onSuccess: () => toast.success("O'chirildi (yozuvlar bo'lsa, nofaol qilinadi)"),
+      onSuccess: () => toast.success(t('cat.tbl.deleted')),
       onError: (error) => toast.error(errorMessage(error)),
     });
     setToDelete(null);
   };
 
-  if (items.length === 0) return <EmptyState title="Ro'yxat bo'sh" description="Yangi pozitsiya qo'shing." />;
+  if (items.length === 0) return <EmptyState title={t('cat.tbl.emptyTitle')} description={t('cat.tbl.emptyDesc')} />;
 
   return (
     <Card className="py-0">
@@ -67,16 +69,16 @@ export function CatalogTable<T extends CatalogItem>({ kind, items, sectionLabels
         <TableHeader>
           <TableRow>
             <TableHead className="w-10 pl-3">
-              <span className="sr-only">Tartib</span>
+              <span className="sr-only">{t('cat.tbl.order')}</span>
             </TableHead>
-            <TableHead>Nomi</TableHead>
+            <TableHead>{t('cat.tbl.name')}</TableHead>
             {headers.map((h) => (
               <TableHead key={h.label} className={h.className}>
                 {h.label}
               </TableHead>
             ))}
             <TableHead className="w-12 pr-3">
-              <span className="sr-only">Amallar</span>
+              <span className="sr-only">{t('cat.tbl.actions')}</span>
             </TableHead>
           </TableRow>
         </TableHeader>
@@ -106,8 +108,8 @@ export function CatalogTable<T extends CatalogItem>({ kind, items, sectionLabels
                     <span className="line-clamp-2">{item.name}</span>
                   </button>
                   <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-                    {!item.active && <Badge variant="outline">Nofaol</Badge>}
-                    {'testOnly' in item && item.testOnly === true && <Badge variant="outline">test</Badge>}
+                    {!item.active && <Badge variant="outline">{t('cat.tbl.inactive')}</Badge>}
+                    {'testOnly' in item && item.testOnly === true && <Badge variant="outline">{t('cat.tbl.test')}</Badge>}
                     {renderMeta(item)}
                   </div>
                 </TableCell>
@@ -124,9 +126,9 @@ export function CatalogTable<T extends CatalogItem>({ kind, items, sectionLabels
       <ConfirmDialog
         open={toDelete !== null}
         onOpenChange={(open) => !open && setToDelete(null)}
-        title="O'chirishni tasdiqlang"
-        description={`"${toDelete?.name ?? ''}" o'chiriladi. Agar u bo'yicha yozuvlar mavjud bo'lsa, faqat nofaol qilinadi.`}
-        confirmLabel="O'chirish"
+        title={t('cat.tbl.deleteTitle')}
+        description={t('cat.tbl.deleteDesc', { name: toDelete?.name ?? '' })}
+        confirmLabel={t('act.delete')}
         isDestructive
         onConfirm={confirmDelete}
       />

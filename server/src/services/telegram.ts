@@ -162,7 +162,7 @@ async function createToken(kind: TelegramTokenKind, ref: string | null, info = '
 
 async function requireUsername(): Promise<string> {
   const username = await botUsername();
-  if (!username) throw new AppError('VALIDATION', 'Telegram bot sozlanmagan');
+  if (!username) throw new AppError('VALIDATION', 'Telegram bot sozlanmagan').withKey('srv.tg.notConfigured');
   return username;
 }
 
@@ -286,7 +286,7 @@ const MAX_PENDING_LOGINS = 500;
 export async function startLogin(info: string): Promise<{ token: string; url: string }> {
   const username = await requireUsername();
   if ((await TelegramToken.countDocuments({ kind: 'login' })) >= MAX_PENDING_LOGINS) {
-    throw new AppError('RATE_LIMITED', "Juda ko'p urinish. Birozdan so'ng qayta urinib ko'ring");
+    throw new AppError('RATE_LIMITED', "Juda ko'p urinish. Birozdan so'ng qayta urinib ko'ring").withKey('srv.tg.rateLimited');
   }
   const token = await createToken('login', null, info.slice(0, 200));
   return { token, url: `https://t.me/${username}?start=${PAYLOAD_PREFIX.login}${token}` };

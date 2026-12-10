@@ -162,7 +162,7 @@ export async function saveSettings(input: SettingsInput): Promise<SettingsDto> {
     // History and accounts must keep their brigade: such a brigade can only be deactivated.
     const [hasEntries, hasUsers] = await Promise.all([Entry.exists({ brigade: brigade.number }), User.exists({ brigade: brigade.number })]);
     if (hasEntries || hasUsers) {
-      throw new AppError('CONFLICT', `${brigade.name}: ma'lumot yoki foydalanuvchi bor, o'chirish o'rniga nofaol qiling`);
+      throw new AppError('CONFLICT', `${brigade.name}: ma'lumot yoki foydalanuvchi bor, o'chirish o'rniga nofaol qiling`).withKey('srv.set.inUse', { name: brigade.name });
     }
   }
   const { revision, ...data } = input;
@@ -206,13 +206,13 @@ async function promoteGradesOfShownBrigades(before: SettingsDto, after: { number
 }
 
 function staleSettings(): AppError {
-  return new AppError('CONFLICT', "Sozlamalar boshqa admin tomonidan o'zgartirilgan, sahifani yangilang");
+  return new AppError('CONFLICT', "Sozlamalar boshqa admin tomonidan o'zgartirilgan, sahifani yangilang").withKey('srv.set.conflict');
 }
 
 /** Throws unless the brigade is configured (and, for writes, active). */
 export async function assertBrigade(brigade: number, options: { forWrite: boolean }): Promise<BrigadeSettings> {
   const found = (await getSettings()).brigades.find((b) => b.number === brigade);
-  if (!found) throw new AppError('VALIDATION', `${brigade}-brigada sozlamalarda yo'q`);
-  if (options.forWrite && !found.active) throw new AppError('CONFLICT', `${found.name} nofaol`);
+  if (!found) throw new AppError('VALIDATION', `${brigade}-brigada sozlamalarda yo'q`).withKey('srv.set.noBrigade', { brigade });
+  if (options.forWrite && !found.active) throw new AppError('CONFLICT', `${found.name} nofaol`).withKey('srv.set.inactive', { name: found.name });
   return found;
 }

@@ -34,7 +34,7 @@ export async function assertBalanceHolds(item: Types.ObjectId | string, change: 
   const date = firstNegativeDate(moves);
   if (!date) return;
   const info = await SpareItem.findById(item, { name: 1, unit: 1 }).lean();
-  throw new AppError('CONFLICT', `Qoldiq minusga tushadi (${date}): ${info?.name ?? 'ehtiyot qism'} omborda yetarli emas`);
+  throw new AppError('CONFLICT', `Qoldiq minusga tushadi (${date}): ${info?.name ?? 'ehtiyot qism'} omborda yetarli emas`).withKey('srv.spare.negative', { date, name: info?.name ?? 'ehtiyot qism' });
 }
 
 export interface SpareItemView {

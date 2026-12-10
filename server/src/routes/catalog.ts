@@ -101,7 +101,7 @@ async function assertAllocationCapacity(excludeId: string | null): Promise<void>
   const filter = excludeId ? { allocate: true, active: true, _id: { $ne: excludeId } } : { allocate: true, active: true };
   const count = await RawMaterial.countDocuments(filter);
   if (count >= MAX_ALLOCATION_COLUMNS) {
-    throw new AppError('CONFLICT', `Mahsulotlar varag'ida ko'pi bilan ${MAX_ALLOCATION_COLUMNS} ta xom ashyo ustuni bo'ladi`);
+    throw new AppError('CONFLICT', `Mahsulotlar varag'ida ko'pi bilan ${MAX_ALLOCATION_COLUMNS} ta xom ashyo ustuni bo'ladi`).withKey('srv.cat.maxAlloc', { max: MAX_ALLOCATION_COLUMNS });
   }
 }
 
@@ -123,7 +123,7 @@ catalogRouter.patch('/raws/:id', requireSuperadmin, async (req, res) => {
   const id = parse(objectIdSchema, req.params.id);
   const body = parse(rawPatchSchema, req.body);
   const current = await RawMaterial.findById(id).lean();
-  if (!current) throw notFound('Xom ashyo');
+  if (!current) throw notFound('Xom ashyo', 'srv.nf.raw');
   const willAllocate = (body.allocate ?? current.allocate) && (body.active ?? current.active);
   if (willAllocate && !(current.allocate && current.active)) await assertAllocationCapacity(id);
   const doc = await RawMaterial.findByIdAndUpdate(id, { $set: stripUndefined(body) }, { new: true, runValidators: true }).lean();
@@ -144,9 +144,9 @@ const normsSchema = z.object({
 
 catalogRouter.put('/raws/norms', requireSuperadmin, async (req, res) => {
   const { norms } = parse(normsSchema, req.body);
-  if (new Set(norms.map((n) => n.id)).size !== norms.length) throw new AppError('VALIDATION', 'Xom ashyo takrorlandi');
+  if (new Set(norms.map((n) => n.id)).size !== norms.length) throw new AppError('VALIDATION', 'Xom ashyo takrorlandi').withKey('srv.cat.rawDup');
   const found = await RawMaterial.countDocuments({ _id: { $in: norms.map((n) => n.id) } });
-  if (found !== norms.length) throw notFound('Xom ashyo');
+  if (found !== norms.length) throw notFound('Xom ashyo', 'srv.nf.raw');
   await RawMaterial.bulkWrite(norms.map(({ id, norm, unit }) => ({ updateOne: { filter: { _id: id }, update: { $set: unit === undefined ? { norm } : { norm, unit } } } } )));
   await audit(currentUser(req), 'update_norms', 'raw_material', { norms });
   ok(res, await listRaws());
@@ -199,7 +199,7 @@ catalogRouter.patch('/products/:id', requireSuperadmin, async (req, res) => {
   const id = parse(objectIdSchema, req.params.id);
   const body = parse(productPatchSchema, req.body);
   const doc = await Product.findByIdAndUpdate(id, { $set: stripUndefined(body) }, { new: true, runValidators: true }).lean();
-  if (!doc) throw notFound('Mahsulot');
+  if (!doc) throw notFound('Mahsulot', 'srv.nf.product');
   await audit(currentUser(req), 'update', 'product', { id, changes: body });
   ok(res, productToDto(doc));
 });
@@ -214,7 +214,7 @@ async function removeItem(req: Request, res: Parameters<typeof ok>[0], kind: 'ra
   const id = parse(objectIdSchema, req.params.id);
   const model = (kind === 'raw' ? RawMaterial : Product) as unknown as Model<{ active: boolean; name: string }>;
   const doc = await model.findById(id).lean();
-  if (!doc) throw notFound(kind === 'raw' ? 'Xom ashyo' : 'Mahsulot');
+  if (!doc) throw notFound(kind === 'raw' ? 'Xom ashyo' : 'Mahsulot', kind === 'raw' ? 'srv.nf.raw' : 'srv.nf.product');
   const used = await Entry.exists({ item: id });
   if (used) {
     // History must keep its item: deactivate instead of deleting.

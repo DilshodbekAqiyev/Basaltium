@@ -59,8 +59,8 @@ export function parse<T>(schema: ZodType<T>, input: unknown): T {
   return result.data;
 }
 
-export function notFound(what = "Ma'lumot"): AppError {
-  return new AppError('NOT_FOUND', `${what} topilmadi`);
+export function notFound(what = "Ma'lumot", key = 'srv.nf.generic'): AppError {
+  return new AppError('NOT_FOUND', `${what} topilmadi`).withKey(key);
 }
 
 // Express 5 forwards rejected promises from async handlers here.
