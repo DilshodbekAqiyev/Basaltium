@@ -4,12 +4,13 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Textarea } from '@/components/ui/textarea';
+import { useT, type MessageKey } from '@/i18n/store';
 import { errorMessage } from '@/lib/api';
 import type { BrigadeNumber } from '@/lib/types';
 import { useNotifyWorkers } from './api';
 
 const MAX_LENGTH = 1000;
-const PRESETS = ['Ertaga smenaga chiqasiz.', 'Smena boshlanishiga 30 daqiqa qoldi.', 'Iltimos, bugun ishga kechikmang.'];
+const PRESETS: MessageKey[] = ['ntf.preset1', 'ntf.preset2', 'ntf.preset3'];
 
 type Props = {
   brigade: BrigadeNumber;
@@ -21,6 +22,7 @@ type Props = {
 
 /** A brigadier's message to the workers of the own brigade, delivered by the Telegram bot. */
 export function NotifyDialog({ brigade, linked, total, onOpenChange }: Props) {
+  const t = useT();
   const [text, setText] = useState('');
   const notify = useNotifyWorkers(brigade);
   const canSend = linked > 0 && text.trim() !== '' && !notify.isPending;
@@ -28,7 +30,7 @@ export function NotifyDialog({ brigade, linked, total, onOpenChange }: Props) {
   const send = () =>
     notify.mutate(text.trim(), {
       onSuccess: (result) => {
-        toast.success(`${result.sent} ta xodimga yuborildi${result.failed ? `, ${result.failed} tasiga yetmadi` : ''}`);
+        toast.success(result.failed ? t('ntf.sentFailed', { sent: result.sent, failed: result.failed }) : t('ntf.sent', { sent: result.sent }));
         onOpenChange(false);
       },
       onError: (error) => toast.error(errorMessage(error)),
@@ -38,24 +40,22 @@ export function NotifyDialog({ brigade, linked, total, onOpenChange }: Props) {
     <Dialog open onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>{brigade}-brigada xodimlariga xabar</DialogTitle>
-          <DialogDescription>
-            Telegram botga ulangan xodimlar: {linked} / {total}. Xodimni ulash uchun uning kartasidan havola oling.
-          </DialogDescription>
+          <DialogTitle>{t('ntf.title', { number: brigade })}</DialogTitle>
+          <DialogDescription>{t('ntf.description', { linked, total })}</DialogDescription>
         </DialogHeader>
         <div className="space-y-3">
           <div className="flex flex-wrap gap-1.5">
             {PRESETS.map((preset) => (
-              <Button key={preset} type="button" variant="outline" size="sm" className="h-8 text-xs" onClick={() => setText(preset)}>
-                {preset}
+              <Button key={preset} type="button" variant="outline" size="sm" className="h-8 text-xs" onClick={() => setText(t(preset))}>
+                {t(preset)}
               </Button>
             ))}
           </div>
           <Textarea
-            aria-label="Xabar matni"
+            aria-label={t('ntf.textAria')}
             rows={4}
             maxLength={MAX_LENGTH}
-            placeholder="Xabar matnini yozing"
+            placeholder={t('ntf.placeholder')}
             value={text}
             onChange={(e) => setText(e.target.value)}
             autoFocus
@@ -63,11 +63,11 @@ export function NotifyDialog({ brigade, linked, total, onOpenChange }: Props) {
         </div>
         <DialogFooter className="mt-2 gap-2">
           <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-            Bekor qilish
+            {t('common.cancel')}
           </Button>
           <Button type="button" disabled={!canSend} onClick={send}>
             {notify.isPending ? <Loader2 className="animate-spin" /> : <Send />}
-            Yuborish
+            {t('ntf.send')}
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { useUsers } from '@/features/users/api';
+import { useT } from '@/i18n/store';
 import { addedBrigadeNote, brigadeStyle } from '@/lib/labels';
 import type { BrigadeSettings } from '@/lib/types';
 import { cn } from '@/lib/utils';
@@ -24,6 +25,7 @@ function nextBrigadeNumber(brigades: BrigadeSettings[]): number {
 }
 
 export function BrigadesCard({ brigades, onChange }: Props) {
+  const t = useT();
   const [selected, setSelected] = useState<number>(brigades[0]?.number ?? 1);
   const users = useUsers();
   const current = brigades.find((b) => b.number === selected) ?? brigades[0];
@@ -39,7 +41,7 @@ export function BrigadesCard({ brigades, onChange }: Props) {
   const addBrigade = () => {
     const number = nextBrigadeNumber(brigades);
     setSelected(number);
-    onChange([...brigades, { number, name: `${number}-brigada`, brigadierName: '', code: 'Т', active: true, showInReports: false, showInDashboard: false, test: true }]);
+    onChange([...brigades, { number, name: t('brigade.number', { number }), brigadierName: '', code: 'Т', active: true, showInReports: false, showInDashboard: false, test: true }]);
   };
 
   // The server refuses to remove a brigade that has entries or users; it can be deactivated instead.
@@ -52,57 +54,52 @@ export function BrigadesCard({ brigades, onChange }: Props) {
     <Card>
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
-          <Users className="size-4 text-primary" aria-hidden /> Brigadalar
+          <Users className="size-4 text-primary" aria-hidden /> {t('set.br.title')}
         </CardTitle>
-        <CardDescription>
-          Harf brigadir ismining birinchi harfidan avtomatik olinadi va Excel hisobotida brigada ustunlari sarlavhasi bo'ladi (masalan Д, Ж,
-          У, О). Kerak bo'lsa qo'lda o'zgartiring. Qo'shilgan brigadalar Excel hisobotiga, ombor qoldig'iga va asosiy jamiga hech qachon
-          kirmaydi. Har bir brigada uchun oylik hisobot va dashboardda ko'rinishini alohida tanlang. 1–4 brigadani yashirsangiz, faqat
-          ustun va kartalar yashiriladi: jami, ombor va Excel o'zgarmaydi.
-        </CardDescription>
+        <CardDescription>{t('set.br.description')}</CardDescription>
       </CardHeader>
       <CardContent className="grid gap-4 md:grid-cols-2">
         <div className="flex flex-wrap items-center gap-2 md:col-span-2">
           <Select value={String(current?.number ?? '')} onValueChange={(v) => setSelected(Number(v))}>
-            <SelectTrigger aria-label="Brigadani tanlang" className="h-10 w-full sm:w-80">
+            <SelectTrigger aria-label={t('set.br.pick')} className="h-10 w-full sm:w-80">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
               {brigades.map((b) => (
                 <SelectItem key={b.number} value={String(b.number)}>
-                  {b.name || `${b.number}-brigada`}
-                  {b.test ? " (qo'shimcha)" : ''}
-                  {b.active ? '' : ' · nofaol'}
+                  {b.name || t('brigade.number', { number: b.number })}
+                  {b.test ? t('set.br.extra') : ''}
+                  {b.active ? '' : t('set.br.inactive')}
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
           <Button type="button" variant="outline" className="h-10" onClick={addBrigade}>
-            <Plus aria-hidden /> Qo'lda qo'shish
+            <Plus aria-hidden /> {t('set.br.addManual')}
           </Button>
         </div>
         {[current].filter((b): b is BrigadeSettings => Boolean(b)).map((b) => (
           <fieldset key={b.number} className={cn('grid gap-3 rounded-xl border p-3 md:col-span-2', b.test && 'border-dashed', b.test && !b.active && 'opacity-70')}>
             <legend className="flex flex-wrap items-center gap-2 px-1 text-sm font-semibold">
               <span className={cn('size-2.5 rounded-full', brigadeStyle(b.number).dot)} aria-hidden />
-              {b.number}-brigada
+              {t('brigade.number', { number: b.number })}
               {b.test && (
                 <Badge variant="outline" className="font-normal">
                   {b.showInReports ? <Eye aria-hidden /> : <EyeOff aria-hidden />} {addedBrigadeNote(b.showInReports)}
                 </Badge>
               )}
             </legend>
-            <Field id={`b${b.number}-name`} label="Nomi">
+            <Field id={`b${b.number}-name`} label={t('set.br.name')}>
               <Input id={`b${b.number}-name`} className="h-10" value={b.name} onChange={(e) => patch(b.number, { name: e.target.value })} />
             </Field>
             {brigadiersOf(b.number).length > 0 && (
-              <Field id={`b${b.number}-user`} label="Brigadir foydalanuvchisi" help="Tanlansa, uning F.I.Sh. brigadir nomiga o'tadi">
+              <Field id={`b${b.number}-user`} label={t('set.br.user')} help={t('set.br.userHelp')}>
                 <Select value={brigadiersOf(b.number).find((u) => u.fullName === b.brigadierName)?.id ?? ''} onValueChange={(id) => {
                   const user = brigadiersOf(b.number).find((u) => u.id === id);
                   if (user) takeName(b, user.fullName);
                 }}>
                   <SelectTrigger id={`b${b.number}-user`} className="h-10 w-full">
-                    <SelectValue placeholder="Foydalanuvchini tanlang" />
+                    <SelectValue placeholder={t('set.br.userPick')} />
                   </SelectTrigger>
                   <SelectContent>
                     {brigadiersOf(b.number).map((u) => (
@@ -115,7 +112,7 @@ export function BrigadesCard({ brigades, onChange }: Props) {
               </Field>
             )}
             <div className="grid grid-cols-[1fr_5rem] gap-3">
-              <Field id={`b${b.number}-brigadier`} label="Brigadir F.I.Sh.">
+              <Field id={`b${b.number}-brigadier`} label={t('set.br.brigadier')}>
                 <Input
                   id={`b${b.number}-brigadier`}
                   className="h-10"
@@ -123,7 +120,7 @@ export function BrigadesCard({ brigades, onChange }: Props) {
                   onChange={(e) => patch(b.number, { brigadierName: e.target.value, code: nextCode(b.brigadierName, e.target.value, b.code) })}
                 />
               </Field>
-              <Field id={`b${b.number}-code`} label="Harf">
+              <Field id={`b${b.number}-code`} label={t('set.br.code')}>
                 <Input
                   id={`b${b.number}-code`}
                   className="h-10 text-center font-semibold uppercase"
@@ -136,21 +133,21 @@ export function BrigadesCard({ brigades, onChange }: Props) {
             <div className="grid gap-2">
               <label htmlFor={`b${b.number}-show`} className="flex items-center gap-2 text-sm">
                 <Switch id={`b${b.number}-show`} checked={b.showInReports} onCheckedChange={(showInReports) => patch(b.number, { showInReports })} />
-                {b.showInReports ? "Oylik hisobotda ko'rsatiladi" : "Oylik hisobotda yashirin"}
+                {b.showInReports ? t('set.br.showReports') : t('set.br.hideReports')}
               </label>
               <label htmlFor={`b${b.number}-dash`} className="flex items-center gap-2 text-sm">
                 <Switch id={`b${b.number}-dash`} checked={b.showInDashboard} onCheckedChange={(showInDashboard) => patch(b.number, { showInDashboard })} />
-                {b.showInDashboard ? "Dashboardda ko'rsatiladi" : 'Dashboardda yashirin'}
+                {b.showInDashboard ? t('set.br.showDash') : t('set.br.hideDash')}
               </label>
             </div>
             {b.test && (
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <label htmlFor={`b${b.number}-active`} className="flex items-center gap-2 text-sm">
                   <Switch id={`b${b.number}-active`} checked={b.active} onCheckedChange={(active) => patch(b.number, { active })} />
-                  {b.active ? 'Faol' : 'Nofaol (yangi kiritish yopiq)'}
+                  {b.active ? t('usr.active') : t('set.br.inactiveHelp')}
                 </label>
                 <Button type="button" variant="ghost" size="sm" className="text-destructive" onClick={() => remove(b.number)}>
-                  <Trash2 aria-hidden /> O'chirish
+                  <Trash2 aria-hidden /> {t('act.delete')}
                 </Button>
               </div>
             )}

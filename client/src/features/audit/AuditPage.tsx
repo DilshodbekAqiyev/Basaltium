@@ -4,6 +4,7 @@ import { EmptyState, ErrorState, TableSkeleton } from '@/components/common/State
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { useT } from '@/i18n/store';
 import { formatDateTime } from '@/lib/dates';
 import { useAudit } from './api';
 
@@ -18,25 +19,26 @@ function detailsText(details: unknown): string {
 }
 
 export default function AuditPage() {
+  const t = useT();
   const { data, isLoading, error, refetch, fetchNextPage, hasNextPage, isFetchingNextPage } = useAudit();
   const entries = data?.pages.flat() ?? [];
 
   return (
     <div>
-      <PageHeader title="Audit" description="Tizimdagi so'nggi o'zgarishlar jurnali" />
+      <PageHeader title={t('audit.title')} description={t('audit.description')} />
       {isLoading && <TableSkeleton rows={10} cols={4} />}
       {error && <ErrorState error={error} onRetry={() => void refetch()} />}
-      {data && entries.length === 0 && <EmptyState icon={ScrollText} title="Jurnal bo'sh" />}
+      {data && entries.length === 0 && <EmptyState icon={ScrollText} title={t('audit.empty')} />}
       {entries.length > 0 && (
         <Card className="py-0">
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead className="pl-4">Vaqt</TableHead>
-                <TableHead>Foydalanuvchi</TableHead>
-                <TableHead>Amal</TableHead>
-                <TableHead>Obyekt</TableHead>
-                <TableHead className="pr-4">Tafsilotlar</TableHead>
+                <TableHead className="pl-4">{t('audit.colTime')}</TableHead>
+                <TableHead>{t('usr.user')}</TableHead>
+                <TableHead>{t('audit.colAction')}</TableHead>
+                <TableHead>{t('audit.colEntity')}</TableHead>
+                <TableHead className="pr-4">{t('audit.colDetails')}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -66,7 +68,7 @@ export default function AuditPage() {
         <div className="mt-4 flex justify-center">
           <Button variant="outline" onClick={() => void fetchNextPage()} disabled={isFetchingNextPage}>
             {isFetchingNextPage && <Loader2 className="animate-spin" />}
-            Yana yuklash
+            {t('audit.loadMore')}
           </Button>
         </div>
       )}

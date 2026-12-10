@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { useT } from '@/i18n/store';
 import { errorMessage } from '@/lib/api';
 import { useTelegramStatus, useWorkerInvite, useWorkerUnlink } from '@/features/telegram/api';
 import type { AttendanceWorkerDto, BrigadeNumber } from '@/lib/types';
@@ -22,6 +23,7 @@ type Props = {
 };
 
 export function WorkerDialog({ brigade, worker, onOpenChange }: Props) {
+  const t = useT();
   const [fullName, setFullName] = useState(worker?.fullName ?? '');
   const { data: positions = [] } = usePositions();
   // A worker's own position stays selectable even before the list loads or when it was typed by hand elsewhere.
@@ -42,7 +44,7 @@ export function WorkerDialog({ brigade, worker, onOpenChange }: Props) {
 
   const options = {
     onSuccess: () => {
-      toast.success(worker ? "Xodim ma'lumoti saqlandi" : "Xodim qo'shildi");
+      toast.success(worker ? t('att.worker.saved') : t('att.worker.added'));
       onOpenChange(false);
     },
     onError: (error: unknown) => toast.error(errorMessage(error)),
@@ -59,7 +61,7 @@ export function WorkerDialog({ brigade, worker, onOpenChange }: Props) {
     if (!worker) return;
     update.mutate(
       { id: worker.id, patch: { active: false } },
-      { ...options, onSuccess: () => { toast.success("Xodim ro'yxatdan chiqarildi (oldingi oylar saqlanadi)"); onOpenChange(false); } },
+      { ...options, onSuccess: () => { toast.success(t('att.worker.removed')); onOpenChange(false); } },
     );
   };
 
@@ -67,8 +69,8 @@ export function WorkerDialog({ brigade, worker, onOpenChange }: Props) {
     <Dialog open onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>{worker ? "Xodimni o'zgartirish" : "Xodim qo'shish"}</DialogTitle>
-          {!worker && <DialogDescription>Xodim {brigade}-brigadaning ish odamlariga qo'shiladi.</DialogDescription>}
+          <DialogTitle>{worker ? t('att.editWorker') : t('att.addWorker')}</DialogTitle>
+          {!worker && <DialogDescription>{t('att.worker.description', { number: brigade })}</DialogDescription>}
         </DialogHeader>
         <form
           className="space-y-3"
@@ -77,13 +79,13 @@ export function WorkerDialog({ brigade, worker, onOpenChange }: Props) {
             submit();
           }}
         >
-          <Field id="w-name" label="F.I.O">
+          <Field id="w-name" label={t('att.worker.name')}>
             <Input id="w-name" className="h-10" value={fullName} onChange={(e) => setFullName(e.target.value)} maxLength={120} autoFocus />
           </Field>
-          <Field id="w-position" label="Lavozimi" help="Ro'yxatdan tanlang. Topilmasa «Boshqa» bilan qo'lda yozing: u keyin ro'yxatda doim chiqadi">
+          <Field id="w-position" label={t('att.worker.position')} help={t('att.worker.positionHelp')}>
             <Select value={choice} onValueChange={setChoice}>
               <SelectTrigger id="w-position" className="h-10 w-full">
-                <SelectValue placeholder="Lavozimni tanlang" />
+                <SelectValue placeholder={t('att.worker.positionPick')} />
               </SelectTrigger>
               <SelectContent>
                 {positionOptions.map((name) => (
@@ -91,18 +93,18 @@ export function WorkerDialog({ brigade, worker, onOpenChange }: Props) {
                     {name}
                   </SelectItem>
                 ))}
-                <SelectItem value={CUSTOM}>Boshqa (qo'lda yozish)…</SelectItem>
+                <SelectItem value={CUSTOM}>{t('att.worker.positionCustom')}</SelectItem>
               </SelectContent>
             </Select>
             {choice === CUSTOM && (
-              <Input className="mt-2 h-10" placeholder="Lavozim nomini yozing" value={custom} onChange={(e) => setCustom(e.target.value)} maxLength={120} autoFocus />
+              <Input className="mt-2 h-10" placeholder={t('att.worker.positionType')} value={custom} onChange={(e) => setCustom(e.target.value)} maxLength={120} autoFocus />
             )}
           </Field>
           {worker && telegramStatus?.enabled && (
-            <Field id="w-telegram" label="Telegram" help="Havolani xodimga yuboring. U botda «Start» bossa, sizning xabarlaringiz unga keladi">
+            <Field id="w-telegram" label="Telegram" help={t('att.worker.tgHelp')}>
               {telegramLinked ? (
                 <div className="flex items-center justify-between gap-2 rounded-lg border px-3 py-1.5 text-sm">
-                  <span>Ulangan ✓</span>
+                  <span>{t('att.worker.tgLinked')}</span>
                   <Button
                     type="button"
                     variant="ghost"
@@ -112,13 +114,13 @@ export function WorkerDialog({ brigade, worker, onOpenChange }: Props) {
                       unlinkTelegram.mutate(worker.id, {
                         onSuccess: () => {
                           setTelegramLinked(false);
-                          toast.success('Telegram ulanishi uzildi');
+                          toast.success(t('att.worker.tgUnlinked'));
                         },
                         onError: (error) => toast.error(errorMessage(error)),
                       })
                     }
                   >
-                    Uzish
+                    {t('att.worker.tgUnlink')}
                   </Button>
                 </div>
               ) : inviteUrl ? (
@@ -128,8 +130,8 @@ export function WorkerDialog({ brigade, worker, onOpenChange }: Props) {
                     type="button"
                     variant="outline"
                     className="h-10"
-                    aria-label="Havolani nusxalash"
-                    onClick={() => void navigator.clipboard.writeText(inviteUrl).then(() => toast.success('Havola nusxalandi'))}
+                    aria-label={t('att.worker.copyAria')}
+                    onClick={() => void navigator.clipboard.writeText(inviteUrl).then(() => toast.success(t('att.worker.copied')))}
                   >
                     <Copy />
                   </Button>
@@ -143,7 +145,7 @@ export function WorkerDialog({ brigade, worker, onOpenChange }: Props) {
                   onClick={() => invite.mutate(worker.id, { onSuccess: ({ url }) => setInviteUrl(url), onError: (error) => toast.error(errorMessage(error)) })}
                 >
                   {invite.isPending && <Loader2 className="animate-spin" />}
-                  Telegram havolasini olish
+                  {t('att.worker.getLink')}
                 </Button>
               )}
             </Field>
@@ -151,18 +153,18 @@ export function WorkerDialog({ brigade, worker, onOpenChange }: Props) {
           <DialogFooter className="mt-4 gap-2 sm:justify-between">
             {worker ? (
               <Button type="button" variant="outline" className="text-destructive" disabled={pending} onClick={remove}>
-                Ro'yxatdan chiqarish
+                {t('att.worker.remove')}
               </Button>
             ) : (
               <span />
             )}
             <div className="flex gap-2">
               <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-                Bekor qilish
+                {t('common.cancel')}
               </Button>
               <Button type="submit" disabled={invalid || pending}>
                 {pending && <Loader2 className="animate-spin" />}
-                Saqlash
+                {t('save.save')}
               </Button>
             </div>
           </DialogFooter>

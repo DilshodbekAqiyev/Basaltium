@@ -6,6 +6,7 @@ import { UnsavedChangesDialog } from '@/components/common/UnsavedChangesDialog';
 import { SaveBar } from '@/features/shift-entry/SaveBar';
 import { useSettings } from '@/hooks/useReference';
 import { useUnsavedChanges } from '@/hooks/useUnsavedChanges';
+import { useT } from '@/i18n/store';
 import { ApiError, errorMessage } from '@/lib/api';
 import type { ReportTexts, SettingsDto } from '@/lib/types';
 import { useSaveSettings } from './api';
@@ -38,6 +39,7 @@ function normalize(s: SettingsDto): SettingsDto {
 }
 
 function SettingsForm({ initial, refetch }: { initial: SettingsDto; refetch: () => Promise<unknown> }) {
+  const t = useT();
   const [form, setForm] = useState<SettingsDto>(initial);
   const save = useSaveSettings();
   const isDirty = JSON.stringify(form) !== JSON.stringify(initial);
@@ -46,11 +48,11 @@ function SettingsForm({ initial, refetch }: { initial: SettingsDto; refetch: () 
 
   const handleSave = () => {
     if (missingCode) {
-      toast.error('Har bir brigada uchun harf kiriting');
+      toast.error(t('set.errCode'));
       return;
     }
     save.mutate(normalize(form), {
-      onSuccess: () => toast.success('Sozlamalar saqlandi'),
+      onSuccess: () => toast.success(t('set.saved')),
       onError: (error) => {
         toast.error(errorMessage(error));
         // Another admin saved meanwhile: reload so the form shows (and is keyed to) the latest revision.
@@ -74,7 +76,7 @@ function SettingsForm({ initial, refetch }: { initial: SettingsDto; refetch: () 
         isSaving={save.isPending}
         onSave={handleSave}
         onReset={() => setForm(initial)}
-        summary={`Ustun harflari: ${form.warehouse.rawCode || '—'} · ${form.brigades.filter((b) => !b.test).map((b) => b.code || '?').join(' · ')}`}
+        summary={t('set.summary', { codes: `${form.warehouse.rawCode || '—'} · ${form.brigades.filter((b) => !b.test).map((b) => b.code || '?').join(' · ')}` })}
       />
       <UnsavedChangesDialog blocker={blocker} />
     </div>
@@ -82,10 +84,11 @@ function SettingsForm({ initial, refetch }: { initial: SettingsDto; refetch: () 
 }
 
 export default function SettingsPage() {
+  const t = useT();
   const { data, isLoading, error, refetch } = useSettings();
   return (
     <div>
-      <PageHeader title="Sozlamalar" description="Brigadalar, omborchilar va Excel hisobot matnlari" />
+      <PageHeader title={t('set.title')} description={t('set.description')} />
       {isLoading && <PageSkeleton />}
       {error && <ErrorState error={error} onRetry={() => void refetch()} />}
       {data && <SettingsForm key={JSON.stringify(data)} initial={data} refetch={refetch} />}

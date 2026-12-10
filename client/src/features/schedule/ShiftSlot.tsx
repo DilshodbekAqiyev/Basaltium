@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { useBrigades } from '@/hooks/useReference';
+import { useT } from '@/i18n/store';
 import { formatDateLong } from '@/lib/dates';
 import { SHIFT_LABELS, brigadeStyle } from '@/lib/labels';
 import type { BrigadeNumber, Shift } from '@/lib/types';
@@ -38,11 +39,16 @@ function SlotChip({ shift, brigade, dimmed, highlighted }: { shift: Shift; briga
 }
 
 export function ShiftSlot({ date, shift, brigade, editable, highlightBrigade, onAssign }: Props) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const { coreBrigades: brigades } = useBrigades();
   const dimmed = highlightBrigade !== null && brigade !== highlightBrigade;
   const highlighted = highlightBrigade !== null && brigade === highlightBrigade;
-  const label = `${formatDateLong(date)}, ${SHIFT_LABELS[shift]}: ${brigade === null ? 'belgilanmagan' : `${brigade}-brigada`}`;
+  const label = t('sch.slotLabel', {
+    date: formatDateLong(date),
+    shift: SHIFT_LABELS[shift],
+    value: brigade === null ? t('sch.unassigned') : t('brigade.number', { number: brigade }),
+  });
 
   if (!editable) {
     return (
@@ -63,7 +69,7 @@ export function ShiftSlot({ date, shift, brigade, editable, highlightBrigade, on
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <button type="button" aria-label={`${label}. O'zgartirish`} className="block w-full rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring">
+        <button type="button" aria-label={t('sch.slotChange', { label })} className="block w-full rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring">
           <SlotChip shift={shift} brigade={brigade} dimmed={false} highlighted={false} />
         </button>
       </PopoverTrigger>
@@ -80,7 +86,7 @@ export function ShiftSlot({ date, shift, brigade, editable, highlightBrigade, on
             </Button>
           ))}
           <Button variant="ghost" className="h-9 justify-start text-muted-foreground" onClick={() => choose(null)}>
-            <X /> Tozalash
+            <X /> {t('sch.clear')}
           </Button>
         </div>
       </PopoverContent>

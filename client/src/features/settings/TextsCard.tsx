@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { useT, type MessageKey } from '@/i18n/store';
 import type { BrigadeSettings, ReportTexts } from '@/lib/types';
 import { StringListField } from './StringListField';
 
@@ -34,27 +35,30 @@ type ListKey = {
   [K in keyof ReportTexts]: ReportTexts[K] extends string[] ? K : never;
 }[keyof ReportTexts];
 
-const TEXT_FIELDS: { key: TextKey; label: string; help: string }[] = [
-  { key: 'companyName', label: 'Kompaniya nomi', help: 'Smena jadvali (иш графиги) sarlavhasida' },
-  { key: 'lineName', label: 'Liniya nomi', help: 'Hisobot sarlavhasidagi ishlab chiqarish liniyasi nomi' },
-  { key: 'rawApproveWord', label: "Xom ashyo: «Tasdiqlayman» so'zi", help: "Xom ashyo varag'i yuqori o'ng burchagi" },
-  { key: 'rawApproverLine', label: 'Xom ashyo: tasdiqlovchi', help: 'Lavozim va F.I.Sh.' },
-  { key: 'rawApprovalDateLine', label: 'Xom ashyo: sana qatori', help: 'Tasdiq sanasi uchun qator' },
-  { key: 'productApproveWord', label: "Mahsulot: «Tasdiqlayman» so'zi", help: "Mahsulot varag'i" },
-  { key: 'productApproverLine', label: 'Mahsulot: tasdiqlovchi (chap)', help: 'Lavozim va F.I.Sh.' },
-  { key: 'productApproverLineRight', label: "Mahsulot: tasdiqlovchi (o'ng)", help: 'Lavozim va F.I.Sh.' },
+const TEXT_FIELDS: TextKey[] = [
+  'companyName',
+  'lineName',
+  'rawApproveWord',
+  'rawApproverLine',
+  'rawApprovalDateLine',
+  'productApproveWord',
+  'productApproverLine',
+  'productApproverLineRight',
 ];
 
-const LIST_FIELDS: { key: ListKey; label: string; help: string }[] = [
-  { key: 'rawSignatures', label: 'Xom ashyo: imzo qatorlari', help: "Varaq oxiridagi imzolar, yuqoridan pastga" },
-  { key: 'productSignatures', label: 'Mahsulot: imzolar', help: "Varaq oxiridagi chap va o'ng ustun uchun bir xil" },
-  { key: 'shiftHandoverSignatures', label: "Smena topshirish varag'i: imzolar", help: "Brigada boshlig'i topshiradi, omborchi qabul qiladi" },
-  { key: 'shiftChiefSignatures', label: "Smena boshlig'i varag'i: imzolar", help: "Smena boshlig'i, torozibon, bosh energetik, laborant" },
-  { key: 'receiptSignatures', label: 'Xom ashyo kirimi: imzolar', help: "Kirim jurnalidan Excel va chop etishda varaq oxirida" },
-  { key: 'attendanceSignatures', label: 'Tabel: imzolar', help: "Tabeldan Excel va chop etishda varaq oxirida" },
+const LIST_FIELDS: ListKey[] = [
+  'rawSignatures',
+  'productSignatures',
+  'shiftHandoverSignatures',
+  'shiftChiefSignatures',
+  'receiptSignatures',
+  'attendanceSignatures',
 ];
 
 export function TextsCard({ value, onChange, brigades, onBrigadesChange }: Props) {
+  const t = useT();
+  // Labels and help live in the dictionary as `set.tf.<field>.label|help`.
+  const fieldText = (key: TextKey | ListKey, part: 'label' | 'help') => t(`set.tf.${key}.${part}` as MessageKey);
   const [scope, setScope] = useState<string>(COMMON);
   const brigade = brigades.find((b) => String(b.number) === scope);
   const shown = brigade ? effective(value, brigade.texts) : value;
@@ -70,24 +74,21 @@ export function TextsCard({ value, onChange, brigades, onBrigadesChange }: Props
     <Card>
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
-          <FileText className="size-4 text-primary" aria-hidden /> Hisobot matnlari
+          <FileText className="size-4 text-primary" aria-hidden /> {t('set.tx.title')}
         </CardTitle>
-        <CardDescription>
-          Excel eksportidagi sarlavha, tasdiq va imzo qatorlari. Kirill yozuvida kiritish mumkin. Brigada tanlansa, kiritilgan matnlar faqat shu
-          brigada uchun saqlanadi; umumiy matn o'zgarsa ham brigadaniki o'zgarmaydi. Eksportda qaysi matn kerakligini Oylik hisobotda tanlaysiz.
-        </CardDescription>
+        <CardDescription>{t('set.tx.description')}</CardDescription>
       </CardHeader>
       <CardContent className="grid gap-6">
         <div className="flex flex-wrap items-center gap-2">
           <Select value={scope} onValueChange={setScope}>
-            <SelectTrigger aria-label="Matn kimniki" className="h-10 w-full sm:w-80">
+            <SelectTrigger aria-label={t('set.tx.scope')} className="h-10 w-full sm:w-80">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value={COMMON}>Umumiy matnlar</SelectItem>
+              <SelectItem value={COMMON}>{t('set.tx.common')}</SelectItem>
               {brigades.map((b) => (
                 <SelectItem key={b.number} value={String(b.number)}>
-                  {b.name || `${b.number}-brigada`}
+                  {b.name || t('brigade.number', { number: b.number })}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -100,26 +101,26 @@ export function TextsCard({ value, onChange, brigades, onBrigadesChange }: Props
               disabled={overridden === 0}
               onClick={() => onBrigadesChange(brigades.map((b) => (b.number === brigade.number ? { ...b, texts: {} } : b)))}
             >
-              <RotateCcw aria-hidden /> Umumiyga qaytarish{overridden > 0 ? ` (${overridden})` : ''}
+              <RotateCcw aria-hidden /> {t('set.tx.reset')}{overridden > 0 ? ` (${overridden})` : ''}
             </Button>
           )}
         </div>
         <div className="grid gap-4 md:grid-cols-2">
-          {TEXT_FIELDS.map((f) => (
-            <Field key={f.key} id={`txt-${f.key}`} label={f.label} help={f.help}>
-              <Input id={`txt-${f.key}`} className="h-10" value={shown[f.key]} onChange={(e) => change({ ...shown, [f.key]: e.target.value })} />
+          {TEXT_FIELDS.map((key) => (
+            <Field key={key} id={`txt-${key}`} label={fieldText(key, 'label')} help={fieldText(key, 'help')}>
+              <Input id={`txt-${key}`} className="h-10" value={shown[key]} onChange={(e) => change({ ...shown, [key]: e.target.value })} />
             </Field>
           ))}
         </div>
         <div className="grid gap-6 lg:grid-cols-3">
-          {LIST_FIELDS.map((f) => (
+          {LIST_FIELDS.map((key) => (
             <StringListField
-              key={f.key}
-              id={`txt-${f.key}`}
-              label={f.label}
-              help={f.help}
-              values={shown[f.key]}
-              onChange={(next) => change({ ...shown, [f.key]: next, ...(f.key === 'productSignatures' ? { productSignaturesRight: next } : {}) })}
+              key={key}
+              id={`txt-${key}`}
+              label={fieldText(key, 'label')}
+              help={fieldText(key, 'help')}
+              values={shown[key]}
+              onChange={(next) => change({ ...shown, [key]: next, ...(key === 'productSignatures' ? { productSignaturesRight: next } : {}) })}
             />
           ))}
         </div>

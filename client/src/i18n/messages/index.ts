@@ -6,6 +6,9 @@ import { layout } from './layout';
 import { report } from './report';
 import { sales } from './sales';
 import { shift } from './shift';
+import { attendance } from './attendance';
+import { settings } from './settings';
+import { users } from './users';
 import { spares } from './spares';
 import { translations } from './translations';
 import { uzcFixes } from './uzcFixes';
@@ -14,7 +17,7 @@ import { warehouse } from './warehouse';
 export { LANGUAGES, type Language };
 
 /** Every area of the app's texts; a new area is added here and nowhere else. */
-const areas = [common, layout, dashboard, shift, report, warehouse, sales, spares, translations] as const;
+const areas = [common, layout, dashboard, shift, report, warehouse, sales, spares, attendance, users, settings, translations] as const;
 
 type AreaKeys<A> = A extends { uz: infer U } ? keyof U : never;
 export type MessageKey = AreaKeys<(typeof areas)[number]>;

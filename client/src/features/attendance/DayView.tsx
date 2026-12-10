@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { useT } from '@/i18n/store';
 import { errorMessage } from '@/lib/api';
 import { ATTENDANCE_OPTIONS, DEFAULT_SHIFT_HOURS, attendanceStyle } from '@/lib/attendance';
 import { addDaysYmd, formatDateLong, todayYmd, parseYmd } from '@/lib/dates';
@@ -29,6 +30,7 @@ type RowProps = {
 
 /** One worker of the chosen day: tap a status to mark it (tap it again to clear), edit the hours when he worked. */
 function DayRow({ worker, day, editable, onSave }: RowProps) {
+  const t = useT();
   const server = worker.marks[day];
   // Shown at once; the parent remounts the row with the server's value once it differs.
   const [cell, setCell] = useState<AttendanceCell | undefined>(server);
@@ -90,7 +92,7 @@ function DayRow({ worker, day, editable, onSave }: RowProps) {
           <>
             <Input
               inputMode="decimal"
-              aria-label="Ishlagan soati"
+              aria-label={t('att.hours')}
               className="h-12 w-16 text-center text-base"
               value={hours}
               disabled={!editable}
@@ -98,10 +100,10 @@ function DayRow({ worker, day, editable, onSave }: RowProps) {
               onBlur={commitHours}
               onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
             />
-            <span className="text-xs text-muted-foreground">soat</span>
+            <span className="text-xs text-muted-foreground">{t('att.hoursUnit')}</span>
           </>
         ) : (
-          <span className="w-full text-center text-xs text-muted-foreground">{cell ? '' : 'dam olish'}</span>
+          <span className="w-full text-center text-xs text-muted-foreground">{cell ? '' : t('att.dayOff')}</span>
         )}
       </div>
     </div>
@@ -110,6 +112,7 @@ function DayRow({ worker, day, editable, onSave }: RowProps) {
 
 /** The sheet of one day for quick marking on any screen: a big row per worker, plus "mark everyone" shortcuts. */
 export function DayView({ sheet, brigade, date, canEdit, onDateChange }: Props) {
+  const t = useT();
   const { day } = parseYmd(date);
   const today = todayYmd();
   const editable = canEdit && date <= today;
@@ -136,17 +139,17 @@ export function DayView({ sheet, brigade, date, canEdit, onDateChange }: Props) 
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
-        <Button variant="outline" size="icon-lg" className="size-11" aria-label="Oldingi kun" onClick={() => onDateChange(addDaysYmd(date, -1))}>
+        <Button variant="outline" size="icon-lg" className="size-11" aria-label={t('datePicker.prevDay')} onClick={() => onDateChange(addDaysYmd(date, -1))}>
           <ChevronLeft />
         </Button>
         <div className="min-w-48 flex-1 text-center font-heading font-semibold sm:flex-none">{formatDateLong(date)}</div>
-        <Button variant="outline" size="icon-lg" className="size-11" aria-label="Keyingi kun" disabled={date >= today} onClick={() => onDateChange(addDaysYmd(date, 1))}>
+        <Button variant="outline" size="icon-lg" className="size-11" aria-label={t('datePicker.nextDay')} disabled={date >= today} onClick={() => onDateChange(addDaysYmd(date, 1))}>
           <ChevronRight />
         </Button>
         {date !== today && (
           <Button variant="ghost" className="h-11" onClick={() => onDateChange(today)}>
             <CalendarCheck />
-            Bugun
+            {t('report.today')}
           </Button>
         )}
         <div className="ml-auto flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
@@ -156,20 +159,20 @@ export function DayView({ sheet, brigade, date, canEdit, onDateChange }: Props) 
               <span className="num font-semibold">{count(o.status)}</span>
             </span>
           ))}
-          <span className="text-muted-foreground">belgilanmagan: <span className="num font-semibold text-foreground">{unmarked.length}</span></span>
+          <span className="text-muted-foreground">{t('att.unmarked')} <span className="num font-semibold text-foreground">{unmarked.length}</span></span>
         </div>
       </div>
 
-      {date > today && <p className="rounded-lg border border-dashed p-3 text-sm text-muted-foreground">Kelajak sanasiga belgi qo'yib bo'lmaydi.</p>}
+      {date > today && <p className="rounded-lg border border-dashed p-3 text-sm text-muted-foreground">{t('att.future')}</p>}
 
       {editable && unmarked.length > 0 && (
         <div className="flex flex-wrap items-center gap-2 text-sm">
-          <span className="text-muted-foreground">Belgilanmaganlarning hammasi:</span>
+          <span className="text-muted-foreground">{t('att.markAll')}</span>
           <Button variant="outline" size="sm" className="h-9" disabled={save.isPending} onClick={() => markAll('day')}>
-            Kunduzgi (K)
+            {t('att.markAllDay')}
           </Button>
           <Button variant="outline" size="sm" className="h-9" disabled={save.isPending} onClick={() => markAll('night')}>
-            Tungi (T)
+            {t('att.markAllNight')}
           </Button>
         </div>
       )}

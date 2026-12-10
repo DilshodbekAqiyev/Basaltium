@@ -2,6 +2,7 @@ import { Warehouse } from 'lucide-react';
 import { Field } from '@/components/common/Field';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import { useT, type MessageKey } from '@/i18n/store';
 import type { WarehouseSettings } from '@/lib/types';
 import { nextCode } from './codeLetter';
 
@@ -10,28 +11,29 @@ type Props = {
   onChange: (value: WarehouseSettings) => void;
 };
 
-type Group = { title: string; nameKey: 'rawManagerName' | 'productManagerName'; headerKey: 'rawHeader' | 'productHeader'; codeKey: 'rawCode' | 'productCode' };
+type Group = { title: MessageKey; nameKey: 'rawManagerName' | 'productManagerName'; headerKey: 'rawHeader' | 'productHeader'; codeKey: 'rawCode' | 'productCode' };
 
 const GROUPS: Group[] = [
-  { title: 'Xom ashyo ombori (КИРИМ)', nameKey: 'rawManagerName', headerKey: 'rawHeader', codeKey: 'rawCode' },
-  { title: 'Tayyor mahsulot ombori (СОТУВ)', nameKey: 'productManagerName', headerKey: 'productHeader', codeKey: 'productCode' },
+  { title: 'set.wh.raw', nameKey: 'rawManagerName', headerKey: 'rawHeader', codeKey: 'rawCode' },
+  { title: 'set.wh.product', nameKey: 'productManagerName', headerKey: 'productHeader', codeKey: 'productCode' },
 ];
 
 export function WarehouseCard({ value, onChange }: Props) {
+  const t = useT();
   return (
     <Card>
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
-          <Warehouse className="size-4 text-primary" aria-hidden /> Omborchilar
+          <Warehouse className="size-4 text-primary" aria-hidden /> {t('set.wh.title')}
         </CardTitle>
-        <CardDescription>Harf har kunning birinchi (ombor) ustuni sarlavhasi sifatida Excel'da chiqadi, odatda «С».</CardDescription>
+        <CardDescription>{t('set.wh.description')}</CardDescription>
       </CardHeader>
       <CardContent className="grid gap-4 md:grid-cols-2">
         {GROUPS.map((g) => (
           <fieldset key={g.nameKey} className="grid gap-3 rounded-xl border p-3">
-            <legend className="px-1 text-sm font-semibold">{g.title}</legend>
+            <legend className="px-1 text-sm font-semibold">{t(g.title)}</legend>
             <div className="grid grid-cols-[1fr_5rem] gap-3">
-              <Field id={`wh-${g.nameKey}`} label="Mas'ul F.I.Sh.">
+              <Field id={`wh-${g.nameKey}`} label={t('set.wh.manager')}>
                 <Input
                   id={`wh-${g.nameKey}`}
                   className="h-10"
@@ -41,7 +43,7 @@ export function WarehouseCard({ value, onChange }: Props) {
                   }
                 />
               </Field>
-              <Field id={`wh-${g.codeKey}`} label="Harf">
+              <Field id={`wh-${g.codeKey}`} label={t('set.br.code')}>
                 <Input
                   id={`wh-${g.codeKey}`}
                   className="h-10 text-center font-semibold uppercase"
@@ -51,7 +53,7 @@ export function WarehouseCard({ value, onChange }: Props) {
                 />
               </Field>
             </div>
-            <Field id={`wh-${g.headerKey}`} label="Sarlavha matni" help="Hisobotdagi ombor ustuni ustidagi yozuv">
+            <Field id={`wh-${g.headerKey}`} label={t('set.wh.header')} help={t('set.wh.headerHelp')}>
               <Input id={`wh-${g.headerKey}`} className="h-10" value={value[g.headerKey]} onChange={(e) => onChange({ ...value, [g.headerKey]: e.target.value })} />
             </Field>
           </fieldset>

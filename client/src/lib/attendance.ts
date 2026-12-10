@@ -1,12 +1,14 @@
+import { t } from '@/i18n/store';
 import type { AttendanceCell, AttendanceStatus } from './types';
 
 export const DEFAULT_SHIFT_HOURS = 12;
 
-export const ATTENDANCE_OPTIONS: { status: AttendanceStatus; code: string; label: string }[] = [
-  { status: 'day', code: 'K', label: 'Kunduzgi smena' },
-  { status: 'night', code: 'T', label: 'Tungi smena' },
-  { status: 'absent', code: 'Y', label: 'Kelmadi' },
-  { status: 'leave', code: 'J', label: "Javob so'radi" },
+/** The labels are read at use time (getters), so they follow the current language. */
+export const ATTENDANCE_OPTIONS: { status: AttendanceStatus; code: string; readonly label: string }[] = [
+  { status: 'day', code: 'K', get label() { return t('attendance.day'); } },
+  { status: 'night', code: 'T', get label() { return t('attendance.night'); } },
+  { status: 'absent', code: 'Y', get label() { return t('attendance.absent'); } },
+  { status: 'leave', code: 'J', get label() { return t('attendance.leave'); } },
 ];
 
 export const ATTENDANCE_CODE: Record<AttendanceStatus, string> = { day: 'K', night: 'T', absent: 'Y', leave: 'J' };

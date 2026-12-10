@@ -5,6 +5,7 @@ import { Field } from '@/components/common/Field';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { useT } from '@/i18n/store';
 import { errorMessage } from '@/lib/api';
 import { ATTENDANCE_OPTIONS, DEFAULT_SHIFT_HOURS, attendanceStyle } from '@/lib/attendance';
 import { formatDateLong } from '@/lib/dates';
@@ -23,6 +24,7 @@ type Props = {
 
 /** Sets one cell of the sheet: the status (came / did not come / leave / day off) and the hours worked. */
 export function CellDialog({ brigade, workerId, workerName, date, cell, onOpenChange }: Props) {
+  const t = useT();
   const [hours, setHours] = useState(String(cell?.hours ?? DEFAULT_SHIFT_HOURS));
   const save = useSaveMarks(brigade);
   const hoursValue = Number(hours.replace(',', '.'));
@@ -44,7 +46,7 @@ export function CellDialog({ brigade, workerId, workerName, date, cell, onOpenCh
           <DialogTitle>{workerName}</DialogTitle>
           <DialogDescription>{formatDateLong(date)}</DialogDescription>
         </DialogHeader>
-        <Field id="cell-hours" label="Ishlagan soati" help="Kunduzgi / tungi smena uchun (standart 12 soat)" error={hoursInvalid ? '0 dan 24 gacha' : undefined}>
+        <Field id="cell-hours" label={t('att.hours')} help={t('att.hoursHelp')} error={hoursInvalid ? t('att.hoursErr') : undefined}>
           <Input id="cell-hours" inputMode="decimal" className="h-10" value={hours} onChange={(e) => setHours(e.target.value)} />
         </Field>
         <div className="grid grid-cols-2 gap-2">
@@ -64,7 +66,7 @@ export function CellDialog({ brigade, workerId, workerName, date, cell, onOpenCh
         </div>
         <Button type="button" variant="ghost" disabled={save.isPending || !cell} onClick={() => apply(null)}>
           {save.isPending && <Loader2 className="animate-spin" />}
-          Belgini olib tashlash (dam olish kuni)
+          {t('att.clearMark')}
         </Button>
       </DialogContent>
     </Dialog>

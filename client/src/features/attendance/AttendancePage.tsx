@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { useAuth } from '@/features/auth/useAuth';
 import { NotifyDialog } from '@/features/telegram/NotifyDialog';
 import { useTelegramStatus } from '@/features/telegram/api';
+import { useT } from '@/i18n/store';
 import { errorMessage } from '@/lib/api';
 import { ATTENDANCE_CODE, ATTENDANCE_OPTIONS, attendanceStyle, attendanceTotals } from '@/lib/attendance';
 import { WEEKDAY_SHORT, currentYearMonth, isoDate, parseYmd, todayYmd, weekdayIndex, type YearMonth } from '@/lib/dates';
@@ -28,6 +29,7 @@ const STICKY = 'sticky left-0 z-10 bg-card';
 const HEAD_CELL = 'sticky top-0 z-20 bg-muted';
 
 export default function AttendancePage() {
+  const t = useT();
   const { user } = useAuth();
   const ownBrigade = user.role === 'brigadier' ? user.brigade : null;
   // Known from the role before the sheet loads (a brigadier only ever sees the own brigade); the server decides anyway.
@@ -61,7 +63,7 @@ export default function AttendancePage() {
     setBusy(true);
     try {
       if (kind === 'excel') await downloadAttendanceSheet(filter);
-      else if (!(await printAttendanceSheet(filter))) toast.error('Chop oynasi ochilmadi. Brauzerda qalqib chiquvchi oynalarga ruxsat bering.');
+      else if (!(await printAttendanceSheet(filter))) toast.error(t('sheet.popupBlocked'));
     } catch (err) {
       toast.error(errorMessage(err));
     } finally {
@@ -72,30 +74,30 @@ export default function AttendancePage() {
   return (
     <div>
       <PageHeader
-        title="Tabel"
-        description="Xodimlarning kelgan, kelmagan va javob so'ragan kunlari hamda ishlagan soatlari"
+        title={t('att.title')}
+        description={t('att.description')}
         actions={
           // The buttons are always rendered (disabled until the sheet loads) and the month picker comes last, so nothing
           // shifts while the sheet loads or the month changes.
           <>
             <Button variant="outline" disabled={busy || !hasWorkers} onClick={() => void exportSheet('excel')}>
               <Download />
-              Excel
+              {t('sheet.excel')}
             </Button>
             <Button variant="outline" disabled={busy || !hasWorkers} onClick={() => void exportSheet('print')}>
               <Printer />
-              Chop etish
+              {t('sheet.print')}
             </Button>
             {canEdit && (
               <Button variant="outline" disabled={!hasWorkers || telegramStatus?.enabled === false} onClick={() => setNotifyOpen(true)}>
                 <Send />
-                Xabar
+                {t('att.message')}
               </Button>
             )}
             {canEdit && (
               <Button onClick={() => setWorkerTarget({})}>
                 <UserPlus />
-                Xodim qo'shish
+                {t('att.addWorker')}
               </Button>
             )}
             <MonthPicker value={ym} onChange={changeMonth} />
@@ -107,20 +109,20 @@ export default function AttendancePage() {
         {ownBrigade === null ? (
           BRIGADE_NUMBERS.map((n) => (
             <Button key={n} variant={n === brigade ? 'default' : 'outline'} size="sm" className="h-10 lg:h-8" onClick={() => setPicked(n)}>
-              {n}-brigada
+              {t('brigade.number', { number: n })}
             </Button>
           ))
         ) : (
           <BrigadeChip brigade={ownBrigade} />
         )}
-        <div className="inline-flex rounded-lg border p-0.5" role="group" aria-label="Ko'rinish">
+        <div className="inline-flex rounded-lg border p-0.5" role="group" aria-label={t('att.viewGroup')}>
           <Button variant={view === 'day' ? 'default' : 'ghost'} size="sm" className="h-9 lg:h-7" aria-pressed={view === 'day'} onClick={() => setView('day')}>
             <ListChecks />
-            Kunlik
+            {t('att.viewDay')}
           </Button>
           <Button variant={view === 'month' ? 'default' : 'ghost'} size="sm" className="h-9 lg:h-7" aria-pressed={view === 'month'} onClick={() => setView('month')}>
             <CalendarDays />
-            Oylik jadval
+            {t('att.viewMonth')}
           </Button>
         </div>
         {view === 'month' && (
@@ -139,8 +141,8 @@ export default function AttendancePage() {
       {error && <ErrorState error={error} onRetry={() => void refetch()} />}
       {data && !hasWorkers && (
         <EmptyState
-          title="Xodimlar ro'yxati bo'sh"
-          description={canEdit ? "«Xodim qo'shish» tugmasi bilan brigada xodimlarini kiriting" : "Brigadir hali xodim kiritmagan"}
+          title={t('att.emptyTitle')}
+          description={canEdit ? t('att.emptyHintEdit') : t('att.emptyHintView')}
         />
       )}
 
@@ -151,7 +153,7 @@ export default function AttendancePage() {
           <table className="w-full border-collapse text-sm">
             <thead>
               <tr className="text-xs text-muted-foreground">
-                <th className={cn(HEAD_CELL, 'left-0 z-30 min-w-44 px-3 py-2 text-left font-medium sm:min-w-56')}>F.I.O / Lavozimi</th>
+                <th className={cn(HEAD_CELL, 'left-0 z-30 min-w-44 px-3 py-2 text-left font-medium sm:min-w-56')}>{t('att.colWorker')}</th>
                 {days.map((d) => {
                   const cellDate = isoDate(year, month, d);
                   const weekend = weekdayIndex(cellDate) >= 5;
@@ -159,7 +161,7 @@ export default function AttendancePage() {
                     <th key={d} className={cn(HEAD_CELL, 'p-0 font-medium', cellDate === today && 'text-primary')}>
                       <button
                         type="button"
-                        title="Shu kunni belgilash"
+                        title={t('att.markDay')}
                         onClick={() => {
                           setDate(cellDate);
                           setView('day');
@@ -172,11 +174,11 @@ export default function AttendancePage() {
                     </th>
                   );
                 })}
-                <th className={cn(HEAD_CELL, 'px-2 text-center font-medium')}>Kun</th>
-                <th className={cn(HEAD_CELL, 'px-2 text-center font-medium')}>Soat</th>
-                <th className={cn(HEAD_CELL, 'px-2 text-center font-medium')}>Tun</th>
-                <th className={cn(HEAD_CELL, 'px-2 text-center font-medium')}>Yo'q</th>
-                <th className={cn(HEAD_CELL, 'px-2 text-center font-medium')}>Javob</th>
+                <th className={cn(HEAD_CELL, 'px-2 text-center font-medium')}>{t('att.colDays')}</th>
+                <th className={cn(HEAD_CELL, 'px-2 text-center font-medium')}>{t('att.colHours')}</th>
+                <th className={cn(HEAD_CELL, 'px-2 text-center font-medium')}>{t('att.colNights')}</th>
+                <th className={cn(HEAD_CELL, 'px-2 text-center font-medium')}>{t('att.colAbsent')}</th>
+                <th className={cn(HEAD_CELL, 'px-2 text-center font-medium')}>{t('att.colLeave')}</th>
               </tr>
             </thead>
             <tbody>
@@ -192,7 +194,7 @@ export default function AttendancePage() {
                           <div className="truncate text-xs text-muted-foreground">{worker.position || '—'}</div>
                         </div>
                         {canEdit && worker.active && (
-                          <Button variant="ghost" size="icon-sm" aria-label="Xodimni o'zgartirish" onClick={() => setWorkerTarget({ worker })}>
+                          <Button variant="ghost" size="icon-sm" aria-label={t('att.editWorker')} onClick={() => setWorkerTarget({ worker })}>
                             <Pencil />
                           </Button>
                         )}
@@ -207,7 +209,7 @@ export default function AttendancePage() {
                           <button
                             type="button"
                             disabled={!clickable}
-                            aria-label={`${worker.fullName}, ${d}-kun`}
+                            aria-label={t('att.cellLabel', { name: worker.fullName, day: d })}
                             onClick={() => setCellTarget({ worker, date: cellDate })}
                             className={cn(
                               'flex h-11 w-full min-w-10 flex-col items-center justify-center rounded text-sm font-semibold leading-tight',

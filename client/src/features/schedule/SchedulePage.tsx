@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useAuth } from '@/features/auth/useAuth';
 import { useBrigades, useSettings } from '@/hooks/useReference';
+import { useT } from '@/i18n/store';
 import { ApiError, errorMessage } from '@/lib/api';
 import { currentYearMonth, todayYmd } from '@/lib/dates';
 import type { BrigadeNumber, Shift } from '@/lib/types';
@@ -18,6 +19,7 @@ import { printSchedule } from './printSchedule';
 import { ScheduleGrid } from './ScheduleGrid';
 
 export default function SchedulePage() {
+  const t = useT();
   const { user, canViewAll, canEditSchedule } = useAuth();
   const [ym, setYm] = useState(currentYearMonth);
   const schedule = useSchedule(ym);
@@ -31,7 +33,7 @@ export default function SchedulePage() {
 
   const handleAssign = (date: string, shift: Shift, brigade: BrigadeNumber | null) => {
     update.mutate([{ date, shift, brigade }], {
-      onSuccess: () => toast.success('Jadval yangilandi'),
+      onSuccess: () => toast.success(t('sch.updated')),
       onError: (error) => toast.error(errorMessage(error)),
     });
   };
@@ -51,7 +53,7 @@ export default function SchedulePage() {
   };
 
   const handlePrint = () => {
-    if (!printSchedule(companyName, ym, assignments, todayYmd())) toast.error("Chop etish oynasi bloklandi: brauzerda oynalarga ruxsat bering");
+    if (!printSchedule(companyName, ym, assignments, todayYmd())) toast.error(t('sheet.popupBlocked'));
   };
 
   const counts = brigades.map((b) => ({ ...b, count: assignments.filter((a) => a.brigade === b.number).length }));
@@ -59,22 +61,16 @@ export default function SchedulePage() {
   return (
     <div>
       <PageHeader
-        title="Smena jadvali"
-        description={
-          canEditSchedule
-            ? "Smenani o'zgartirish uchun katakchani bosing."
-            : canViewAll
-              ? "Smena jadvali faqat ko'rish uchun."
-              : "Sizning smenalaringiz ajratib ko'rsatilgan."
-        }
+        title={t('sch.title')}
+        description={canEditSchedule ? t('sch.descEdit') : canViewAll ? t('sch.descView') : t('sch.descOwn')}
         actions={
           <>
             <MonthPicker value={ym} onChange={setYm} />
             <Button type="button" variant="outline" size="lg" disabled={isDownloading || !schedule.data} onClick={() => void handleDownload()}>
-              <Download /> Excel
+              <Download /> {t('sheet.excel')}
             </Button>
             <Button type="button" variant="outline" size="lg" disabled={!schedule.data} onClick={handlePrint}>
-              <Printer /> Chop etish
+              <Printer /> {t('sheet.print')}
             </Button>
             {canEditSchedule && <GenerateDialog key={`${ym.year}-${ym.month}`} ym={ym} />}
           </>
@@ -84,7 +80,7 @@ export default function SchedulePage() {
         {counts.map((b) => (
           <span key={b.number} className="inline-flex items-center gap-1.5">
             <BrigadeChip brigade={b.number} />
-            <span className="num">{b.count} smena</span>
+            <span className="num">{t('sch.shiftsCount', { count: b.count })}</span>
             {b.brigadierName && <span className="hidden sm:inline">· {b.brigadierName}</span>}
           </span>
         ))}
