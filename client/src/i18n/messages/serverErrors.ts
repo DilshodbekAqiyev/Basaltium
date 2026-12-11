@@ -43,6 +43,7 @@ export const serverErrors = defineArea(
     'srv.sale.cancelledEdit': "Bekor qilingan sotuvni o'zgartirib bo'lmaydi",
     'srv.sale.otherMonth': "Sana boshqa oyga o'tkazilmaydi: sotuvni bekor qilib, yangisini kiriting",
     'srv.sale.alreadyCancelled': 'Sotuv allaqachon bekor qilingan',
+    'srv.sale.deleteRole': "Nakladnoyni faqat admin o'chira oladi",
     'srv.sale.noStock': "Omborda yetarli tayyor mahsulot yo'q. {items}",
 
     'srv.shift.otherView': "Bu brigadaning ma'lumotlarini ko'ra olmaysiz",
@@ -108,6 +109,7 @@ export const serverErrors = defineArea(
     'srv.sale.cancelledEdit': 'Отменённую продажу изменить нельзя',
     'srv.sale.otherMonth': 'Дату нельзя перенести в другой месяц: отмените продажу и введите новую',
     'srv.sale.alreadyCancelled': 'Продажа уже отменена',
+    'srv.sale.deleteRole': 'Накладную может удалить только администратор',
     'srv.sale.noStock': 'На складе недостаточно готовой продукции. {items}',
 
     'srv.shift.otherView': 'Вы не можете смотреть данные этой бригады',
@@ -173,6 +175,7 @@ export const serverErrors = defineArea(
     'srv.sale.cancelledEdit': 'A cancelled sale cannot be changed',
     'srv.sale.otherMonth': 'The date cannot be moved to another month: cancel the sale and enter a new one',
     'srv.sale.alreadyCancelled': 'The sale is already cancelled',
+    'srv.sale.deleteRole': 'Only the admin can delete a delivery note',
     'srv.sale.noStock': 'Not enough finished goods in stock. {items}',
 
     'srv.shift.otherView': "You cannot view this brigade's data",

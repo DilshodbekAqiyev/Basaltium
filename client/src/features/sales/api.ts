@@ -50,6 +50,15 @@ export function useCancelSale() {
   });
 }
 
+/** Permanent delete: superadmin only (the server refuses everyone else). */
+export function useDeleteSale() {
+  const refresh = useRefreshAfterWrite();
+  return useMutation({
+    mutationFn: (id: string) => api.delete<{ id: string }>(`/sales/${id}`),
+    onSuccess: refresh,
+  });
+}
+
 /** Downloads the nakladnoy as an .xlsx (two copies on one A4 sheet). */
 export function downloadNakladnoy(sale: Pick<SaleDto, 'id' | 'number'>): Promise<void> {
   return downloadFile(`/sales/${sale.id}/export`, `Накладной_${sale.number.replace('/', '-')}.xlsx`);

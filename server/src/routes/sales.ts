@@ -8,7 +8,7 @@ import { SELLER } from '../domain/sales.js';
 import { parseIsoDate } from '../domain/time.js';
 import { currentUser, type SessionUser } from '../lib/auth.js';
 import { AppError, ok, parse } from '../lib/http.js';
-import { Sale } from '../models/Sale.js';
+import { Counter, Sale } from '../models/Sale.js';
 import { audit } from '../services/audit.js';
 import { listProducts } from '../services/catalog.js';
 import { canWriteSales } from '../services/permissions.js';
@@ -232,4 +232,23 @@ salesRouter.post('/:id/cancel', async (req, res) => {
   await existing.save();
   await audit(user, 'cancel', 'sale', { id, number: existing.number, date: existing.date, customer: existing.customer });
   ok(res, await loadView(id));
+});
+
+/**
+ * Permanently deletes a nakladnoy (superadmin only). Its packs go back to the stock like a cancelled sale's, and the
+ * month's number counter is set back to the highest number still in use, so a deleted last number is issued again.
+ */
+salesRouter.delete('/:id', async (req, res) => {
+  const { id } = parse(idParams, req.params);
+  const user = currentUser(req);
+  if (user.role !== 'superadmin') throw new AppError('FORBIDDEN', 'Nakladnoyni faqat admin o‘chira oladi').withKey('srv.sale.deleteRole');
+  const existing = await Sale.findById(id);
+  if (!existing) throw new AppError('NOT_FOUND', 'Sotuv topilmadi').withKey('srv.nf.sale');
+  await assertWritable(user, existing.date);
+  await existing.deleteOne();
+  const { year, month } = existing;
+  const last = await Sale.findOne({ year, month, seq: { $exists: true } }, { seq: 1 }).sort({ seq: -1 }).lean();
+  await Counter.updateOne({ _id: `sale:${year}-${month}` }, { $set: { seq: last?.seq ?? 0 } });
+  await audit(user, 'delete', 'sale', { id, number: existing.number, date: existing.date, customer: existing.customer, status: existing.status });
+  ok(res, { id });
 });

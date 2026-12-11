@@ -1,4 +1,4 @@
-import { Ban, Download, Pencil, Plus, Printer } from 'lucide-react';
+import { Ban, Download, Pencil, Plus, Printer, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
@@ -14,7 +14,7 @@ import { errorMessage } from '@/lib/api';
 import { currentYearMonth, formatDateShort, todayYmd } from '@/lib/dates';
 import { formatNumber } from '@/lib/format';
 import type { SaleDto, SaleSummaryDto } from '@/lib/types';
-import { downloadNakladnoy, useCancelSale, useSaleMeta, useSales } from './api';
+import { downloadNakladnoy, useCancelSale, useDeleteSale, useSaleMeta, useSales } from './api';
 import { printNakladnoy } from './printNakladnoy';
 import { SaleDialog } from './SaleDialog';
 
@@ -57,11 +57,13 @@ function SummaryTable({ title, rows }: { title: string; rows: SaleSummaryDto[] }
 /** The month's sales: who bought what, how much was sold, the nakladnoy of each sale as an Excel file. */
 export default function SalesPage() {
   const t = useT();
-  const { canEditSales } = useAuth();
+  const { canEditSales, isSuperadmin } = useAuth();
   const [ym, setYm] = useState(currentYearMonth);
   const [dialog, setDialog] = useState<DialogState>(null);
   const [toCancel, setToCancel] = useState<SaleDto | null>(null);
+  const [toDelete, setToDelete] = useState<SaleDto | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const remove = useDeleteSale();
   const sales = useSales(ym.year, ym.month);
   const meta = useSaleMeta();
   const cancel = useCancelSale();
@@ -91,6 +93,15 @@ export default function SalesPage() {
       onError: (e) => toast.error(errorMessage(e)),
     });
     setToCancel(null);
+  };
+
+  const confirmDelete = () => {
+    if (!toDelete) return;
+    remove.mutate(toDelete.id, {
+      onSuccess: () => toast.success(t('sale.deletedToast')),
+      onError: (e) => toast.error(errorMessage(e)),
+    });
+    setToDelete(null);
   };
 
   return (
@@ -186,6 +197,11 @@ export default function SalesPage() {
                                 )}
                               </>
                             )}
+                            {isSuperadmin && !data.locked && (
+                              <Button variant="ghost" size="icon" aria-label={t('sale.deleteAria')} onClick={() => setToDelete(s)}>
+                                <Trash2 />
+                              </Button>
+                            )}
                           </div>
                         </TableCell>
                       </TableRow>
@@ -235,6 +251,18 @@ export default function SalesPage() {
         confirmLabel={t('common.cancel')}
         isDestructive
         onConfirm={confirmCancel}
+      />
+      <ConfirmDialog
+        open={toDelete !== null}
+        onOpenChange={(open) => !open && setToDelete(null)}
+        title={t('sale.deleteTitle')}
+        description={
+          toDelete &&
+          t('sale.deleteDescription', { number: toDelete.number, customer: toDelete.customer, packs: formatNumber(toDelete.totals.packs, 0) })
+        }
+        confirmLabel={t('act.delete')}
+        isDestructive
+        onConfirm={confirmDelete}
       />
     </div>
   );

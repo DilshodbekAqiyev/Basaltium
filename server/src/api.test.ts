@@ -927,6 +927,15 @@ test('sales: nakladnoys take packs out of the stock, number per month, cancel pu
   assert.equal((await keeper.call('POST', `/sales/${first.data.id}/cancel`, {})).error?.code, 'CONFLICT');
   assert.equal((await keeper.call('PUT', `/sales/${first.data.id}`, body('2028-07-04', 1))).error?.code, 'CONFLICT');
 
+  // Only the admin deletes a nakladnoy for good; the last number is then issued again.
+  assert.equal((await keeper.call('DELETE', `/sales/${second.data.id}`)).status, 403);
+  assert.equal((await sales.call('DELETE', `/sales/${second.data.id}`)).status, 403);
+  assert.equal((await admin.call('DELETE', `/sales/${second.data.id}`)).status, 200);
+  assert.equal((await admin.call('GET', `/sales/${second.data.id}`)).status, 404);
+  assert.deepEqual(await stockOf('2028-07-05'), [30, 0, 0, 30], 'the deleted sale hands its packs back');
+  const reissued = await keeper.call<SaleOut>('POST', '/sales', body('2028-07-05', 3, { customer: 'BOSHQA MCHJ', handedBy: 'Omborchi Aka' }));
+  assert.equal(reissued.data.number, '2/07');
+
   // What the warehouse manager reads: the month with who bought how much, and the values to pick next time.
   const list = await keeper.call<{
     sales: SaleOut[];
@@ -970,7 +979,7 @@ test('sales: nakladnoys take packs out of the stock, number per month, cancel pu
   assert.deepEqual(meta.data.lookups.driver.find((c) => c.value === 'TANGIROV XAYRULLA')?.extra, '+998 99 038 00 32');
 
   // The nakladnoy comes as an Excel file with both copies on one page.
-  const exported = await keeper.call<ArrayBuffer>('GET', `/sales/${second.data.id}/export`);
+  const exported = await keeper.call<ArrayBuffer>('GET', `/sales/${reissued.data.id}/export`);
   assert.equal(exported.status, 200);
   const bytes = new Uint8Array(exported.data);
   assert.equal(String.fromCharCode(bytes[0], bytes[1]), 'PK', 'an xlsx is a zip');
