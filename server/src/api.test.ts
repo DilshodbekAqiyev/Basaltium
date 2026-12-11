@@ -51,6 +51,17 @@ test('auth, roles, brigade isolation, warehouse, lock and export', async () => {
   assert.equal((await admin.call('POST', '/auth/login', { username: 'admin', password: 'wrong' })).status, 401);
   assert.equal((await admin.call('POST', '/auth/login', { username: 'admin', password: 'admin-pass-123' })).status, 200);
 
+  // The mobile app signs in with a header token: only a login that says so gets it, and it opens the API like the cookie.
+  const loginWith = async (headers: Record<string, string>): Promise<string | undefined> => {
+    const res = await fetch(`${base}/auth/login`, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify({ username: 'admin', password: 'admin-pass-123' }) });
+    return ((await res.json()) as { data: { token?: string } }).data.token;
+  };
+  const mobileToken = await loginWith({ 'x-client': 'mobile' });
+  assert.ok(mobileToken, 'the mobile login returns the token');
+  assert.equal(await loginWith({}), undefined, 'a browser login never gets the token in the body');
+  assert.equal((await fetch(`${base}/catalog`, { headers: { authorization: `Bearer ${mobileToken}` } })).status, 200);
+  assert.equal((await fetch(`${base}/catalog`, { headers: { authorization: 'Bearer nonsense' } })).status, 401);
+
   const catalog = await admin.call<{ raws: { id: string; name: string }[]; products: { id: string }[] }>('GET', '/catalog');
   assert.equal(catalog.data.raws.length, 17);
   assert.equal(catalog.data.products.length, 11);

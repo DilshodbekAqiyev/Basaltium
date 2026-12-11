@@ -27,11 +27,16 @@ export const hashPassword = (password: string): Promise<string> => bcrypt.hash(p
 export const verifyPassword = (password: string, hash: string): Promise<boolean> => bcrypt.compare(password, hash);
 
 /** `tv` (token version) is compared with User.tokenVersion: bumping it revokes every older session. */
-export function issueSession(res: Response, userId: string, tokenVersion: number): void {
-  const token = jwt.sign({ sub: userId, tv: tokenVersion }, config.jwtSecret, {
+export function signSession(userId: string, tokenVersion: number): string {
+  return jwt.sign({ sub: userId, tv: tokenVersion }, config.jwtSecret, {
     expiresIn: `${config.jwtTtlHours}h`,
     algorithm: 'HS256',
   });
+}
+
+/** Sets the session cookie and returns the token, so the mobile app (which keeps it in secure storage) can be handed it too. */
+export function issueSession(res: Response, userId: string, tokenVersion: number): string {
+  const token = signSession(userId, tokenVersion);
   res.cookie(config.cookieName, token, {
     httpOnly: true,
     secure: config.isProduction,
@@ -39,14 +44,23 @@ export function issueSession(res: Response, userId: string, tokenVersion: number
     path: '/',
     maxAge: config.jwtTtlHours * 3_600_000,
   });
+  return token;
 }
 
 export function clearSession(res: Response): void {
   res.clearCookie(config.cookieName, { httpOnly: true, secure: config.isProduction, sameSite: 'lax', path: '/' });
 }
 
+/** The session token: the browser's cookie, or `Authorization: Bearer` from the mobile app. */
+function sessionToken(req: Request): unknown {
+  const cookie: unknown = req.cookies?.[config.cookieName];
+  if (typeof cookie === 'string' && cookie) return cookie;
+  const header = req.get('authorization');
+  return header?.startsWith('Bearer ') ? header.slice(7).trim() : null;
+}
+
 function readSession(req: Request): { userId: string; tokenVersion: number } | null {
-  const token: unknown = req.cookies?.[config.cookieName];
+  const token = sessionToken(req);
   if (typeof token !== 'string' || !token) return null;
   try {
     const payload = jwt.verify(token, config.jwtSecret, { algorithms: ['HS256'] });

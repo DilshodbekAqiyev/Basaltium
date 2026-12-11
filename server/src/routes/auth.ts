@@ -67,9 +67,10 @@ authRouter.post('/login', async (req, res) => {
   await clearLoginFailures(username);
   user.lastLoginAt = new Date();
   await user.save();
-  issueSession(res, String(user._id), user.tokenVersion ?? 0);
+  const token = issueSession(res, String(user._id), user.tokenVersion ?? 0);
   await audit({ id: String(user._id), username: user.username, fullName: user.fullName, role: user.role, brigade: null }, 'login', 'auth');
-  ok(res, { user: userToDto(user) });
+  // The mobile app keeps the token itself (native cookie storage is unreliable) and sends it as a Bearer header.
+  ok(res, req.get('x-client') === 'mobile' ? { user: userToDto(user), token } : { user: userToDto(user) });
 });
 
 // Sign in with a Telegram account that was linked from the profile: the browser opens the bot link, the person confirms
