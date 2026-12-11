@@ -750,3 +750,103 @@ export interface ShiftSheetDto {
   handoverSignatures: string[];
   chiefSignatures: string[];
 }
+
+/** Extra director statistics (`GET /dashboard/insights`); mirrors server/src/services/insights*.ts. */
+export interface InsightComparisonPoint {
+  year: number;
+  month: number;
+  tons: number;
+  packs: number;
+  m3: number;
+  soldTons: number;
+  soldAmount: number | null;
+}
+
+export interface InsightNormRow {
+  id: string;
+  name: string;
+  unit: string;
+  norm: number;
+  actual: number | null;
+  deltaPct: number | null;
+  excess: number | null;
+  /** Per core brigade 1-4: usage per ton. */
+  byBrigade: (number | null)[];
+}
+
+export interface InsightBrigadeRank {
+  number: number;
+  name: string;
+  tons: number;
+  shifts: number;
+  tonsPerShift: number | null;
+  dayTons: number;
+  nightTons: number;
+  dayShifts: number;
+  nightShifts: number;
+  overNorm: number;
+  avgDeltaPct: number | null;
+}
+
+export interface InsightRawCover {
+  id: string;
+  name: string;
+  unit: string;
+  opening: number;
+  incoming: number;
+  used: number;
+  closing: number;
+  avgDaily: number | null;
+  daysLeft: number | null;
+}
+
+export interface InsightTrendPoint {
+  year: number;
+  month: number;
+  sales: number;
+  cancelled: number;
+  m3: number;
+  tons: number;
+  amount: number | null;
+  avgPrice: number | null;
+}
+
+export interface InsightsDto {
+  year: number;
+  month: number;
+  production: {
+    comparison: { current: InsightComparisonPoint; previous: InsightComparisonPoint; lastYear: InsightComparisonPoint };
+    sorts: { section: ProductSection; tons: number; previousTons: number }[];
+    norms: InsightNormRow[];
+    brigades: InsightBrigadeRank[];
+    rawCover: InsightRawCover[];
+  };
+  operations: {
+    sales: {
+      trend: InsightTrendPoint[];
+      buyers: { name: string; sales: number; m3: number; amount: number | null; sharePct: number }[];
+      products: { name: string; packs: number; m3: number; amount: number | null }[];
+    };
+    unsold: { id: string; name: string; packs: number; tons: number; lastSale: string | null; idleDays: number | null }[];
+    attendance: {
+      number: number;
+      name: string;
+      marks: number;
+      worked: number;
+      absent: number;
+      leave: number;
+      absentPct: number | null;
+      leavePct: number | null;
+      hours: number;
+      overtimeHours: number;
+    }[];
+    discipline: {
+      brigades: { number: number; name: string; reports: number; late: number; avgLateHours: number | null; missing: number }[];
+      missing: { date: string; shift: Shift; brigade: number }[];
+    };
+    spares: {
+      topUsed: { name: string; unit: string; out: number; moves: number }[];
+      low: { name: string; unit: string; balance: number; monthlyUse: number; monthsLeft: number | null }[];
+    };
+  };
+}

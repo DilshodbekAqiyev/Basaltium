@@ -9,6 +9,7 @@ import { currentYearMonth, monthLabel } from '@/lib/dates';
 import { useDashboard } from './api';
 import { BrigadeComparison } from './BrigadeComparison';
 import { DailyProduction } from './DailyProduction';
+import { InsightsSection } from './insights/InsightsSection';
 import { KpiCards } from './KpiCards';
 import { NormsTable } from './NormsTable';
 import { WarehouseCards } from './WarehouseCards';
@@ -45,6 +46,7 @@ export default function DashboardPage() {
           </div>
           {data.sales && data.stock && <WarehouseCards sales={data.sales} stock={data.stock} />}
           <NormsTable norms={data.norms} />
+          {data.sales && data.stock && <InsightsSection ym={ym} />}
         </div>
       )}
     </div>

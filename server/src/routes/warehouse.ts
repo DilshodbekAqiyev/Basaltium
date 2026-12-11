@@ -13,6 +13,8 @@ import { ReportLoader, isMonthLocked } from '../services/reports.js';
 import { canSeeWarehouseStats, canWriteProductSales, canWriteWarehouse } from '../services/permissions.js';
 import { finishedGoodsStock, stockDateOf } from '../services/stock.js';
 import { salesOverview } from '../services/sales.js';
+import { productionInsights } from '../services/insights.js';
+import { operationsInsights } from '../services/insightsOps.js';
 import { getSettings, textsForBrigade, withCoreBrigades } from '../services/settings.js';
 import { loadExtraBrigades } from '../services/extraBrigades.js';
 import { audit } from '../services/audit.js';
@@ -303,4 +305,16 @@ reportsRouter.get('/dashboard', async (req, res) => {
     current: { ...now, brigade: onDuty?.brigade ?? null },
     locked: data.locked,
   });
+});
+
+// Extra statistics for the superadmin, the production director and the general director (they carry money and stock).
+reportsRouter.get('/dashboard/insights', async (req, res) => {
+  if (!canSeeWarehouseStats(currentUser(req))) throw new AppError('FORBIDDEN', 'Bu statistikani ko‘rish huquqi yo‘q').withKey('srv.perm.denied');
+  const { year, month } = parse(yearMonthSchema, req.query);
+  const now = new Date();
+  const [production, operations] = await Promise.all([
+    productionInsights(year, month, currentShift(now, config.timeZone).date),
+    operationsInsights(year, month, now),
+  ]);
+  ok(res, { year, month, production, operations });
 });

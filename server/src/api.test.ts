@@ -957,6 +957,23 @@ test('sales: nakladnoys take packs out of the stock, number per month, cancel pu
   assert.equal(dash.status, 200, JSON.stringify(dash.error));
   assert.deepEqual([dash.data.sales.sales, dash.data.sales.packs, dash.data.sales.byProduct[0].packs], [1, 3, 3], 'the cancelled one is not counted');
   assert.deepEqual(dash.data.sales.byCustomer.map((c) => [c.name, c.packs]), [['BOSHQA MCHJ', 3]]);
+
+  // The extra statistics: same audience as the dashboard's warehouse part; money-carrying, so the keeper and the sales desk do not get them.
+  type Insights = {
+    production: { comparison: { current: { year: number; month: number; tons: number } }; brigades: { number: number; tons: number }[]; sorts: { section: string }[] };
+    operations: { sales: { trend: { year: number; month: number; sales: number; cancelled: number }[] }; unsold: { name: string; packs: number }[]; attendance: unknown[] };
+  };
+  const insights = await admin.call<Insights>('GET', '/dashboard/insights?year=2028&month=7');
+  assert.equal(insights.status, 200, JSON.stringify(insights.error));
+  assert.deepEqual([insights.data.production.comparison.current.year, insights.data.production.comparison.current.month], [2028, 7]);
+  assert.equal(insights.data.production.brigades.length, 4);
+  assert.deepEqual(insights.data.production.sorts.map((s) => s.section), ['main', 'nk', 'sort2', 'sort3']);
+  assert.deepEqual(insights.data.operations.sales.trend.at(-1), { ...insights.data.operations.sales.trend.at(-1)!, year: 2028, month: 7, sales: 1, cancelled: 1 });
+  assert.equal(insights.data.operations.sales.trend.length, 6);
+  assert.equal(insights.data.operations.attendance.length, 4);
+  assert.equal((await director.call('GET', '/dashboard/insights?year=2028&month=7')).status, 200);
+  assert.equal((await keeper.call('GET', '/dashboard/insights?year=2028&month=7')).status, 403);
+  assert.equal((await sales.call('GET', '/dashboard/insights?year=2028&month=7')).status, 403);
   assert.equal(dash.data.stock.date, '2028-07-01');
   assert.equal(dash.data.stock.rows.find((r) => r.id === product)?.packs, 20);
   // Only the superadmin, the production director and the general director see them; the warehouse manager and brigadiers do not.
