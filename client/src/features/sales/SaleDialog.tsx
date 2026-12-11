@@ -149,7 +149,11 @@ export function SaleDialog({ onOpenChange, sale, defaultDate, meta }: Props) {
               submit();
             }}
           >
+            {/* Date on its own row, then the seller on the left and the buyer on the right, each name above its address. */}
             <section className="grid items-start gap-4 sm:grid-cols-2">
+              <Field id="s-date" label={t('col.date')} className="sm:col-span-2 sm:max-w-[calc(50%-0.5rem)]">
+                <DatePicker id="s-date" value={date} onChange={setDate} className="w-full" />
+              </Field>
               <LookupField
                 id="s-seller"
                 label={t('sale.dlg.seller')}
@@ -158,13 +162,6 @@ export function SaleDialog({ onOpenChange, sale, defaultDate, meta }: Props) {
                 options={lookups.seller}
                 onMatch={setSellerAddress}
               />
-              <LookupField id="s-seller-address" label={t('sale.dlg.sellerAddress')} value={sellerAddress} onChange={setSellerAddress} options={[]} />
-            </section>
-
-            <section className="grid items-start gap-4 sm:grid-cols-2">
-              <Field id="s-date" label={t('col.date')}>
-                <DatePicker id="s-date" value={date} onChange={setDate} className="w-full" />
-              </Field>
               <LookupField
                 id="s-customer"
                 label={t('sale.dlg.customer')}
@@ -174,7 +171,8 @@ export function SaleDialog({ onOpenChange, sale, defaultDate, meta }: Props) {
                 onMatch={setCustomerAddress}
                 error={errors.customer}
               />
-              <LookupField id="s-address" label={t('sale.dlg.address')} value={customerAddress} onChange={setCustomerAddress} options={[]} className="sm:col-span-2" />
+              <LookupField id="s-seller-address" label={t('sale.dlg.sellerAddress')} value={sellerAddress} onChange={setSellerAddress} options={[]} />
+              <LookupField id="s-address" label={t('sale.dlg.address')} value={customerAddress} onChange={setCustomerAddress} options={[]} />
             </section>
 
             <section className="grid gap-3">
