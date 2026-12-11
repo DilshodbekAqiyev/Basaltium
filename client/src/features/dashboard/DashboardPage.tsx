@@ -12,6 +12,7 @@ import { DailyProduction } from './DailyProduction';
 import { InsightsSection } from './insights/InsightsSection';
 import { KpiCards } from './KpiCards';
 import { NormsTable } from './NormsTable';
+import { PayrollCards } from './PayrollCards';
 import { WarehouseCards } from './WarehouseCards';
 
 export default function DashboardPage() {
@@ -45,6 +46,7 @@ export default function DashboardPage() {
             <DailyProduction daily={data.daily} />
           </div>
           {data.sales && data.stock && <WarehouseCards sales={data.sales} stock={data.stock} />}
+          {data.payroll && <PayrollCards payroll={data.payroll} />}
           <NormsTable norms={data.norms} />
           {data.sales && data.stock && <InsightsSection ym={ym} />}
         </div>

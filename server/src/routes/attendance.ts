@@ -3,15 +3,17 @@
 import { Router, type Request } from 'express';
 import { Types } from 'mongoose';
 import { z } from 'zod';
-import { AttendanceMark, AttendancePosition, AttendanceWorker } from '../models/Attendance.js';
+import { AttendanceExtra, AttendanceMark, AttendancePosition, AttendanceWorker } from '../models/Attendance.js';
 import { buildAttendanceSheet, buildAttendanceWorkbook } from '../export/attendanceSheet.js';
+import { summarizePay, type PaySummary, type WorkerPay } from '../domain/payroll.js';
 import { ATTENDANCE_STATUSES, DEFAULT_SHIFT_HOURS, type AttendanceStatus } from '../domain/types.js';
 import { daysInMonth, isoDate, localClock, parseIsoDate } from '../domain/time.js';
 import { config } from '../config.js';
 import { AppError, notFound, ok, parse } from '../lib/http.js';
 import { currentUser, type SessionUser } from '../lib/auth.js';
-import { canReadAttendance, canWriteAttendance } from '../services/permissions.js';
+import { canEditPay, canReadAttendance, canSeePay, canWriteAttendance } from '../services/permissions.js';
 import { audit } from '../services/audit.js';
+import { loadExtras, payOfWorker } from '../services/payroll.js';
 import { getSettings, textsForBrigade } from '../services/settings.js';
 import { brigadeNumberSchema, dateSchema, objectIdSchema, yearMonthSchema } from './schemas.js';
 
@@ -69,6 +71,25 @@ const marksBody = z.object({
   marks: z.array(markSchema).min(1).max(MAX_MARKS_PER_CALL),
 });
 
+const MAX_HOURLY_RATE = 10_000_000;
+const MAX_MONTH_HOURS = 744;
+
+/** Hourly rates and the month's overtime hours of some workers of one brigade; a field left out stays as it was. */
+const payBody = yearMonthSchema.extend({
+  brigade: brigadeNumberSchema,
+  rows: z
+    .array(
+      z.object({
+        worker: objectIdSchema,
+        hourlyRate: z.number().finite().min(0).max(MAX_HOURLY_RATE).optional(),
+        overtimeHours: z.number().finite().min(0).max(MAX_MONTH_HOURS).optional(),
+        nightOvertimeHours: z.number().finite().min(0).max(MAX_MONTH_HOURS).optional(),
+      }),
+    )
+    .min(1)
+    .max(MAX_WORKERS),
+});
+
 /** Hours a status carries when none is given: a full shift for day/night, nothing otherwise. */
 function resolveHours(status: AttendanceStatus, hours: number | null): number {
   if (status === 'absent' || status === 'leave') return 0;
@@ -102,21 +123,33 @@ async function loadSheet(req: Request) {
     cells[parseIsoDate(m.date).day] = { status: m.status as AttendanceStatus, hours: m.hours ?? 0 };
     byWorker.set(String(m.worker), cells);
   }
-  return {
-    brigade,
-    year: query.year,
-    month: query.month,
-    days,
-    canEdit: canWriteAttendance(user, brigade).allowed,
-    workers: workers.map((w) => ({
+  // Wages are worked out and sent only to those who may see them; everybody else gets the plain sheet.
+  const showPay = canSeePay(user);
+  const extras = showPay ? await loadExtras(query.year, query.month, workers.map((w) => String(w._id))) : new Map();
+  const payOf = (w: (typeof workers)[number], cells: Record<number, { status: AttendanceStatus; hours: number }>): WorkerPay =>
+    payOfWorker(w.hourlyRate, Object.values(cells), extras.get(String(w._id)));
+  const rows = workers.map((w) => {
+    const marksOfWorker = byWorker.get(String(w._id)) ?? {};
+    return {
       id: String(w._id),
       fullName: w.fullName,
       position: w.position ?? '',
       active: w.active,
       // Only the fact is sent: the chat id itself never leaves the server.
       telegram: Boolean(w.telegramChatId),
-      marks: byWorker.get(String(w._id)) ?? {},
-    })),
+      marks: marksOfWorker,
+      ...(showPay ? { pay: payOf(w, marksOfWorker) } : {}),
+    };
+  });
+  const paySummary: PaySummary | null = showPay ? summarizePay(rows.flatMap((r) => ('pay' in r && r.pay ? [r.pay] : []))) : null;
+  return {
+    brigade,
+    year: query.year,
+    month: query.month,
+    days,
+    canEdit: canWriteAttendance(user, brigade).allowed,
+    ...(showPay ? { paySummary, canEditPay: canEditPay(user) } : {}),
+    workers: rows,
   };
 }
 
@@ -128,8 +161,10 @@ attendanceRouter.get('/', async (req, res) => {
 async function loadPrintable(req: Request) {
   const data = await loadSheet(req);
   // The brigade's own signature lines (e.g. its brigadier's name) win over the common ones.
-  const { attendanceSignatures } = textsForBrigade(await getSettings(), data.brigade);
-  return { data, sheet: buildAttendanceSheet(data.brigade, data.year, data.month, data.days, data.workers, attendanceSignatures) };
+  const { attendanceSignatures, attendanceApproval, attendancePayTitle } = textsForBrigade(await getSettings(), data.brigade);
+  // The pay block (approval lines, wages, the fund) is on the sheet only when the reader may see wages.
+  const payTexts = 'paySummary' in data ? { approval: attendanceApproval, title: attendancePayTitle } : undefined;
+  return { data, sheet: buildAttendanceSheet(data.brigade, data.year, data.month, data.days, data.workers, attendanceSignatures, payTexts) };
 }
 
 attendanceRouter.get('/sheet', async (req, res) => {
@@ -144,6 +179,39 @@ attendanceRouter.get('/export', async (req, res) => {
   res.setHeader('Content-Disposition', `attachment; filename="tabel_${data.brigade}-brigada_${data.year}-${String(data.month).padStart(2, '0')}.xlsx"`);
   res.setHeader('Cache-Control', 'no-store');
   res.send(buffer);
+});
+
+/** Hourly rates and overtime hours: the superadmin and the production director type them in; the rest do not even see wages. */
+attendanceRouter.put('/pay', async (req, res) => {
+  const user = currentUser(req);
+  if (!canEditPay(user)) throw new AppError('FORBIDDEN', "Ish haqini faqat admin va ishlab chiqarish direktori kiritadi").withKey('srv.att.payRole');
+  const body = parse(payBody, req.body);
+  const ids = [...new Set(body.rows.map((r) => r.worker))];
+  const found = await AttendanceWorker.countDocuments({ _id: { $in: ids }, brigade: body.brigade });
+  if (found !== ids.length) throw new AppError('VALIDATION', "Xodim bu brigadaga tegishli emas").withKey('srv.att.notInBrigade');
+
+  const rateOps = body.rows
+    .filter((r) => r.hourlyRate !== undefined)
+    .map((r) => ({ updateOne: { filter: { _id: r.worker, brigade: body.brigade }, update: { $set: { hourlyRate: r.hourlyRate } } } }));
+  const extraOps = body.rows
+    .filter((r) => r.overtimeHours !== undefined || r.nightOvertimeHours !== undefined)
+    .map((r) => ({
+      updateOne: {
+        filter: { worker: r.worker, year: body.year, month: body.month },
+        update: {
+          $set: {
+            updatedBy: user.username,
+            ...(r.overtimeHours !== undefined ? { overtimeHours: r.overtimeHours } : {}),
+            ...(r.nightOvertimeHours !== undefined ? { nightOvertimeHours: r.nightOvertimeHours } : {}),
+          },
+        },
+        upsert: true,
+      },
+    }));
+  if (rateOps.length > 0) await AttendanceWorker.bulkWrite(rateOps);
+  if (extraOps.length > 0) await AttendanceExtra.bulkWrite(extraOps);
+  await audit(user, 'update', 'attendance-pay', { brigade: body.brigade, year: body.year, month: body.month, workers: body.rows.length });
+  ok(res, { updated: body.rows.length });
 });
 
 /** Remembers a hand-typed position so it appears in the picker from now on. */

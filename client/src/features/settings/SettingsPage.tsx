@@ -34,6 +34,7 @@ function normalize(s: SettingsDto): SettingsDto {
       shiftChiefSignatures: s.texts.shiftChiefSignatures.filter((l) => l.trim() !== ''),
       receiptSignatures: s.texts.receiptSignatures.filter((l) => l.trim() !== ''),
       attendanceSignatures: s.texts.attendanceSignatures.filter((l) => l.trim() !== ''),
+      attendanceApproval: s.texts.attendanceApproval.filter((l) => l.trim() !== ''),
     },
   };
 }

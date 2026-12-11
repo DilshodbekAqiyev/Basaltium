@@ -10,7 +10,8 @@ import { currentUser, requireSuperadmin } from '../lib/auth.js';
 import { config } from '../config.js';
 import { currentShift, parseIsoDate } from '../domain/time.js';
 import { ReportLoader, isMonthLocked } from '../services/reports.js';
-import { canSeeWarehouseStats, canWriteProductSales, canWriteWarehouse } from '../services/permissions.js';
+import { canSeePay, canSeeWarehouseStats, canWriteProductSales, canWriteWarehouse } from '../services/permissions.js';
+import { payrollOverview } from '../services/payroll.js';
 import { finishedGoodsStock, stockDateOf } from '../services/stock.js';
 import { salesOverview } from '../services/sales.js';
 import { productionInsights } from '../services/insights.js';
@@ -256,6 +257,8 @@ reportsRouter.get('/dashboard', async (req, res) => {
   const [stockSheet, sales] = canSeeWarehouseStats(currentUser(req))
     ? await Promise.all([finishedGoodsStock(stockDateOf(year, month, now.date)), salesOverview(year, month)])
     : [null, null];
+  // Wages and the monthly fund (core brigades, like every KPI) are worked out only for those who may see them.
+  const payroll = canSeePay(currentUser(req)) ? await payrollOverview(year, month, withCoreBrigades(settings).brigades) : null;
   ok(res, {
     year,
     month,
@@ -294,6 +297,7 @@ reportsRouter.get('/dashboard', async (req, res) => {
     ),
     // The warehouse: nakladnoy sales of the month and the finished goods in stock at its end (or today).
     sales,
+    payroll,
     stock: stockSheet && {
       date: stockSheet.date,
       totals: { packs: stockSheet.totals.balance, m3: stockSheet.totals.m3, tons: stockSheet.totals.tons },

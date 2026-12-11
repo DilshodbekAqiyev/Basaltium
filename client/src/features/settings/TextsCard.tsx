@@ -44,6 +44,7 @@ const TEXT_FIELDS: TextKey[] = [
   'productApproveWord',
   'productApproverLine',
   'productApproverLineRight',
+  'attendancePayTitle',
 ];
 
 const LIST_FIELDS: ListKey[] = [
@@ -53,6 +54,7 @@ const LIST_FIELDS: ListKey[] = [
   'shiftChiefSignatures',
   'receiptSignatures',
   'attendanceSignatures',
+  'attendanceApproval',
 ];
 
 export function TextsCard({ value, onChange, brigades, onBrigadesChange }: Props) {

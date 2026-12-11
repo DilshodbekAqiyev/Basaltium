@@ -5,6 +5,7 @@ import { Pressable, View } from 'react-native';
 import { AppText, Badge, Button, Card, DayBar, EmptyState, ErrorState, Field, Loading, MonthBar, Row, Screen, Segmented, Select, Sheet } from '@/components/ui';
 import { useAuth } from '@/features/auth/useAuth';
 import { useAttendance, useCreateWorker, usePositions, useSaveMarks, useUpdateWorker } from '@/features/attendance/api';
+import { PayView } from '@/features/attendance/PayView';
 import { useT } from '@/i18n/store';
 import { errorMessage } from '@/lib/api';
 import { ATTENDANCE_OPTIONS, DEFAULT_SHIFT_HOURS, attendanceTotals } from '@/lib/attendance';
@@ -15,7 +16,7 @@ import { usePalette } from '@/lib/theme';
 import { toast } from '@/lib/toast';
 import { BRIGADE_NUMBERS, type AttendanceCell, type AttendanceMarkInput, type AttendanceSheetDto, type AttendanceStatus, type AttendanceWorkerDto, type BrigadeNumber } from '@/lib/types';
 
-type View2 = 'day' | 'month';
+type View2 = 'day' | 'month' | 'pay';
 const isWorked = (status: AttendanceStatus | undefined): boolean => status === 'day' || status === 'night';
 const CUSTOM = '__custom__';
 
@@ -68,6 +69,8 @@ export default function AttendanceScreen() {
         options={[
           { value: 'day', label: t('att.viewDay') },
           { value: 'month', label: t('att.viewMonth') },
+          // Wages exist only for the superadmin, the production director and the general director: the server sends them to nobody else.
+          ...(data?.paySummary ? [{ value: 'pay' as const, label: t('att.viewPay') }] : []),
         ]}
         onChange={setView}
       />
@@ -81,6 +84,7 @@ export default function AttendanceScreen() {
       {data && !hasWorkers ? <EmptyState icon="people-outline" title={t('att.emptyTitle')} hint={canEdit ? t('att.emptyHintEdit') : t('att.emptyHintView')} /> : null}
       {data && hasWorkers && view === 'day' ? <DayView sheet={data} brigade={brigade} date={date} canEdit={canEdit} onDateChange={setDate} onEditWorker={(w) => setWorker({ worker: w })} /> : null}
       {data && hasWorkers && view === 'month' ? <MonthView sheet={data} canEdit={canEdit} onEditWorker={(w) => setWorker({ worker: w })} /> : null}
+      {data && hasWorkers && view === 'pay' && data.paySummary ? <PayView sheet={data} filter={{ ...ym, brigade }} /> : null}
       {worker ? <WorkerSheet brigade={brigade} worker={worker.worker} onClose={() => setWorker(null)} /> : null}
     </Screen>
   );

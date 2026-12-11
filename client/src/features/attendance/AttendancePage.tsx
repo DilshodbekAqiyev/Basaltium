@@ -1,4 +1,4 @@
-import { CalendarDays, Download, ListChecks, Pencil, Printer, Send, UserPlus } from 'lucide-react';
+import { CalendarDays, Download, ListChecks, Pencil, Printer, Send, UserPlus, Wallet } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { BrigadeChip } from '@/components/common/BrigadeChip';
@@ -19,11 +19,12 @@ import { useAttendance } from './api';
 import { downloadAttendanceSheet, printAttendanceSheet } from './attendanceSheet';
 import { CellDialog } from './CellDialog';
 import { DayView } from './DayView';
+import { PayView } from './PayView';
 import { WorkerDialog } from './WorkerDialog';
 
 type CellTarget = { worker: AttendanceWorkerDto; date: string };
 type WorkerTarget = { worker?: AttendanceWorkerDto };
-type View = 'day' | 'month';
+type View = 'day' | 'month' | 'pay';
 
 const STICKY = 'sticky left-0 z-10 bg-card';
 const HEAD_CELL = 'sticky top-0 z-20 bg-muted';
@@ -124,6 +125,13 @@ export default function AttendancePage() {
             <CalendarDays />
             {t('att.viewMonth')}
           </Button>
+          {/* Wages exist only for the superadmin, the production director and the general director: the server sends them to nobody else. */}
+          {data?.paySummary && (
+            <Button variant={view === 'pay' ? 'default' : 'ghost'} size="sm" className="h-9 lg:h-7" aria-pressed={view === 'pay'} onClick={() => setView('pay')}>
+              <Wallet />
+              {t('att.viewPay')}
+            </Button>
+          )}
         </div>
         {view === 'month' && (
           <div className="ml-auto flex flex-wrap gap-x-3 gap-y-1 text-xs">
@@ -147,6 +155,8 @@ export default function AttendancePage() {
       )}
 
       {data && hasWorkers && view === 'day' && <DayView sheet={data} brigade={brigade} date={date} canEdit={canEdit} onDateChange={setDate} />}
+
+      {data && hasWorkers && view === 'pay' && data.paySummary && <PayView sheet={data} filter={{ ...ym, brigade }} />}
 
       {data && hasWorkers && view === 'month' && (
         <div className="max-h-[calc(100svh-15rem)] min-h-64 overflow-auto rounded-lg border bg-card">

@@ -43,6 +43,28 @@ export interface AttendanceWorkerDto {
   telegram: boolean;
   /** Keyed by day of the month. */
   marks: Record<string, AttendanceCell>;
+  /** The month's wages; sent only to the superadmin, the production director and the general director. */
+  pay?: WorkerPayDto;
+}
+/** Wages of one worker for the month, worked out by the server from the marks, the hourly rate and the overtime hours. */
+export interface WorkerPayDto {
+  rate: number;
+  overtimeHours: number;
+  nightOvertimeHours: number;
+  baseHours: number;
+  nightHours: number;
+  basePay: number;
+  nightPay: number;
+  overtimePay: number;
+  total: number;
+  /** The worker's share of the monthly fund (rate times the 180 norm hours). */
+  fund: number;
+}
+export interface PaySummaryDto {
+  fund: number;
+  total: number;
+  extra: number;
+  fromFund: number;
 }
 export interface AttendanceSheetDto {
   brigade: BrigadeNumber;
@@ -50,7 +72,17 @@ export interface AttendanceSheetDto {
   month: number;
   days: number;
   canEdit: boolean;
+  /** Present only with the wages: who may see them, and whether the user may type the rates and overtime in. */
+  paySummary?: PaySummaryDto;
+  canEditPay?: boolean;
   workers: AttendanceWorkerDto[];
+}
+/** Hourly rate and overtime hours of some workers; a field left out stays as it was. */
+export interface AttendancePayInput {
+  worker: string;
+  hourlyRate?: number;
+  overtimeHours?: number;
+  nightOvertimeHours?: number;
 }
 /** The printable sheet (the same model feeds the Excel file). */
 export interface AttendancePrintDto {
@@ -66,9 +98,12 @@ export interface AttendancePrintDto {
     nightDays: number;
     absent: number;
     leave: number;
+    pay: WorkerPayDto | null;
   }[];
   legend: string;
   signatures: string[];
+  /** The pay sheet's extras; null for those who may not see wages. */
+  pay: { approval: string[]; title: string; summary: PaySummaryDto } | null;
 }
 /** status null clears the cell. */
 export interface AttendanceMarkInput {
@@ -191,6 +226,9 @@ export interface ReportTexts {
   shiftChiefSignatures: string[];
   receiptSignatures: string[];
   attendanceSignatures: string[];
+  /** Pay sheet: the approval block at the top right ({year} is replaced by the sheet's year) and the title line ({brigade}, {month}). */
+  attendanceApproval: string[];
+  attendancePayTitle: string;
 }
 
 export interface SettingsDto {
@@ -632,6 +670,8 @@ export interface DashboardDto {
     totals: { packs: number; m3: number; tons: number };
     rows: { id: string; name: string; packs: number; m3: number; tons: number }[];
   } | null;
+  /** The month's monthly fund and wages (core brigades). Null unless the user is the superadmin, the production director or the general director. */
+  payroll: (PaySummaryDto & { brigades: ({ number: number; name: string; code: string } & PaySummaryDto)[] }) | null;
   current: { date: string; shift: Shift; brigade: BrigadeNumber | null };
   locked: boolean;
 }

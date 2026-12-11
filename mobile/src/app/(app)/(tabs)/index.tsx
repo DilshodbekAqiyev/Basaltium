@@ -124,6 +124,32 @@ function Dashboard() {
             </>
           ) : null}
 
+          {data.payroll ? (
+            <>
+              <SectionTitle>{t('pay.title')}</SectionTitle>
+              <StatGrid>
+                <Stat label={t('att.pay.fund')} value={formatNumber(data.payroll.fund, 0)} />
+                <Stat label={t('att.pay.sumTotal')} value={formatNumber(data.payroll.total, 0)} tone="primary" />
+                <Stat label={t('att.pay.sumExtra')} value={formatNumber(data.payroll.extra, 0)} />
+                <Stat label={t('att.pay.sumFromFund')} value={formatNumber(data.payroll.fromFund, 0)} />
+              </StatGrid>
+              {data.payroll.fund === 0 ? (
+                <AppText variant="caption" tone="muted">
+                  {t('pay.empty')}
+                </AppText>
+              ) : (
+                <Card>
+                  <AppText variant="label" tone="muted">
+                    {t('pay.byBrigade')}
+                  </AppText>
+                  {data.payroll.brigades.map((b, index, list) => (
+                    <Row key={b.number} label={b.name} value={formatNumber(b.total, 0)} sub={`${t('att.pay.fund')}: ${formatNumber(b.fund, 0)}`} last={index === list.length - 1} />
+                  ))}
+                </Card>
+              )}
+            </>
+          ) : null}
+
           {data.stock ? (
             <>
               <SectionTitle>{t('warehouse.stock.title')}</SectionTitle>

@@ -71,6 +71,10 @@ export const settings = defineArea(
     'set.tf.receiptSignatures.help': "Kirim jurnalidan Excel va chop etishda varaq oxirida",
     'set.tf.attendanceSignatures.label': 'Tabel: imzolar',
     'set.tf.attendanceSignatures.help': "Tabeldan Excel va chop etishda varaq oxirida",
+    'set.tf.attendanceApproval.label': 'Ish haqi tabeli: tasdiqlash',
+    'set.tf.attendanceApproval.help': "Varaqning yuqori o'ng burchagida; {year} varaq yiliga almashadi",
+    'set.tf.attendancePayTitle.label': 'Ish haqi tabeli: sarlavha',
+    'set.tf.attendancePayTitle.help': '{brigade} brigada raqami, {month} oy nomi bilan almashadi',
 
     'set.list.lineAria': '{label}, {number}-qator',
     'set.list.removeAria': "{number}-qatorni o'chirish",
@@ -144,6 +148,10 @@ export const settings = defineArea(
     'set.tf.receiptSignatures.help': 'В конце листа при выгрузке в Excel и печати журнала прихода',
     'set.tf.attendanceSignatures.label': 'Табель: подписи',
     'set.tf.attendanceSignatures.help': 'В конце листа при выгрузке табеля в Excel и печати',
+    'set.tf.attendanceApproval.label': 'Табель зарплаты: утверждение',
+    'set.tf.attendanceApproval.help': 'В правом верхнем углу листа; {year} заменяется годом листа',
+    'set.tf.attendancePayTitle.label': 'Табель зарплаты: заголовок',
+    'set.tf.attendancePayTitle.help': '{brigade} заменяется номером бригады, {month} названием месяца',
 
     'set.list.lineAria': '{label}, строка {number}',
     'set.list.removeAria': 'Удалить строку {number}',
@@ -217,6 +225,10 @@ export const settings = defineArea(
     'set.tf.receiptSignatures.help': 'At the end of the sheet when the receipt log is exported to Excel or printed',
     'set.tf.attendanceSignatures.label': 'Timesheet: signatures',
     'set.tf.attendanceSignatures.help': 'At the end of the sheet when the timesheet is exported to Excel or printed',
+    'set.tf.attendanceApproval.label': 'Pay sheet: approval',
+    'set.tf.attendanceApproval.help': 'Top right corner of the sheet; {year} is replaced by the sheet year',
+    'set.tf.attendancePayTitle.label': 'Pay sheet: title',
+    'set.tf.attendancePayTitle.help': '{brigade} is replaced by the brigade number, {month} by the month name',
 
     'set.list.lineAria': '{label}, line {number}',
     'set.list.removeAria': 'Remove line {number}',

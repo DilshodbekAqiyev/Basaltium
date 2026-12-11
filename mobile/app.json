@@ -15,7 +15,8 @@
     },
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "uz.basaltium.app"
+      "bundleIdentifier": "uz.basaltium.app",
+      "infoPlist": {}
     },
     "android": {
       "package": "uz.basaltium.app",
@@ -32,12 +33,26 @@
       "bundler": "metro",
       "output": "single"
     },
-    "plugins": ["expo-router", "expo-secure-store", "expo-localization", "expo-sharing"],
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      "expo-localization",
+      "expo-sharing"
+    ],
     "experiments": {
       "typedRoutes": true
     },
     "extra": {
-      "apiUrl": "https://basaltium.vercel.app/api"
-    }
+      "apiUrl": "https://basaltium.vercel.app/api",
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "20e004ce-f4c6-4573-8e0c-363e4f661bad"
+      }
+    },
+    "owner": "dilshodbekaqiyev"
   }
 }

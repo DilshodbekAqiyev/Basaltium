@@ -31,6 +31,9 @@ const textsFields = {
   shiftChiefSignatures: z.array(text).max(5),
   receiptSignatures: z.array(text).max(5),
   attendanceSignatures: z.array(text).max(5),
+  // The approval block and the title of the pay sheet (табел for pay): older documents have none, the defaults are used.
+  attendanceApproval: z.array(text).max(5),
+  attendancePayTitle: text,
 };
 
 /** Common texts; older clients and stored documents lack the newer fields, so those take the defaults. */
@@ -41,6 +44,8 @@ const textsSchema = z.object({
   shiftChiefSignatures: textsFields.shiftChiefSignatures.default(DEFAULT_SETTINGS.texts.shiftChiefSignatures),
   receiptSignatures: textsFields.receiptSignatures.default(DEFAULT_SETTINGS.texts.receiptSignatures),
   attendanceSignatures: textsFields.attendanceSignatures.default(DEFAULT_SETTINGS.texts.attendanceSignatures),
+  attendanceApproval: textsFields.attendanceApproval.default(DEFAULT_SETTINGS.texts.attendanceApproval),
+  attendancePayTitle: textsFields.attendancePayTitle.default(DEFAULT_SETTINGS.texts.attendancePayTitle),
 });
 
 /** A brigade keeps its own texts, field by field; a field it does not have follows the common texts. No defaults here. */

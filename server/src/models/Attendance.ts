@@ -12,6 +12,8 @@ const workerSchema = new Schema(
     active: { type: Boolean, default: true },
     /** Telegram chat of the worker (set when he opens the invite link his brigadier gave him); receives the brigadier's messages. */
     telegramChatId: { type: String, default: null },
+    /** Pay for one hour in so'm; set by the superadmin or the production director, never by the brigadier. */
+    hourlyRate: { type: Number, min: 0, default: 0 },
   },
   { timestamps: true },
 );
@@ -36,6 +38,22 @@ markSchema.index({ brigade: 1, date: 1 });
 /** A position typed in by hand once: from then on it is offered in the position picker of every brigade. */
 const positionSchema = new Schema({ name: { type: String, required: true, unique: true, trim: true } }, { timestamps: true });
 
+/** Overtime hours of one worker in one month: typed in by hand, as the paper pay sheet has no marks for them. */
+const extraSchema = new Schema(
+  {
+    worker: { type: Schema.Types.ObjectId, ref: 'AttendanceWorker', required: true },
+    year: { type: Number, required: true },
+    month: { type: Number, min: 1, max: 12, required: true },
+    overtimeHours: { type: Number, min: 0, default: 0 },
+    nightOvertimeHours: { type: Number, min: 0, default: 0 },
+    updatedBy: { type: String, default: '' },
+  },
+  { timestamps: true },
+);
+extraSchema.index({ worker: 1, year: 1, month: 1 }, { unique: true });
+extraSchema.index({ year: 1, month: 1 });
+
 export const AttendancePosition = model('AttendancePosition', positionSchema);
+export const AttendanceExtra = model('AttendanceExtra', extraSchema);
 export const AttendanceWorker = model('AttendanceWorker', workerSchema);
 export const AttendanceMark = model('AttendanceMark', markSchema);

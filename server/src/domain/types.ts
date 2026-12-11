@@ -151,6 +151,10 @@ export interface ReportTexts {
   receiptSignatures: string[];
   /** Attendance sheet (tabel, Excel and print): signature lines at the end. */
   attendanceSignatures: string[];
+  /** Pay sheet (tabel with wages): the approval block at the top right; {year} is replaced by the sheet's year. */
+  attendanceApproval: string[];
+  /** Pay sheet title line; {brigade} and {month} (the month name) are replaced. */
+  attendancePayTitle: string;
 }
 
 export interface SettingsDto {

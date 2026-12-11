@@ -96,6 +96,16 @@ export function canSeeWarehouseStats(user: Pick<SessionUser, 'role'>): boolean {
   return user.role === 'superadmin' || user.role === 'director' || user.role === 'ceo';
 }
 
+/** Pay (hourly rates, wages, the monthly fund): the superadmin, the production director and the general director see it; nobody else. */
+export function canSeePay(user: Pick<SessionUser, 'role'>): boolean {
+  return user.role === 'superadmin' || user.role === 'director' || user.role === 'ceo';
+}
+
+/** Hourly rates and overtime hours are typed in by the superadmin and the production director (the general director only reads). */
+export function canEditPay(user: Pick<SessionUser, 'role'>): boolean {
+  return user.role === 'superadmin' || user.role === 'director';
+}
+
 /** Sales (nakladnoy): the superadmin, the warehouse manager and the sales department record, edit and cancel them. */
 export function canWriteSales(user: Pick<SessionUser, 'role'>, monthLocked: boolean): Decision {
   if (monthLocked) return deny("Bu oy yopilgan. O'zgartirish uchun superadmin oyni ochishi kerak", 'srv.perm.monthLocked');

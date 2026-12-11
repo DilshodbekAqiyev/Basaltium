@@ -21,8 +21,8 @@ const isSet = (v: unknown): boolean => typeof v === 'string' || Array.isArray(v)
 type TextKey = { [K in keyof ReportTexts]: ReportTexts[K] extends string ? K : never }[keyof ReportTexts];
 type ListKey = { [K in keyof ReportTexts]: ReportTexts[K] extends string[] ? K : never }[keyof ReportTexts];
 
-const TEXT_FIELDS: TextKey[] = ['companyName', 'lineName', 'rawApproveWord', 'rawApproverLine', 'rawApprovalDateLine', 'productApproveWord', 'productApproverLine', 'productApproverLineRight'];
-const LIST_FIELDS: ListKey[] = ['rawSignatures', 'productSignatures', 'shiftHandoverSignatures', 'shiftChiefSignatures', 'receiptSignatures', 'attendanceSignatures'];
+const TEXT_FIELDS: TextKey[] = ['companyName', 'lineName', 'rawApproveWord', 'rawApproverLine', 'rawApprovalDateLine', 'productApproveWord', 'productApproverLine', 'productApproverLineRight', 'attendancePayTitle'];
+const LIST_FIELDS: ListKey[] = ['rawSignatures', 'productSignatures', 'shiftHandoverSignatures', 'shiftChiefSignatures', 'receiptSignatures', 'attendanceSignatures', 'attendanceApproval'];
 
 /** What a brigade's export actually carries: the common texts with the brigade's own fields on top. */
 function effective(common: ReportTexts, overrides: Partial<ReportTexts> | undefined): ReportTexts {

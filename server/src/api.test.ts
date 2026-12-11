@@ -1116,6 +1116,72 @@ test('attendance sheet: only the own brigadier and the admin write, the viewers 
   assert.equal(cleared.data.workers.find((w) => w.id === worker)?.marks[2], undefined);
 });
 
+test('pay sheet: wages and the fund are seen by the admin and the directors, typed in by the admin and the production director', async () => {
+  const admin = new Client();
+  assert.equal((await admin.call('POST', '/auth/login', { username: 'admin', password: 'admin-pass-123' })).status, 200);
+  const roles: [string, string, number?][] = [['paydirector', 'director'], ['payceo', 'ceo'], ['payhr', 'hr'], ['paybrig', 'brigadier', 4]];
+  for (const [username, role, brigade] of roles) {
+    assert.equal((await admin.call('POST', '/users', { username, fullName: username, password: 'secret12', role, ...(brigade ? { brigade } : {}) })).status, 201);
+  }
+  const login = async (username: string): Promise<Client> => {
+    const client = new Client();
+    assert.equal((await client.call('POST', '/auth/login', { username, password: 'secret12' })).status, 200);
+    return client;
+  };
+  const [director, ceo, hr, brigadier] = [await login('paydirector'), await login('payceo'), await login('payhr'), await login('paybrig')];
+
+  const created = await admin.call<{ id: string }>('POST', '/attendance/workers', { brigade: 4, fullName: 'Maosh Ishchi', position: 'Оператор' });
+  assert.equal(created.status, 201);
+  const worker = created.data.id;
+  const marks = [
+    { worker, date: '2026-10-02', status: 'day', hours: null },
+    { worker, date: '2026-10-03', status: 'night', hours: null },
+    { worker, date: '2026-10-04', status: 'absent', hours: null },
+  ];
+  assert.equal((await admin.call('PUT', '/attendance/marks', { brigade: 4, marks })).status, 200);
+
+  const pay = { brigade: 4, year: 2026, month: 10, rows: [{ worker, hourlyRate: 20000, overtimeHours: 2, nightOvertimeHours: 1 }] };
+  assert.equal((await director.call('PUT', '/attendance/pay', pay)).status, 200, 'the production director types the rates in');
+  for (const client of [ceo, hr, brigadier]) assert.equal((await client.call('PUT', '/attendance/pay', pay)).status, 403);
+  const strange = { ...pay, rows: [{ worker: 'a'.repeat(24), hourlyRate: 1 }] };
+  assert.equal((await admin.call('PUT', '/attendance/pay', strange)).status, 400, 'a worker that is not in the brigade is refused');
+
+  type Pay = { baseHours: number; nightHours: number; basePay: number; nightPay: number; overtimePay: number; total: number; fund: number; rate: number };
+  type Sheet = { canEditPay?: boolean; paySummary?: { fund: number; total: number; extra: number; fromFund: number }; workers: { id: string; pay?: Pay }[] };
+  const read = async (client: Client): Promise<Sheet> => (await client.call<Sheet>('GET', '/attendance?year=2026&month=10&brigade=4')).data;
+
+  // 24 h worked, 8 of them at night: 24 x 20000 + 8 x 20000 / 2 + (2 + 1.5) x 20000.
+  const expected = { rate: 20000, baseHours: 24, nightHours: 8, basePay: 480000, nightPay: 80000, overtimePay: 70000, total: 630000, fund: 3600000 };
+  for (const [client, editable] of [[admin, true], [director, true], [ceo, false]] as const) {
+    const sheet = await read(client);
+    assert.deepEqual({ ...sheet.workers.find((w) => w.id === worker)?.pay }, { ...expected, overtimeHours: 2, nightOvertimeHours: 1 });
+    assert.deepEqual(sheet.paySummary, { fund: 3600000, total: 630000, extra: 150000, fromFund: 480000 });
+    assert.equal(sheet.canEditPay, editable);
+  }
+  for (const client of [hr, brigadier]) {
+    const sheet = await read(client);
+    assert.equal(sheet.paySummary, undefined, 'wages never reach the brigadier or the HR head');
+    assert.equal(sheet.canEditPay, undefined);
+    assert.equal('pay' in (sheet.workers[0] ?? {}), false);
+  }
+
+  type Printable = { pay: { title: string; approval: string[]; summary: { total: number } } | null; rows: { pay: Pay | null }[] };
+  const printed = await director.call<Printable>('GET', '/attendance/sheet?year=2026&month=10&brigade=4');
+  assert.equal(printed.data.pay?.summary.total, 630000);
+  assert.equal(printed.data.pay?.title, '4-бригада ишчи ходимларига Октябр ойи учун иш ҳақи тўлаш');
+  assert.match(printed.data.pay?.approval.at(-1) ?? '', /2026 й\./);
+  assert.equal((await brigadier.call<Printable>('GET', '/attendance/sheet?year=2026&month=10&brigade=4')).data.pay, null);
+
+  type Dashboard = { payroll: { fund: number; total: number; extra: number; fromFund: number; brigades: { number: number; total: number }[] } | null };
+  for (const client of [admin, director, ceo]) {
+    const dashboard = await client.call<Dashboard>('GET', '/dashboard?year=2026&month=10');
+    assert.equal(dashboard.status, 200);
+    assert.equal(dashboard.data.payroll?.total, 630000);
+    assert.equal(dashboard.data.payroll?.brigades.find((b) => b.number === 4)?.total, 630000);
+  }
+  assert.equal((await brigadier.call<Dashboard>('GET', '/dashboard?year=2026&month=10')).data.payroll, null);
+});
+
 test('telegram: link, sign in with it, shift reminder to the brigadier, brigadier message to a worker', async () => {
   process.env.TELEGRAM_BOT_TOKEN = '123456:test-token';
   process.env.TELEGRAM_BOT_USERNAME = 'basalt_test_bot';

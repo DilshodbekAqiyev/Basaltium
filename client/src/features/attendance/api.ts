@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
-import type { AttendanceMarkInput, AttendanceSheetDto, BrigadeNumber } from '@/lib/types';
+import type { AttendanceMarkInput, AttendancePayInput, AttendanceSheetDto, BrigadeNumber } from '@/lib/types';
 
 export interface AttendanceFilter {
   year: number;
@@ -35,6 +35,15 @@ export function useSaveMarks(brigade: BrigadeNumber) {
   const refresh = useRefresh();
   return useMutation({
     mutationFn: (marks: AttendanceMarkInput[]) => api.put<{ updated: number }>('/attendance/marks', { brigade, marks }),
+    onSuccess: refresh,
+  });
+}
+
+/** Types in hourly rates and the month's overtime hours; only the superadmin and the production director may. */
+export function useSavePay(filter: AttendanceFilter) {
+  const refresh = useRefresh();
+  return useMutation({
+    mutationFn: (rows: AttendancePayInput[]) => api.put<{ updated: number }>('/attendance/pay', { ...filter, rows }),
     onSuccess: refresh,
   });
 }
