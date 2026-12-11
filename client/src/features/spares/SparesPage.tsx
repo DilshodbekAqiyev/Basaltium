@@ -15,6 +15,7 @@ import { useT } from '@/i18n/store';
 import { errorMessage } from '@/lib/api';
 import { currentYearMonth, formatDateShort } from '@/lib/dates';
 import { formatNumber } from '@/lib/format';
+import { includesText } from '@/lib/search';
 import type { SpareItemDto, SpareMoveDto, SpareMoveKind } from '@/lib/types';
 import { useDeleteSpareMove, useSpares } from './api';
 import { SpareItemDialog } from './SpareItemDialog';
@@ -27,8 +28,6 @@ type MoveDialogState = { move: SpareMoveDto | null; kind: SpareMoveKind } | null
 
 const ALL = 'all';
 type KindFilter = typeof ALL | SpareMoveKind;
-
-const includesText = (haystack: string, needle: string): boolean => haystack.toLowerCase().includes(needle);
 
 /** Internal warehouse: spare parts for production, with the month's receipts (kirim) and issues (chiqim) of each. */
 export default function SparesPage() {

@@ -1,4 +1,4 @@
-import { Ban, Download, Pencil, Plus, Printer, Trash2 } from 'lucide-react';
+import { Ban, Download, Pencil, Plus, Printer, Search, Trash2, X } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
@@ -7,12 +7,14 @@ import { PageHeader } from '@/components/common/PageHeader';
 import { EmptyState, ErrorState, TableSkeleton } from '@/components/common/States';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useAuth } from '@/features/auth/useAuth';
 import { useT } from '@/i18n/store';
 import { errorMessage } from '@/lib/api';
 import { currentYearMonth, formatDateShort, todayYmd } from '@/lib/dates';
 import { formatNumber } from '@/lib/format';
+import { includesText, toNeedle } from '@/lib/search';
 import type { SaleDto, SaleSummaryDto } from '@/lib/types';
 import { downloadNakladnoy, useCancelSale, useDeleteSale, useSaleMeta, useSales } from './api';
 import { printNakladnoy } from './printNakladnoy';
@@ -70,6 +72,24 @@ export default function SalesPage() {
   const data = sales.data;
   const canWrite = canEditSales && data !== undefined && !data.locked;
 
+  const [search, setSearch] = useState('');
+  const needle = toNeedle(search);
+  const shownSales = (data?.sales ?? []).filter(
+    (s) =>
+      needle === '' ||
+      includesText([s.number, s.customer, s.customerAddress, s.vehicle, s.driver, ...s.lines.map((l) => l.name)].filter(Boolean).join(' '), needle),
+  );
+  // Cancelled nakladnoys never count towards the totals; while searching the totals follow the rows shown.
+  const shownTotals =
+    needle === ''
+      ? data?.totals
+      : shownSales
+          .filter((s) => s.status !== 'cancelled')
+          .reduce(
+            (sum, s) => ({ sales: sum.sales + 1, packs: sum.packs + s.totals.packs, m3: sum.m3 + s.totals.m3, tons: sum.tons + s.totals.tons }),
+            { sales: 0, packs: 0, m3: 0, tons: 0 },
+          );
+
   const download = async (sale: SaleDto) => {
     setBusyId(sale.id);
     try {
@@ -118,6 +138,26 @@ export default function SalesPage() {
           )}
         </div>
 
+        {data && data.sales.length > 0 && (
+          <div className="flex flex-wrap items-center gap-3 rounded-xl border bg-card p-3">
+            <div className="relative min-w-48 flex-1">
+              <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                className="h-10 pl-9"
+                placeholder={t('sale.search')}
+                aria-label={t('sale.searchLabel')}
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+            </div>
+            {needle !== '' && (
+              <Button variant="ghost" onClick={() => setSearch('')}>
+                <X /> {t('sale.reset')}
+              </Button>
+            )}
+          </div>
+        )}
+
         {!sales.error && sales.isLoading && <TableSkeleton rows={8} cols={9} />}
         {sales.error && <ErrorState error={sales.error} onRetry={() => void sales.refetch()} />}
         {data && (
@@ -132,6 +172,8 @@ export default function SalesPage() {
             </p>
             {data.sales.length === 0 ? (
               <EmptyState title={t('sale.empty')} description={canWrite ? t('sale.emptyHint') : undefined} />
+            ) : shownSales.length === 0 ? (
+              <EmptyState title={t('sale.noMatch')} />
             ) : (
               <div className="overflow-x-auto rounded-xl border">
                 <Table>
@@ -150,7 +192,7 @@ export default function SalesPage() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {data.sales.map((s) => (
+                    {shownSales.map((s) => (
                       <TableRow key={s.id} className={s.status === 'cancelled' ? 'text-muted-foreground line-through' : undefined}>
                         <TableCell className="num pl-3">{s.number || '—'}</TableCell>
                         <TableCell className="num whitespace-nowrap">{formatDateShort(s.date)}</TableCell>
@@ -212,9 +254,9 @@ export default function SalesPage() {
                       <TableCell colSpan={4} className="pl-3 font-medium">
                         {t('sale.totalActive')}
                       </TableCell>
-                      <TableCell className="num text-right font-medium">{formatNumber(data.totals.packs, 0)}</TableCell>
-                      <TableCell className="num text-right font-medium">{formatNumber(data.totals.m3, 3, 3)}</TableCell>
-                      <TableCell className="num text-right font-medium">{formatNumber(data.totals.tons, 3)}</TableCell>
+                      <TableCell className="num text-right font-medium">{formatNumber(shownTotals?.packs ?? 0, 0)}</TableCell>
+                      <TableCell className="num text-right font-medium">{formatNumber(shownTotals?.m3 ?? 0, 3, 3)}</TableCell>
+                      <TableCell className="num text-right font-medium">{formatNumber(shownTotals?.tons ?? 0, 3)}</TableCell>
                       <TableCell colSpan={3} />
                     </TableRow>
                   </TableFooter>
