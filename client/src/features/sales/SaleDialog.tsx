@@ -45,6 +45,9 @@ function lineFigures(product: ProductDto | undefined, packs: number | null): { m
 export function SaleDialog({ onOpenChange, sale, defaultDate, meta }: Props) {
   const t = useT();
   const [date, setDate] = useState(sale?.date ?? defaultDate);
+  // A new nakladnoy starts with the seller of the last one, so it is written once and kept for the next ones.
+  const [sellerName, setSellerName] = useState(sale?.sellerName ?? meta.seller.name);
+  const [sellerAddress, setSellerAddress] = useState(sale?.sellerAddress ?? meta.seller.address);
   const [customer, setCustomer] = useState(sale?.customer ?? '');
   const [customerAddress, setCustomerAddress] = useState(sale?.customerAddress ?? '');
   const [transport, setTransport] = useState(sale?.transport ?? '');
@@ -100,6 +103,8 @@ export function SaleDialog({ onOpenChange, sale, defaultDate, meta }: Props) {
     if (Object.keys(next).length > 0) return null;
     return {
       date,
+      sellerName: sellerName.trim(),
+      sellerAddress: sellerAddress.trim(),
       customer: customer.trim(),
       customerAddress: customerAddress.trim(),
       transport: transport.trim(),
@@ -144,6 +149,18 @@ export function SaleDialog({ onOpenChange, sale, defaultDate, meta }: Props) {
               submit();
             }}
           >
+            <section className="grid items-start gap-4 sm:grid-cols-2">
+              <LookupField
+                id="s-seller"
+                label={t('sale.dlg.seller')}
+                value={sellerName}
+                onChange={setSellerName}
+                options={lookups.seller}
+                onMatch={setSellerAddress}
+              />
+              <LookupField id="s-seller-address" label={t('sale.dlg.sellerAddress')} value={sellerAddress} onChange={setSellerAddress} options={[]} />
+            </section>
+
             <section className="grid items-start gap-4 sm:grid-cols-2">
               <Field id="s-date" label={t('col.date')}>
                 <DatePicker id="s-date" value={date} onChange={setDate} className="w-full" />

@@ -4,7 +4,6 @@ import { Router } from 'express';
 import { Types } from 'mongoose';
 import { z } from 'zod';
 import { buildNakladnoyWorkbook } from '../export/nakladnoy.js';
-import { SELLER } from '../domain/sales.js';
 import { parseIsoDate } from '../domain/time.js';
 import { currentUser, type SessionUser } from '../lib/auth.js';
 import { AppError, ok, parse } from '../lib/http.js';
@@ -15,6 +14,7 @@ import { canWriteSales } from '../services/permissions.js';
 import { isMonthLocked } from '../services/reports.js';
 import {
   assertStock,
+  lastSeller,
   listLookups,
   nextNumber,
   rememberLookups,
@@ -42,6 +42,8 @@ const lineSchema = z.object({
 
 const saleBody = z.object({
   date: dateSchema,
+  sellerName: text(160),
+  sellerAddress: text(200),
   customer: z.string().trim().min(1, 'Xaridor nomini kiriting').max(160),
   customerAddress: text(200),
   transport: text(60),
@@ -74,7 +76,15 @@ async function assertWritable(user: SessionUser, date: string): Promise<{ year: 
 const packsOf = (lines: { product: string | Types.ObjectId; packs: number }[]): Map<string, number> =>
   new Map(lines.map((l) => [String(l.product), l.packs]));
 
+/** A nakladnoy saved without a seller takes the one of the last nakladnoy (the plant's own block before any was written). */
+async function withSeller(body: SaleBody): Promise<SaleBody> {
+  if (body.sellerName || body.sellerAddress) return body;
+  const seller = await lastSeller();
+  return { ...body, sellerName: seller.name, sellerAddress: seller.address };
+}
+
 const lookupsOf = (b: SaleBody): LookupValue[] => [
+  { kind: 'seller', value: b.sellerName, extra: b.sellerAddress },
   { kind: 'customer', value: b.customer, extra: b.customerAddress },
   { kind: 'transport', value: b.transport },
   { kind: 'vehicle', value: b.vehicle },
@@ -92,9 +102,9 @@ async function loadView(id: string): Promise<SaleView> {
 
 // What the sale form needs: the sellable grades and the values picked from earlier sales.
 salesRouter.get('/meta', async (_req, res) => {
-  const [products, lookups, settings] = await Promise.all([listProducts(), listLookups(), getSettings()]);
+  const [products, lookups, settings, seller] = await Promise.all([listProducts(), listLookups(), getSettings(), lastSeller()]);
   ok(res, {
-    seller: SELLER,
+    seller,
     products: products.filter((p) => p.active && !p.testOnly),
     lookups,
     defaultKeeper: settings.warehouse.productManagerName,
@@ -181,7 +191,7 @@ const storedFields = (body: SaleBody, handedBy: string) => ({
 });
 
 salesRouter.post('/', async (req, res) => {
-  const body = parse(saleBody, req.body);
+  const body = await withSeller(parse(saleBody, req.body));
   const user = currentUser(req);
   const { year, month } = await assertWritable(user, body.date);
   const productIds = body.lines.map((l) => l.product);
@@ -198,7 +208,7 @@ salesRouter.post('/', async (req, res) => {
 
 salesRouter.put('/:id', async (req, res) => {
   const { id } = parse(idParams, req.params);
-  const body = parse(saleBody, req.body);
+  const body = await withSeller(parse(saleBody, req.body));
   const user = currentUser(req);
   const existing = await Sale.findById(id);
   if (!existing) throw new AppError('NOT_FOUND', 'Sotuv topilmadi').withKey('srv.nf.sale');

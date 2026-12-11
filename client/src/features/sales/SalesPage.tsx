@@ -102,8 +102,7 @@ export default function SalesPage() {
   };
 
   const print = (sale: SaleDto) => {
-    if (!meta.data) return;
-    if (!printNakladnoy(sale, meta.data.seller)) toast.error(t('sale.printBlocked'));
+    if (!printNakladnoy(sale)) toast.error(t('sale.printBlocked'));
   };
 
   const confirmCancel = () => {
@@ -221,7 +220,7 @@ export default function SalesPage() {
                               <Badge variant="outline">{t('sale.cancelledBadge')}</Badge>
                             ) : (
                               <>
-                                <Button variant="ghost" size="icon" aria-label={t('sale.printAria')} disabled={!meta.data} onClick={() => print(s)}>
+                                <Button variant="ghost" size="icon" aria-label={t('sale.printAria')} onClick={() => print(s)}>
                                   <Printer />
                                 </Button>
                                 <Button variant="ghost" size="icon" aria-label={t('sale.downloadAria')} disabled={busyId === s.id} onClick={() => void download(s)}>

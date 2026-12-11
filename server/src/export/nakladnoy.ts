@@ -1,7 +1,7 @@
 // Товар накладная as an Excel sheet in the layout of the plant's template: two identical copies (one for the seller, one
 // for the buyer) stacked on a single A4 page.
 import ExcelJS from 'exceljs';
-import { SELLER } from '../domain/sales.js';
+import { nakladnoyProductName } from '../domain/sales.js';
 import type { SaleView } from '../services/sales.js';
 
 const FONT = 'Calibri';
@@ -58,10 +58,10 @@ function writeCopy(ws: ExcelJS.Worksheet, top: number, sale: SaleView): number {
   right(top + 1, `Сана: ${displayDate(sale.date)}`, { bold: true });
   left(top + 2, 'Сотувчи (Жўнатувчи):', { bold: true, fill: true });
   right(top + 2, 'Олувчи (Харидор):', { bold: true, fill: true });
-  left(top + 3, `Корхона номи: ${SELLER.name}`, { bold: true });
+  left(top + 3, `Корхона номи: ${sale.sellerName}`, { bold: true });
   right(top + 3, `Корхона: ${sale.customer}`, { bold: true });
   height(top + 3, 28);
-  put(ws, [top + 4, 1, top + 5, 2], `Манзил: ${SELLER.address}`, STRONG);
+  put(ws, [top + 4, 1, top + 5, 2], `Манзил: ${sale.sellerAddress}`, STRONG);
   put(ws, [top + 4, 3, top + 5, LAST_COLUMN], `Манзил: ${sale.customerAddress}`, STRONG);
   height(top + 4, 18);
   height(top + 5, 18);
@@ -77,7 +77,7 @@ function writeCopy(ws: ExcelJS.Worksheet, top: number, sale: SaleView): number {
     const row = header + 1 + i;
     const line = sale.lines[i];
     put(ws, [row, 1, row, 1], i + 1, { align: 'center' });
-    put(ws, [row, 2, row, 2], line?.name ?? null, STRONG);
+    put(ws, [row, 2, row, 2], line ? nakladnoyProductName(line.name) : null, STRONG);
     put(ws, [row, 3, row, 3], 'м.куб', { align: 'center' });
     put(ws, [row, 4, row, 4], line ? `${line.perPack} ш` : null, { align: 'center' });
     put(ws, [row, 5, row, 5], line ? line.m3 : null, { align: 'right', numFmt: '0.000' });

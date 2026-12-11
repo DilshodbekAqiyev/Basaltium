@@ -27,6 +27,9 @@ const saleSchema = new Schema(
     year: { type: Number, required: true },
     month: { type: Number, required: true, min: 1, max: 12 },
     status: { type: String, enum: ['active', 'cancelled'], default: 'active' },
+    /** The selling company as written on this nakladnoy; empty on sales made before it could be written. */
+    sellerName: { type: String, trim: true, default: '' },
+    sellerAddress: { type: String, trim: true, default: '' },
     customer: { type: String, required: true, trim: true },
     customerAddress: { type: String, trim: true, default: '' },
     transport: { type: String, trim: true, default: '' },

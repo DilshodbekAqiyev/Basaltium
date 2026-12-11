@@ -1,4 +1,8 @@
-import type { SaleDto, SaleSellerDto } from '@/lib/types';
+import type { SaleDto } from '@/lib/types';
+
+/** The brand every product name starts with on the nakladnoy (the same rule as the server's Excel file). */
+const PRODUCT_BRAND = 'BASALTIUM';
+const productName = (name: string): string => (name.trim().toUpperCase().startsWith(PRODUCT_BRAND) ? name.trim() : `${PRODUCT_BRAND} ${name.trim()}`);
 
 /** The template has six product rows; a longer sale grows the table (the sheet is scaled back onto one page). */
 const MIN_LINE_ROWS = 6;
@@ -41,12 +45,12 @@ td, th { border: 1px solid #000; padding: 0.9mm 1.6mm; vertical-align: middle; o
 `;
 
 /** One copy of the nakladnoy, laid out like the Excel file. */
-function copyHtml(sale: SaleDto, seller: SaleSellerDto): string {
+function copyHtml(sale: SaleDto): string {
   const title = sale.status === 'cancelled' ? 'ТОВАР НАКЛАДНАЯ (ЮК ЖЎНАТИШ ҲУЖЖАТИ) — БЕКОР ҚИЛИНГАН' : 'ТОВАР НАКЛАДНАЯ (ЮК ЖЎНАТИШ ҲУЖЖАТИ)';
 
   const lineRows = Array.from({ length: Math.max(MIN_LINE_ROWS, sale.lines.length) }, (_, i) => {
     const line = sale.lines[i];
-    return `<tr>${cell(String(i + 1), 'c')}${cell(line ? escapeHtml(line.name) : '', 'strong')}${cell('м.куб', 'c')}${cell(
+    return `<tr>${cell(String(i + 1), 'c')}${cell(line ? escapeHtml(productName(line.name)) : '', 'strong')}${cell('м.куб', 'c')}${cell(
       line ? `${escapeHtml(line.perPack)} ш` : '',
       'c',
     )}${cell(line ? volume(line.m3) : '', 'r')}${cell(line ? `${escapeHtml(line.packs)} п` : '', 'c')}${cell(line ? money(line.amount) : '', 'r')}</tr>`;
@@ -68,8 +72,8 @@ function copyHtml(sale: SaleDto, seller: SaleSellerDto): string {
 <table class="head"><colgroup><col style="width:50%"><col style="width:50%"></colgroup>
 <tr>${cell(`Накладной ${escapeHtml(sale.number)}`)}${cell(`Сана: ${displayDate(sale.date)}`)}</tr>
 <tr>${cell('Сотувчи (Жўнатувчи):', 'fill')}${cell('Олувчи (Харидор):', 'fill')}</tr>
-<tr>${cell(`Корхона номи: ${escapeHtml(seller.name)}`)}${cell(`Корхона: ${escapeHtml(sale.customer)}`)}</tr>
-<tr>${cell(`Манзил: ${escapeHtml(seller.address)}`, 'strong')}${cell(`Манзил: ${escapeHtml(sale.customerAddress)}`, 'strong')}</tr>
+<tr>${cell(`Корхона номи: ${escapeHtml(sale.sellerName)}`)}${cell(`Корхона: ${escapeHtml(sale.customer)}`)}</tr>
+<tr>${cell(`Манзил: ${escapeHtml(sale.sellerAddress)}`, 'strong')}${cell(`Манзил: ${escapeHtml(sale.customerAddress)}`, 'strong')}</tr>
 </table>
 <table class="items"><colgroup><col style="width:5%"><col style="width:37%"><col style="width:11%"><col style="width:10%"><col style="width:12%"><col style="width:10%"><col style="width:15%"></colgroup>
 <tr><th>№</th><th class="strong">Товар номи</th><th>Ўлчов бирлиги</th><th>Пачка ичи</th><th>Миқдори (м³)</th><th>Пачка сони</th><th>Жами сумма</th></tr>
@@ -83,8 +87,8 @@ ${cargo}
 }
 
 /** Print-ready page: the seller's copy above the buyer's, a dashed cut line between them, both on one A4 sheet. */
-export function nakladnoyHtml(sale: SaleDto, seller: SaleSellerDto): string {
-  const copy = copyHtml(sale, seller);
+export function nakladnoyHtml(sale: SaleDto): string {
+  const copy = copyHtml(sale);
   return `<!doctype html><html lang="uz"><head><meta charset="utf-8"><title>Накладной ${escapeHtml(sale.number)}</title><style>${STYLE}</style></head>
 <body><div class="sheet" id="sheet">
 ${copy}
@@ -107,11 +111,11 @@ function fitToOnePage(doc: Document): void {
 }
 
 /** Opens the nakladnoy in a new window and starts printing; false when the browser blocked the window. */
-export function printNakladnoy(sale: SaleDto, seller: SaleSellerDto): boolean {
+export function printNakladnoy(sale: SaleDto): boolean {
   const win = window.open('', '_blank');
   if (!win) return false;
   win.document.open();
-  win.document.write(nakladnoyHtml(sale, seller));
+  win.document.write(nakladnoyHtml(sale));
   win.document.close();
   win.focus();
   win.setTimeout(() => {

@@ -1,14 +1,22 @@
 // Sales (товар накладная) rules that need no database: volumes, weights, amounts and the document number.
 
 /** Values of a sale that are picked from earlier entries (and remembered when new): the "lookup" kinds. */
-export const LOOKUP_KINDS = ['customer', 'transport', 'vehicle', 'driver', 'guard', 'receiver', 'keeper'] as const;
+export const LOOKUP_KINDS = ['customer', 'transport', 'vehicle', 'driver', 'guard', 'receiver', 'keeper', 'seller'] as const;
 export type LookupKind = (typeof LOOKUP_KINDS)[number];
 
-/** Seller block of the nakladnoy (the plant itself); the same on every document. */
+/** Seller block of the nakladnoy used until one is written: old nakladnoys and a first one without a seller of its own. */
 export const SELLER = {
   name: '"SURXON SENDVICH" MCHJ (310585629)',
   address: 'Surxondaryo v. Termiz t. "Termiz EIZ", Ayritom MFY, Ayritom ko\'cha 16B uy',
 } as const;
+
+/** The brand every product name starts with on the printed nakladnoy. */
+export const PRODUCT_BRAND = 'BASALTIUM';
+
+/** "BASALTIUM Plita 1000×500": the name as the nakladnoy prints it (never twice when the name already starts with the brand). */
+export function nakladnoyProductName(name: string): string {
+  return name.trim().toUpperCase().startsWith(PRODUCT_BRAND) ? name.trim() : `${PRODUCT_BRAND} ${name.trim()}`;
+}
 
 export interface SaleProductSpec {
   length: number;

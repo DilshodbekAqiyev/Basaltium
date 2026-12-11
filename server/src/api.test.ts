@@ -1000,6 +1000,24 @@ test('sales: nakladnoys take packs out of the stock, number per month, cancel pu
   assert.equal(exported.status, 200);
   const bytes = new Uint8Array(exported.data);
   assert.equal(String.fromCharCode(bytes[0], bytes[1]), 'PK', 'an xlsx is a zip');
+  const sheetText = JSON.stringify(await workbookValues(exported.data));
+  assert.ok(sheetText.includes('BASALTIUM'), 'product names start with the brand on the nakladnoy');
+  assert.ok(!sheetText.includes('BASALTIUM BASALTIUM'), 'the brand is written once');
+
+  // The seller is written on a nakladnoy once and the next ones keep it; a sale made before that shows the plant's block.
+  type SellerOut = { id: string; sellerName: string; sellerAddress: string };
+  assert.equal((await sales.call<SellerOut>('GET', `/sales/${reissued.data.id}`)).data.sellerName, meta.data.seller.name);
+  const withSeller = await sales.call<SellerOut>('POST', '/sales', body('2028-07-06', 1, { sellerName: 'TEST SOTUVCHI MCHJ', sellerAddress: 'TEST MANZIL 1' }));
+  assert.equal(withSeller.status, 200, JSON.stringify(withSeller.error));
+  assert.deepEqual([withSeller.data.sellerName, withSeller.data.sellerAddress], ['TEST SOTUVCHI MCHJ', 'TEST MANZIL 1']);
+  const metaAfter = await sales.call<{ seller: { name: string; address: string }; lookups: Record<string, { value: string; extra: string }[]> }>('GET', '/sales/meta');
+  assert.deepEqual(metaAfter.data.seller, { name: 'TEST SOTUVCHI MCHJ', address: 'TEST MANZIL 1' });
+  assert.deepEqual(metaAfter.data.lookups.seller.find((s) => s.value === 'TEST SOTUVCHI MCHJ'), { value: 'TEST SOTUVCHI MCHJ', extra: 'TEST MANZIL 1' });
+  const kept = await sales.call<SellerOut>('POST', '/sales', body('2028-07-06', 1));
+  assert.equal(kept.status, 200, JSON.stringify(kept.error));
+  assert.deepEqual([kept.data.sellerName, kept.data.sellerAddress], ['TEST SOTUVCHI MCHJ', 'TEST MANZIL 1'], 'a nakladnoy without a seller keeps the last one');
+  const keptSheet = JSON.stringify(await workbookValues((await keeper.call<ArrayBuffer>('GET', `/sales/${kept.data.id}/export`)).data));
+  assert.ok(keptSheet.includes('TEST SOTUVCHI MCHJ') && keptSheet.includes('TEST MANZIL 1'), 'the Excel file names the written seller');
 
   // Roles: the director only reads; the general director and brigadiers see nothing; the closed month refuses.
   assert.equal((await director.call('GET', '/sales?year=2028&month=7')).status, 200);

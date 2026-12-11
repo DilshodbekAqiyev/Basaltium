@@ -316,6 +316,8 @@ export interface SaleDto {
   number: string;
   date: string;
   status: 'active' | 'cancelled';
+  sellerName: string;
+  sellerAddress: string;
   customer: string;
   customerAddress: string;
   transport: string;
@@ -395,11 +397,11 @@ export interface SpareMoveInput {
   note: string;
 }
 
-export const LOOKUP_KINDS =['customer', 'transport', 'vehicle', 'driver', 'guard', 'receiver', 'keeper'] as const;
+export const LOOKUP_KINDS = ['customer', 'transport', 'vehicle', 'driver', 'guard', 'receiver', 'keeper', 'seller'] as const;
 export type LookupKind = (typeof LOOKUP_KINDS)[number];
 export type SaleLookups = Record<LookupKind, { value: string; extra: string }[]>;
 
-/** The selling company as written on every nakladnoy. */
+/** The selling company of the last nakladnoy: the form starts with it. */
 export interface SaleSellerDto {
   name: string;
   address: string;
@@ -415,6 +417,8 @@ export interface SaleMetaDto {
 
 export interface SaleInput {
   date: string;
+  sellerName: string;
+  sellerAddress: string;
   customer: string;
   customerAddress: string;
   transport: string;

@@ -1,7 +1,7 @@
 // Sales (товар накладная): the view of a sale, numbering and the stock check. Sales live in their own collection and
 // never write report entries: the stock ledger (services/reports.ts) reads them, the monthly report does not.
 import { Types } from 'mongoose';
-import { lineFigures, saleNumber, type LookupKind } from '../domain/sales.js';
+import { SELLER, lineFigures, saleNumber, type LookupKind } from '../domain/sales.js';
 import { AppError } from '../lib/http.js';
 import { Product } from '../models/Catalog.js';
 import { Counter, Lookup, Sale, type SaleRecord } from '../models/Sale.js';
@@ -33,6 +33,9 @@ export interface SaleView {
   number: string;
   date: string;
   status: 'active' | 'cancelled';
+  /** The selling company; the plant's own block for a nakladnoy that has none of its own. */
+  sellerName: string;
+  sellerAddress: string;
   customer: string;
   customerAddress: string;
   transport: string;
@@ -72,6 +75,8 @@ export function saleView(sale: SaleDoc, products: Map<string, ProductDoc>): Sale
     number: sale.number ?? '',
     date: sale.date,
     status: sale.status === 'cancelled' ? 'cancelled' : 'active',
+    sellerName: sale.sellerName || SELLER.name,
+    sellerAddress: sale.sellerName ? (sale.sellerAddress ?? '') : SELLER.address,
     customer: sale.customer,
     customerAddress: sale.customerAddress ?? '',
     transport: sale.transport ?? '',
@@ -163,6 +168,12 @@ export async function assertStock(date: string, wanted: Map<string, number>, rel
   if (short.length) throw new AppError('CONFLICT', `Omborda yetarli tayyor mahsulot yo'q. ${short.join('; ')}`).withKey('srv.sale.noStock', { items: short.join('; ') });
 }
 
+/** The seller of the most recently written nakladnoy: the next one starts with it. The plant's own block until one is written. */
+export async function lastSeller(): Promise<{ name: string; address: string }> {
+  const last = await Sale.findOne({ sellerName: { $ne: '' } }, { sellerName: 1, sellerAddress: 1 }).sort({ updatedAt: -1 }).lean();
+  return last?.sellerName ? { name: last.sellerName, address: last.sellerAddress ?? '' } : { name: SELLER.name, address: SELLER.address };
+}
+
 export interface LookupValue {
   kind: LookupKind;
   value: string;
@@ -184,7 +195,7 @@ export async function rememberLookups(values: LookupValue[]): Promise<void> {
 
 export async function listLookups(): Promise<Record<LookupKind, { value: string; extra: string }[]>> {
   const rows = await Lookup.find().lean();
-  const grouped: Record<LookupKind, { value: string; extra: string }[]> = { customer: [], transport: [], vehicle: [], driver: [], guard: [], receiver: [], keeper: [] };
+  const grouped: Record<LookupKind, { value: string; extra: string }[]> = { customer: [], transport: [], vehicle: [], driver: [], guard: [], receiver: [], keeper: [], seller: [] };
   for (const row of rows) grouped[row.kind as LookupKind]?.push({ value: row.value, extra: row.extra ?? '' });
   for (const list of Object.values(grouped)) list.sort((a, b) => a.value.localeCompare(b.value));
   return grouped;
