@@ -20,6 +20,7 @@ interface Props {
   right?: React.ReactNode;
   style?: StyleProp<ViewStyle>;
   onSubmitEditing?: () => void;
+  onBlur?: () => void;
   returnKeyType?: 'done' | 'next' | 'search' | 'go';
   inputRef?: React.Ref<InputHandle>;
 }
@@ -39,6 +40,7 @@ export function Field({
   right,
   style,
   onSubmitEditing,
+  onBlur,
   returnKeyType,
   inputRef,
 }: Props) {
@@ -74,7 +76,10 @@ export function Field({
           autoCapitalize={autoCapitalize}
           autoCorrect={false}
           onFocus={() => setFocused(true)}
-          onBlur={() => setFocused(false)}
+          onBlur={() => {
+            setFocused(false);
+            onBlur?.();
+          }}
           onSubmitEditing={onSubmitEditing}
           returnKeyType={returnKeyType}
           accessibilityLabel={label}

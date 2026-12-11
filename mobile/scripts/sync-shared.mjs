@@ -27,6 +27,8 @@ const FILES = [
   'features/auth/useAuth.ts',
   'features/sales/printNakladnoy.ts',
   'features/shift-entry/calc.ts',
+  'features/settings/codeLetter.ts',
+  'features/warehouse/receiptsApi.ts',
   'features/monthly-report/hideBrigades.ts',
   ...[
     'attendance', 'audit', 'auth', 'catalog', 'dashboard', 'monthly-report', 'sales', 'schedule', 'settings',

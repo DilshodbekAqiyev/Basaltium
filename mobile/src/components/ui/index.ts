@@ -7,3 +7,4 @@ export { Sheet, Select, type Option } from './Sheet';
 export { MonthBar, DayBar, Segmented, SearchBox } from './Bars';
 export { Stat, StatGrid, Row, SectionTitle, Badge } from './Stat';
 export { Loading, EmptyState, ErrorState, Notice } from './State';
+export { Toggle } from './Toggle';

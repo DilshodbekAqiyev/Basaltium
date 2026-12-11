@@ -11,6 +11,9 @@ interface Props {
   value: string;
   onChange: (value: string) => void;
   readOnly: boolean;
+  /** Opening-balance overrides may be negative. */
+  allowNegative?: boolean;
+  placeholder?: string;
   /** Computed figures shown to the right of the input (tons per row, per-ton consumption ...). */
   aside?: React.ReactNode;
   onRemove?: () => void;
@@ -18,7 +21,7 @@ interface Props {
 }
 
 /** One quantity row: the name and its hint on top, a big decimal box with its unit underneath, figures on the right. */
-export function QtyRow({ name, meta, unit, value, onChange, readOnly, aside, onRemove, removeLabel }: Props) {
+export function QtyRow({ name, meta, unit, value, onChange, readOnly, allowNegative = false, placeholder = '0', aside, onRemove, removeLabel }: Props) {
   const palette = usePalette();
   return (
     <View style={[styles.row, { borderBottomColor: palette.border }]}>
@@ -41,10 +44,10 @@ export function QtyRow({ name, meta, unit, value, onChange, readOnly, aside, onR
         <View style={[styles.box, { backgroundColor: readOnly ? palette.secondary : palette.card, borderColor: palette.border }]}>
           <TextInput
             value={value}
-            onChangeText={(v) => isValidDecimalInput(v) && onChange(v)}
+            onChangeText={(v) => isValidDecimalInput(v, allowNegative) && onChange(v)}
             editable={!readOnly}
-            keyboardType="decimal-pad"
-            placeholder="0"
+            keyboardType={allowNegative ? 'numbers-and-punctuation' : 'decimal-pad'}
+            placeholder={placeholder}
             placeholderTextColor={palette.muted}
             accessibilityLabel={`${name} (${unit})`}
             selectTextOnFocus
