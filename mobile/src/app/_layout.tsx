@@ -48,7 +48,10 @@ export default function RootLayout() {
 
   // The saved session and language are read once before the first request, so a returning user never sees sign-in flash.
   useEffect(() => {
-    void Promise.all([loadToken(), loadLanguage()]).finally(() => setReady(true));
+    // Never longer than a few seconds: without the saved session the app simply opens on sign-in.
+    const start = Promise.all([loadToken(), loadLanguage()]);
+    const cap = new Promise((resolve) => setTimeout(resolve, 6000));
+    void Promise.race([start, cap]).finally(() => setReady(true));
   }, []);
 
   return (
