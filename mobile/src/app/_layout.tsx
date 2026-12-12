@@ -9,13 +9,17 @@ import { Loading } from '@/components/ui/State';
 import { loadLanguage } from '@/i18n/store';
 import { loadToken, onUnauthorized, warmUpServer } from '@/lib/api';
 import { getItem, removeItem, setItem } from '@/lib/storage';
+import { CACHE_KEEP_MS, clearQueryCache, persistQueryCache, restoreQueryCache } from '@/lib/queryCache';
 import { usePalette } from '@/lib/theme';
 import type { UserDto } from '@/lib/types';
 import { meKey, useMe } from '@/features/auth/api';
 
 const queryClient = new QueryClient({
-  defaultOptions: { queries: { retry: 1, staleTime: 30_000, refetchOnWindowFocus: false } },
+  defaultOptions: { queries: { retry: 1, staleTime: 30_000, gcTime: CACHE_KEEP_MS, refetchOnWindowFocus: false } },
 });
+
+// The last answers of the server are kept for the next start; they belong to the signed-in user only.
+persistQueryCache(queryClient, () => queryClient.getQueryData<UserDto | null>(meKey)?.id ?? null);
 
 const ME_STORE_KEY = 'basaltium.me';
 
@@ -25,7 +29,11 @@ queryClient.getQueryCache().subscribe((event) => {
   if (event.type !== 'updated' || event.action.type !== 'success') return;
   if (event.query.queryKey.join('/') !== meKey.join('/')) return;
   const user = event.query.state.data as UserDto | null | undefined;
-  void (user ? setItem(ME_STORE_KEY, JSON.stringify(user)) : removeItem(ME_STORE_KEY));
+  if (user) void setItem(ME_STORE_KEY, JSON.stringify(user));
+  else {
+    void removeItem(ME_STORE_KEY);
+    void clearQueryCache();
+  }
 });
 
 /** Reads the saved session and the user it belongs to; a returning user goes straight into the app. */
@@ -34,7 +42,9 @@ async function restoreSession(): Promise<void> {
   if (!token || !saved) return;
   try {
     // updatedAt 0: shown at once, but still counted as stale, so it is checked with the server right away.
-    queryClient.setQueryData(meKey, JSON.parse(saved) as UserDto, { updatedAt: 0 });
+    const user = JSON.parse(saved) as UserDto;
+    queryClient.setQueryData(meKey, user, { updatedAt: 0 });
+    await restoreQueryCache(queryClient, user.id);
   } catch {
     // An unreadable copy is ignored: the app then waits for the server as before.
   }
