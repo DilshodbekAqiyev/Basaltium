@@ -1,6 +1,6 @@
 // Builds the monthly .xlsx from the embedded original workbook: every style, size, merge, print
 // setting and view comes from the template; only values and formulas are written.
-import ExcelJS from 'exceljs';
+import { newWorkbook } from './excel.js';
 import { foldSortsIntoNk, type MonthReport } from '../domain/report.js';
 import type { SettingsDto } from '../domain/types.js';
 import { MONTHS_LATIN_LOWER } from '../domain/defaults.js';
@@ -22,7 +22,7 @@ export function exportFileName(report: Pick<MonthReport, 'year' | 'month'>, line
 
 export async function buildMonthWorkbook(fullReport: MonthReport, settings: SettingsDto): Promise<Buffer> {
   const report = foldSortsIntoNk(fullReport);
-  const wb = new ExcelJS.Workbook();
+  const wb = await newWorkbook();
   await wb.xlsx.load(Buffer.from(TEMPLATE_BASE64, 'base64') as unknown as ArrayBuffer);
   const [tplRaw, tplProduct] = wb.worksheets;
   if (!tplRaw || !tplProduct) throw new Error('Shablon fayli buzilgan: varaqlar topilmadi');

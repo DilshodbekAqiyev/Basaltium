@@ -2,7 +2,7 @@
 // (К / Т = came on the day / night shift, Й = did not come, Ж = leave), totals at the right and signature lines below.
 // For those who may see wages (the pay sheet "табел ИЧ") the same sheet also carries the approval block, the pay columns
 // and the fund lines. The same model feeds the Excel file and the in-app print page, so the two always match.
-import ExcelJS from 'exceljs';
+import { newWorkbook } from './excel.js';
 import { DEFAULT_SHIFT_HOURS, type AttendanceStatus } from '../domain/types.js';
 import { summarizePay, type PaySummary, type WorkerPay } from '../domain/payroll.js';
 
@@ -146,7 +146,7 @@ function totalValues(row: AttendanceSheetRow, withPay: boolean): (number | strin
 }
 
 export async function buildAttendanceWorkbook(sheet: AttendanceSheet): Promise<Buffer> {
-  const workbook = new ExcelJS.Workbook();
+  const workbook = await newWorkbook();
   const ws = workbook.addWorksheet('Табел', {
     pageSetup: { orientation: 'landscape', paperSize: 9, fitToPage: true, fitToWidth: 1, fitToHeight: 0, margins: { left: 0.3, right: 0.3, top: 0.4, bottom: 0.4, header: 0.2, footer: 0.2 } },
   });

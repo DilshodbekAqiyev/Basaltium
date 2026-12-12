@@ -1,6 +1,6 @@
 // One brigade's raw-material consumption sheet ("хом ашё миқдори N-бригада"): norm, actual per ton, quantity.
 // The same model feeds the Excel file and the in-app print page, so the two always match.
-import ExcelJS from 'exceljs';
+import { newWorkbook } from './excel.js';
 import { MONTHS_CYRILLIC_UPPER } from '../domain/defaults.js';
 import type { MonthReport } from '../domain/report.js';
 import type { BrigadeNumber, NormDisplay, ReportTexts } from '../domain/types.js';
@@ -99,7 +99,7 @@ const NAME_CHARS_PER_LINE = 40;
 const numFmt = (decimals: number): string => (decimals === 0 ? '#,##0' : '#,##0.00');
 
 export async function buildBrigadeRawWorkbook(sheet: BrigadeRawSheet): Promise<Buffer> {
-  const wb = new ExcelJS.Workbook();
+  const wb = await newWorkbook();
   const ws = wb.addWorksheet('хом ашё', {
     pageSetup: {
       paperSize: 9,

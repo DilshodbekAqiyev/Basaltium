@@ -1,6 +1,6 @@
 // Shift schedule workbook ("иш графиги"): one row per core brigade, one column per day.
 // К = day shift, Т = night shift, Д = day off (red). Built to print on one landscape A4 page.
-import ExcelJS from 'exceljs';
+import { newWorkbook } from './excel.js';
 import { daysInMonth, isoDate } from '../domain/time.js';
 import { BRIGADE_NUMBERS, type BrigadeNumber, type Shift } from '../domain/types.js';
 
@@ -42,7 +42,7 @@ export function scheduleTitle(input: Pick<ScheduleExportInput, 'year' | 'month' 
 export async function buildScheduleWorkbook(input: ScheduleExportInput): Promise<Buffer> {
   const days = daysInMonth(input.year, input.month);
   const lastColumn = days + 1;
-  const wb = new ExcelJS.Workbook();
+  const wb = await newWorkbook();
   const ws = wb.addWorksheet('иш графиги', {
     pageSetup: {
       paperSize: 9,

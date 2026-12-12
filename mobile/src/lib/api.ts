@@ -12,6 +12,11 @@ const REQUEST_TIMEOUT_MS = 20_000;
 const TOKEN_KEY = 'basaltium.token';
 let sessionToken: string | null = null;
 
+/** Fire-and-forget request to a route that needs no sign-in: wakes a sleeping server instance and opens the connection early. */
+export function warmUpServer(): void {
+  fetch(`${API_BASE}/health`, { headers: { 'x-client': 'mobile' } }).catch(() => undefined);
+}
+
 /** Reads the saved session once at start-up; every request after it uses the in-memory copy. */
 export async function loadToken(): Promise<string | null> {
   sessionToken = await getItem(TOKEN_KEY);

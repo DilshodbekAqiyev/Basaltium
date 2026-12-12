@@ -2,7 +2,8 @@
 // Laid out like the monthly product sheet: the left half lists the products, the right half the raw material
 // spent on each, and the two halves print as two A4 landscape pages. One model feeds the Excel file and the
 // in-app print page.
-import ExcelJS from 'exceljs';
+import type ExcelJS from 'exceljs';
+import { newWorkbook } from './excel.js';
 import JSZip from 'jszip';
 import { MONTHS_CYRILLIC_TITLE } from '../domain/defaults.js';
 import type { MonthReport, ProductRow } from '../domain/report.js';
@@ -286,7 +287,7 @@ function writeSignatures(ws: ExcelJS.Worksheet, from: number, left: string[], ri
 }
 
 export async function buildBrigadeProductWorkbook(sheet: BrigadeProductSheet): Promise<Buffer> {
-  const wb = new ExcelJS.Workbook();
+  const wb = await newWorkbook();
   const ws = wb.addWorksheet('тайёр маҳсулот', {
     pageSetup: {
       paperSize: 9,

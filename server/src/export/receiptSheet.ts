@@ -1,7 +1,7 @@
 // Raw-material receipts of a chosen period, laid out like the paper intake sheets ("ХОМ-АШЁ КИРИМ"):
 // one section per material (rail deliveries apart), a ЖАМИ line each, and signature lines at the end.
 // The same model feeds the Excel file and the in-app print page, so the two always match.
-import ExcelJS from 'exceljs';
+import { newWorkbook } from './excel.js';
 
 export interface ReceiptSource {
   date: string;
@@ -163,7 +163,7 @@ const QTY_LAST = 5;
 const WAGON_INDEX = 7;
 
 export async function buildReceiptWorkbook(sheet: ReceiptSheet): Promise<Buffer> {
-  const wb = new ExcelJS.Workbook();
+  const wb = await newWorkbook();
   const ws = wb.addWorksheet('кирим', {
     pageSetup: {
       paperSize: 9,

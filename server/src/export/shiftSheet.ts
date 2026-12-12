@@ -1,7 +1,8 @@
 // One shift's daily sheets: the handover of finished products to the warehouse ("БРИГАДИР") and the shift
 // chief's report with raw-material consumption ("СМЕНА БОШЛИҚЛАРИ"). One model feeds the Excel file and the
 // in-app print page, so the two always match.
-import ExcelJS from 'exceljs';
+import type ExcelJS from 'exceljs';
+import { newWorkbook } from './excel.js';
 import type { BrigadeNumber, ProductDto, RawMaterialDto, RawSection, ReportTexts, Shift } from '../domain/types.js';
 
 export interface ShiftSheetProduct {
@@ -344,7 +345,7 @@ function writeChiefSheet(wb: ExcelJS.Workbook, sheet: ShiftSheet): void {
 }
 
 export async function buildShiftWorkbook(sheet: ShiftSheet): Promise<Buffer> {
-  const wb = new ExcelJS.Workbook();
+  const wb = await newWorkbook();
   writeHandoverSheet(wb, sheet);
   writeChiefSheet(wb, sheet);
   return Buffer.from(await wb.xlsx.writeBuffer());

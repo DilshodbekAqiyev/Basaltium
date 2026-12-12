@@ -1,6 +1,7 @@
 // Товар накладная as an Excel sheet in the layout of the plant's template: two identical copies (one for the seller, one
 // for the buyer) stacked on a single A4 page.
-import ExcelJS from 'exceljs';
+import type ExcelJS from 'exceljs';
+import { newWorkbook } from './excel.js';
 import { nakladnoyProductName } from '../domain/sales.js';
 import type { SaleView } from '../services/sales.js';
 
@@ -114,7 +115,7 @@ function writeCopy(ws: ExcelJS.Worksheet, top: number, sale: SaleView): number {
 }
 
 export async function buildNakladnoyWorkbook(sale: SaleView): Promise<Buffer> {
-  const wb = new ExcelJS.Workbook();
+  const wb = await newWorkbook();
   const ws = wb.addWorksheet('накладная', {
     pageSetup: {
       paperSize: 9,
