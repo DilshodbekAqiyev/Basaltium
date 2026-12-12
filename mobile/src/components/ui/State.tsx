@@ -10,7 +10,7 @@ export function Loading() {
   const palette = usePalette();
   const t = useT();
   return (
-    <View style={styles.center} accessibilityLabel={t('common.loading')}>
+    <View style={[styles.center, styles.loading]} accessibilityLabel={t('common.loading')}>
       <ActivityIndicator size="large" color={palette.primary} />
     </View>
   );
@@ -66,6 +66,8 @@ export function Notice({ tone = 'danger', children }: { tone?: 'danger' | 'succe
 
 const styles = StyleSheet.create({
   center: { alignItems: 'center', justifyContent: 'center', gap: 10, padding: 32 },
+  // Fills the screen so the spinner sits in the middle; inside a scrolling screen the minimum height does the same.
+  loading: { flex: 1, minHeight: 360 },
   text: { textAlign: 'center' },
   notice: { borderWidth: 1, borderRadius: 10, padding: 12 },
 });

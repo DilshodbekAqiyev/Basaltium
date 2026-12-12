@@ -212,7 +212,17 @@ reportsRouter.get('/dashboard', async (req, res) => {
   const { year, month } = parse(yearMonthSchema, req.query);
   const settings = await getSettings();
   const monthPrefix = `${year}-${String(month).padStart(2, '0')}`;
-  const [data, workedHours, shiftCounts, extras] = await Promise.all([
+  const now = currentShift(new Date(), config.timeZone);
+  const user = currentUser(req);
+  // Started together with the report below so the phone does not wait for them one after another.
+  const onDutyQuery = ShiftAssignment.findOne({ date: now.date, shift: now.shift }).lean();
+  // The warehouse part is not computed (nor sent) for roles that may not see it.
+  const warehouseQuery = canSeeWarehouseStats(user)
+    ? Promise.all([finishedGoodsStock(stockDateOf(year, month, now.date)), salesOverview(year, month)])
+    : Promise.resolve([null, null] as const);
+  // Wages and the monthly fund (core brigades, like every KPI) are worked out only for those who may see them.
+  const payrollQuery = canSeePay(user) ? payrollOverview(year, month, withCoreBrigades(settings).brigades) : Promise.resolve(null);
+  const [data, workedHours, shiftCounts, extras, onDuty, [stockSheet, sales], payroll] = await Promise.all([
     new ReportLoader().month(year, month),
     // Person-hours worked per brigade, from the tabel: the fair base to compare brigades of different size.
     AttendanceMark.aggregate<{ _id: number; hours: number }>([
@@ -226,6 +236,9 @@ reportsRouter.get('/dashboard', async (req, res) => {
       { $group: { _id: '$_id.brigade', shifts: { $sum: 1 } } },
     ]),
     loadExtraBrigades(year, month, settings, 'dashboard'),
+    onDutyQuery,
+    warehouseQuery,
+    payrollQuery,
   ]);
   const { report } = data;
   const productRows = report.productSections.flatMap((s) => s.rows);
@@ -251,14 +264,6 @@ reportsRouter.get('/dashboard', async (req, res) => {
     };
   });
   const producedTons = report.brigadeProductionTons.reduce((a, b) => a + b, 0);
-  const now = currentShift(new Date(), config.timeZone);
-  const onDuty = await ShiftAssignment.findOne({ date: now.date, shift: now.shift }).lean();
-  // The warehouse part is not computed (nor sent) for roles that may not see it.
-  const [stockSheet, sales] = canSeeWarehouseStats(currentUser(req))
-    ? await Promise.all([finishedGoodsStock(stockDateOf(year, month, now.date)), salesOverview(year, month)])
-    : [null, null];
-  // Wages and the monthly fund (core brigades, like every KPI) are worked out only for those who may see them.
-  const payroll = canSeePay(currentUser(req)) ? await payrollOverview(year, month, withCoreBrigades(settings).brigades) : null;
   ok(res, {
     year,
     month,

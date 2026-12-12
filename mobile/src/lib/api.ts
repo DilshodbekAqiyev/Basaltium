@@ -8,6 +8,7 @@ const DEFAULT_API = 'https://basaltium.vercel.app/api';
 const configured = (Constants.expoConfig?.extra as { apiUrl?: string } | undefined)?.apiUrl;
 export const API_BASE: string = (process.env.EXPO_PUBLIC_API_URL ?? configured ?? DEFAULT_API).replace(/\/+$/, '');
 
+const REQUEST_TIMEOUT_MS = 30_000;
 const TOKEN_KEY = 'basaltium.token';
 let sessionToken: string | null = null;
 
@@ -98,16 +99,26 @@ interface RequestOptions {
 export async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const { method = 'GET', body, params, signal } = options;
   let response: Response;
+  // A stalled connection must end in an error with a retry button, not in a spinner that never stops.
+  const timeout = new AbortController();
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    timeout.abort();
+  }, REQUEST_TIMEOUT_MS);
+  signal?.addEventListener('abort', () => timeout.abort(), { once: true });
   try {
     response = await fetch(buildUrl(path, params), {
       method,
       headers: { Accept: 'application/json', ...(body === undefined ? {} : { 'Content-Type': 'application/json' }), ...authHeaders() },
       body: body === undefined ? undefined : JSON.stringify(body),
-      signal,
+      signal: timeout.signal,
     });
   } catch (cause) {
-    if (cause instanceof Error && cause.name === 'AbortError') throw cause;
+    if (!timedOut && cause instanceof Error && cause.name === 'AbortError') throw cause;
     throw new ApiError("Server bilan aloqa yo'q. Internetni tekshiring.", 0, 'NETWORK', undefined, 'err.network');
+  } finally {
+    clearTimeout(timer);
   }
 
   let payload: unknown = null;
