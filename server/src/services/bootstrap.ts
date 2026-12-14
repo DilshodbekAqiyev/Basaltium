@@ -21,8 +21,19 @@ export function ensureBootstrap(): Promise<void> {
   return bootstrapped;
 }
 
-/** The unmemoized setup; exported so tests can race two runs like two cold-start instances do. */
-export async function runBootstrap(): Promise<void> {
+/** Vercel names the running deployment; locally there is none, so the setup then runs on every start. */
+const CURRENT_DEPLOY_ID = process.env.VERCEL_GIT_COMMIT_SHA ?? process.env.VERCEL_DEPLOYMENT_ID;
+const DEPLOY_MARKER_PREFIX = 'bootstrap:';
+
+/**
+ * The unmemoized setup; exported so tests can race two runs like two cold-start instances do.
+ * The setup only changes the database, so once one instance finished it for a deployment, the later cold starts of that
+ * deployment skip it (a marker records it): they would otherwise repeat dozens of round trips before their first answer.
+ */
+export async function runBootstrap({ deployId = CURRENT_DEPLOY_ID }: { deployId?: string } = {}): Promise<void> {
+  const marker = deployId ? `${DEPLOY_MARKER_PREFIX}${deployId}` : null;
+  if (marker && (await Counter.exists({ _id: marker }))) return;
+  let clean = true;
   // Build unique/TTL indexes before the first writes so concurrent upserts cannot race them.
   await Promise.all([User.init(), LoginAttempt.init(), Entry.init(), Period.init(), ShiftAssignment.init(), SettingsModel.init()]);
   if (!(await User.exists({ role: 'superadmin' }))) {
@@ -57,13 +68,20 @@ export async function runBootstrap(): Promise<void> {
     await ensureCatalogIndexes();
     await renameTechWaste();
   } catch (err) {
+    clean = false;
     process.stderr.write(`[bootstrap] catalog dedupe/index failed: ${err instanceof Error ? (err.stack ?? err.message) : String(err)}\n`);
   }
   await seedDefaultCatalog();
   try {
     await detachMirroredSales();
   } catch (err) {
+    clean = false;
     process.stderr.write(`[bootstrap] sales detach failed: ${err instanceof Error ? (err.stack ?? err.message) : String(err)}\n`);
+  }
+  // A step that failed is retried by the next cold start, so only a clean run is recorded.
+  if (marker && clean) {
+    await Counter.updateOne({ _id: marker }, { $setOnInsert: { seq: 1 } }, { upsert: true });
+    await Counter.deleteMany({ _id: { $regex: `^${DEPLOY_MARKER_PREFIX}`, $ne: marker } });
   }
 }
 

@@ -44,6 +44,20 @@ test('concurrent bootstrap runs seed the default catalog exactly once', async ()
   assert.equal(new Set(names).size, 11);
 });
 
+test('a deployment sets the database up once: later cold starts of the same deployment skip it', async () => {
+  const { runBootstrap, Product } = await models();
+  await runBootstrap({ deployId: 'deploy-a' });
+  assert.equal(await Product.countDocuments(), 11);
+  await Product.deleteMany({});
+  await runBootstrap({ deployId: 'deploy-a' });
+  assert.equal(await Product.countDocuments(), 0, 'same deployment: setup skipped');
+  await runBootstrap({ deployId: 'deploy-b' });
+  assert.equal(await Product.countDocuments(), 11, 'new deployment: setup runs again');
+  const { Counter } = await import('../models/Sale.js');
+  const markers = (await Counter.find({ _id: /^bootstrap:/ }).lean()).map((c) => String(c._id));
+  assert.deepEqual(markers, ['bootstrap:deploy-b'], 'older deployment markers are removed');
+});
+
 const PANEL = { length: 1200, width: 600, thickness: 50, density: 77, perPack: 8, section: 'main' as const, order: 1, active: true };
 const USER = new mongoose.Types.ObjectId();
 const newIds = (n: number) => Array.from({ length: n }, () => new mongoose.Types.ObjectId());
