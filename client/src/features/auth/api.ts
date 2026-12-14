@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { ApiError, api } from '@/lib/api';
 import type { UserDto } from '@/lib/types';
 
@@ -21,13 +21,21 @@ export function useMe() {
   });
 }
 
+/**
+ * Drops every cached answer of the previous session but keeps the signed-in user's own query: `clear()` would cut it
+ * from the screen that watches it (the sign-in gate), which then never sees the next user and stays where it is.
+ */
+export function forgetSession(qc: QueryClient): void {
+  qc.removeQueries({ predicate: (query) => query.queryKey[0] !== meKey[0] });
+}
+
 export function useLogin() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (input: { username: string; password: string }) =>
       api.post<{ user: UserDto }>('/auth/login', input),
     onSuccess: ({ user }) => {
-      qc.clear();
+      forgetSession(qc);
       qc.setQueryData(meKey, user);
     },
   });
@@ -38,7 +46,7 @@ export function useLogout() {
   return useMutation({
     mutationFn: () => api.post<Record<string, never>>('/auth/logout'),
     onSettled: () => {
-      qc.clear();
+      forgetSession(qc);
       qc.setQueryData(meKey, null);
     },
   });

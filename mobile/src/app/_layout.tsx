@@ -12,7 +12,7 @@ import { getItem, removeItem, setItem } from '@/lib/storage';
 import { CACHE_KEEP_MS, clearQueryCache, persistQueryCache, restoreQueryCache } from '@/lib/queryCache';
 import { usePalette } from '@/lib/theme';
 import type { UserDto } from '@/lib/types';
-import { meKey, useMe } from '@/features/auth/api';
+import { forgetSession, meKey, useMe } from '@/features/auth/api';
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: 1, staleTime: 30_000, gcTime: CACHE_KEEP_MS, refetchOnWindowFocus: false } },
@@ -63,7 +63,7 @@ function Gate() {
   useEffect(
     () =>
       onUnauthorized(() => {
-        qc.clear();
+        forgetSession(qc);
         qc.setQueryData(meKey, null);
       }),
     [qc],
