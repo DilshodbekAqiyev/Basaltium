@@ -4,7 +4,7 @@ import { defineArea } from './define';
 /** The app shell: navigation, header, sign-in page, profile page and the Telegram card. */
 export const layout = defineArea(
   {
-    'app.tagline': 'Bazalt paxta hisoboti',
+    'app.tagline': 'Avtomatlashtirish va monitoring',
     'layout.skip': "Asosiy kontentga o'tish",
     'layout.openMenu': 'Menyuni ochish',
     'layout.menu': 'Menyu',
@@ -37,9 +37,9 @@ export const layout = defineArea(
     'nav.translations': 'Tarjimalar',
     'nav.profile': 'Profil',
 
-    'login.heroTitle': 'Smena hisobidan oylik hisobotgacha — hammasi bir joyda.',
+    'login.heroTitle': 'Bazalt paxta ishlab chiqarishini avtomatlashtirish va monitoring tizimi.',
     'login.heroText':
-      "Brigadalar har smenada xom ashyo sarfi va tayyor mahsulotni kiritadi, ombor xodimlari kirim va sotuvni yuritadi. Oy oxirida hisobotni asl Excel shaklida bir tugma bilan yuklab olasiz.",
+      "Smena ma'lumotlari — xom ashyo sarfi, tayyor mahsulot, ombor qoldig'i va sotuv — bir tizimda to'planadi. Rahbariyat ishlab chiqarishni kunma-kun kuzatadi, hisobotlar esa avtomatik shakllanadi.",
     'login.heroFooter': 'Bazalt paxta ishlab chiqarish liniyasi',
     'login.title': 'Kirish',
     'login.subtitle': 'Login va parolni kiriting',
@@ -96,7 +96,7 @@ export const layout = defineArea(
     'tg.problem': 'Botda muammo bor',
   },
   {
-    'app.tagline': 'Учёт базальтовой ваты',
+    'app.tagline': 'Автоматизация и мониторинг',
     'layout.skip': 'Перейти к основному содержимому',
     'layout.openMenu': 'Открыть меню',
     'layout.menu': 'Меню',
@@ -129,9 +129,9 @@ export const layout = defineArea(
     'nav.translations': 'Переводы',
     'nav.profile': 'Профиль',
 
-    'login.heroTitle': 'От сменного учёта до месячного отчёта — в одном месте.',
+    'login.heroTitle': 'Автоматизация и мониторинг производства базальтовой ваты.',
     'login.heroText':
-      'Бригады вносят в каждой смене расход сырья и готовую продукцию, склад ведёт приход и продажи. В конце месяца отчёт скачивается в исходной Excel-форме одной кнопкой.',
+      'Данные смен — расход сырья, готовая продукция, складские остатки и продажи — собираются в одной системе. Руководство следит за производством изо дня в день, а отчёты формируются автоматически.',
     'login.heroFooter': 'Линия производства базальтовой ваты',
     'login.title': 'Вход',
     'login.subtitle': 'Введите логин и пароль',
@@ -188,7 +188,7 @@ export const layout = defineArea(
     'tg.problem': 'С ботом есть проблема',
   },
   {
-    'app.tagline': 'Basalt wool reporting',
+    'app.tagline': 'Automation and monitoring',
     'layout.skip': 'Skip to main content',
     'layout.openMenu': 'Open menu',
     'layout.menu': 'Menu',
@@ -221,9 +221,9 @@ export const layout = defineArea(
     'nav.translations': 'Translations',
     'nav.profile': 'Profile',
 
-    'login.heroTitle': 'From shift records to the monthly report — in one place.',
+    'login.heroTitle': 'Automation and monitoring for basalt wool production.',
     'login.heroText':
-      'Each shift, brigades enter raw-material use and finished products, and the warehouse keeps receipts and sales. At month end the report downloads in its original Excel layout with one click.',
+      'Shift data — raw-material use, finished products, stock and sales — is collected in one system. Management follows production day by day, and reports are generated automatically.',
     'login.heroFooter': 'Basalt wool production line',
     'login.title': 'Sign in',
     'login.subtitle': 'Enter your username and password',
