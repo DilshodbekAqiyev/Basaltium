@@ -51,7 +51,12 @@ async function restoreSession(): Promise<void> {
   const [token, saved, legacy] = await Promise.all([loadToken(), readSavedUser(), getItem(ME_STORE_KEY)]);
   const copy = saved ?? legacy;
   if (saved && legacy) void removeItem(ME_STORE_KEY); // moved to the plain file already
-  if (!token || !copy) return;
+  if (!token) {
+    // No session on the phone: sign-in is certain, so it opens at once instead of waiting for the server to say 401.
+    queryClient.setQueryData(meKey, null);
+    return;
+  }
+  if (!copy) return;
   try {
     // updatedAt 0: shown at once, but still counted as stale, so it is checked with the server right away.
     const user = JSON.parse(copy) as UserDto;
