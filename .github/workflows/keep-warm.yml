@@ -1,0 +1,19 @@
+# Keeps the server function awake: a sleeping instance needs seconds to start (and to reconnect the database)
+# before its first answer, and the first person to open the app each time would wait for it.
+# The request goes through the database set-up like any API call but needs no sign-in (it answers 401, which is fine).
+name: keep-warm
+
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Ping the API
+        run: curl --silent --show-error --output /dev/null --max-time 30 --write-out 'status %{http_code} in %{time_total}s\n' https://basaltium.vercel.app/api/auth/me
