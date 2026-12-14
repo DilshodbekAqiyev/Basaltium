@@ -39,7 +39,12 @@ queryClient.getQueryCache().subscribe((event) => {
 /** Reads the saved session and the user it belongs to; a returning user goes straight into the app. */
 async function restoreSession(): Promise<void> {
   const [token, saved] = await Promise.all([loadToken(), getItem(ME_STORE_KEY)]);
-  if (!token || !saved) return;
+  if (!token) {
+    // No session on the phone: sign-in is certain, so it opens at once instead of waiting for the server to say 401.
+    queryClient.setQueryData(meKey, null);
+    return;
+  }
+  if (!saved) return;
   try {
     // updatedAt 0: shown at once, but still counted as stale, so it is checked with the server right away.
     const user = JSON.parse(saved) as UserDto;
