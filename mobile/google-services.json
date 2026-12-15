@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "167059669248",
+    "project_id": "basaltium",
+    "storage_bucket": "basaltium.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:167059669248:android:49f6614a099c2acde933e5",
+        "android_client_info": {
+          "package_name": "uz.basaltium.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyANv45n7Z9dhyc7RIqAx6AKVqsIQAFs5Yc"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
