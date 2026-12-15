@@ -31,7 +31,7 @@ const FILES = [
   'features/warehouse/receiptsApi.ts',
   'features/monthly-report/hideBrigades.ts',
   ...[
-    'attendance', 'audit', 'auth', 'catalog', 'dashboard', 'monthly-report', 'sales', 'schedule', 'settings',
+    'attendance', 'audit', 'auth', 'catalog', 'dashboard', 'monthly-report', 'notifications', 'sales', 'schedule', 'settings',
     'shift-entry', 'spares', 'users', 'warehouse',
   ].map((feature) => `features/${feature}/api.ts`),
   ...readdirSync(join(client, 'i18n', 'messages')).map((file) => `i18n/messages/${file}`),

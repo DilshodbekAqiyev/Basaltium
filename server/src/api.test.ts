@@ -1296,6 +1296,23 @@ test('telegram: link, sign in with it, shift reminder to the brigadier, brigadie
     assert.ok((restored.get('users') ?? []).some((u) => u.username === 'tg3'), 'users are in the dump');
     assert.ok(!restored.has('telegramtokens') && !restored.has('reminderlogs'), 'short-lived collections are skipped');
 
+    // every change is announced to the administrator: in the app always, in Telegram once the chat is linked
+    const added = await brig.call('POST', '/attendance/workers', { brigade: 3, fullName: 'Xabar Ishchi', position: 'Оператор' });
+    assert.equal(added.status, 201);
+    assert.ok(textTo('777').some((t) => t.includes("Xodim qo'shildi") && t.includes('Xabar Ishchi')), 'the change reached the superadmin chat');
+    const inbox = await admin.call<{ unread: number; items: { title: string; body: string; read: boolean }[] }>('GET', '/notifications');
+    assert.equal(inbox.status, 200);
+    assert.ok(inbox.data.items.some((n) => n.title === "Xodim qo'shildi" && n.body.includes('Xabar Ishchi') && !n.read));
+    assert.ok(inbox.data.unread > 0);
+    assert.equal((await brig.call('GET', '/notifications')).status, 403, 'only administrators have notifications');
+    assert.equal((await admin.call<{ marked: number }>('POST', '/notifications/read', {})).data.marked, inbox.data.unread);
+    assert.equal((await admin.call<{ unread: number }>('GET', '/notifications')).data.unread, 0);
+    // the administrator's own change is not announced back to the administrator
+    const messagesBefore = sent.filter((s) => s.method === 'sendMessage' && s.body.chat_id === '777').length;
+    assert.equal((await admin.call('POST', '/attendance/workers', { brigade: 3, fullName: 'Admin Ishchi', position: 'Оператор' })).status, 201);
+    assert.equal((await admin.call<{ unread: number }>('GET', '/notifications')).data.unread, 0);
+    assert.equal(sent.filter((s) => s.method === 'sendMessage' && s.body.chat_id === '777').length, messagesBefore);
+
     // the superadmin's bot check: token, webhook, a test message to the own chat, the cron secret
     type Check = { id: string; ok: boolean; detail: string };
     const runTest = async () => (await admin.call<{ ok: boolean; checks: Check[] }>('POST', '/telegram/test')).data;

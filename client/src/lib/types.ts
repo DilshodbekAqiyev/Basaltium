@@ -685,6 +685,23 @@ export interface AuditEntryDto {
   details: unknown;
 }
 
+/** One in-app notice to the administrator: a change somebody else made in the system. */
+export interface NotificationDto {
+  id: string;
+  title: string;
+  body: string;
+  action: string;
+  entity: string;
+  actor: string;
+  createdAt: string;
+  read: boolean;
+}
+
+export interface NotificationsDto {
+  unread: number;
+  items: NotificationDto[];
+}
+
 export interface UserCreateInput {
   username: string;
   fullName: string;

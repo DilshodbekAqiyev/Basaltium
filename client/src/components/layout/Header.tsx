@@ -10,6 +10,7 @@ import { ROLE_LABELS } from '@/lib/labels';
 import { CurrentShiftIndicator } from './CurrentShiftIndicator';
 import { LanguageSwitcher } from './LanguageSwitcher';
 import { Logo } from './Logo';
+import { NotificationBell } from './NotificationBell';
 import { SidebarNav } from './SidebarNav';
 import { ThemeToggle } from './ThemeToggle';
 import { UserMenu } from './UserMenu';
@@ -49,6 +50,7 @@ export function Header() {
 
       <div className="ml-auto flex items-center gap-1 sm:gap-2">
         <CurrentShiftIndicator />
+        <NotificationBell />
         <LanguageSwitcher />
         <ThemeToggle />
         <UserMenu />

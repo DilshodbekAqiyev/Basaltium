@@ -16,6 +16,7 @@ import { periodsRouter, reportsRouter, warehouseRouter } from './routes/warehous
 import { receiptsRouter } from './routes/receipts.js';
 import { attendanceRouter } from './routes/attendance.js';
 import { telegramPublicRouter, telegramRouter } from './routes/telegram.js';
+import { notificationsRouter } from './routes/notifications.js';
 
 const MUTATING = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
@@ -78,6 +79,7 @@ export function createApp(): express.Express {
   api.use('/telegram', telegramRouter);
   api.use('/periods', periodsRouter);
   api.use('/audit', auditRouter);
+  api.use('/notifications', requireSuperadmin, notificationsRouter);
   api.use(shiftsRouter);
   api.use(reportsRouter);
   api.use((_req, _res) => {

@@ -1,5 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Tabs } from 'expo-router';
+import { NotificationBell } from '@/components/NotificationBell';
 import { useT } from '@/i18n/store';
 import { usePalette } from '@/lib/theme';
 
@@ -18,6 +19,7 @@ export default function TabsLayout() {
         headerTintColor: palette.text,
         headerShadowVisible: false,
         headerTitleStyle: { fontWeight: '600' },
+        headerRight: () => <NotificationBell />,
         sceneStyle: { backgroundColor: palette.background },
       }}
     >
