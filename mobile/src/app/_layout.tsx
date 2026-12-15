@@ -8,8 +8,16 @@ import { Toaster } from '@/components/Toaster';
 import { Loading } from '@/components/ui/State';
 import { loadLanguage } from '@/i18n/store';
 import { loadToken, onUnauthorized, warmUpServer } from '@/lib/api';
-import { getItem, removeItem, setItem } from '@/lib/storage';
-import { CACHE_KEEP_MS, clearQueryCache, persistQueryCache, restoreQueryCache } from '@/lib/queryCache';
+import { getItem, removeItem } from '@/lib/storage';
+import {
+  CACHE_KEEP_MS,
+  clearQueryCache,
+  clearSavedUser,
+  persistQueryCache,
+  readSavedUser,
+  restoreQueryCache,
+  writeSavedUser,
+} from '@/lib/queryCache';
 import { usePalette } from '@/lib/theme';
 import type { UserDto } from '@/lib/types';
 import { forgetSession, meKey, useMe } from '@/features/auth/api';
@@ -21,6 +29,7 @@ const queryClient = new QueryClient({
 // The last answers of the server are kept for the next start; they belong to the signed-in user only.
 persistQueryCache(queryClient, () => queryClient.getQueryData<UserDto | null>(meKey)?.id ?? null);
 
+/** Where builds before the plain-file copy kept the user (secure store); still read once, then removed. */
 const ME_STORE_KEY = 'basaltium.me';
 
 // The signed-in user is kept on the phone, so the app opens at once and /auth/me only confirms it in the background
@@ -29,8 +38,9 @@ queryClient.getQueryCache().subscribe((event) => {
   if (event.type !== 'updated' || event.action.type !== 'success') return;
   if (event.query.queryKey.join('/') !== meKey.join('/')) return;
   const user = event.query.state.data as UserDto | null | undefined;
-  if (user) void setItem(ME_STORE_KEY, JSON.stringify(user));
+  if (user) writeSavedUser(JSON.stringify(user));
   else {
+    clearSavedUser();
     void removeItem(ME_STORE_KEY);
     void clearQueryCache();
   }
@@ -38,18 +48,23 @@ queryClient.getQueryCache().subscribe((event) => {
 
 /** Reads the saved session and the user it belongs to; a returning user goes straight into the app. */
 async function restoreSession(): Promise<void> {
-  const [token, saved] = await Promise.all([loadToken(), getItem(ME_STORE_KEY)]);
+  const [token, saved, legacy] = await Promise.all([loadToken(), readSavedUser(), getItem(ME_STORE_KEY)]);
+  const copy = saved ?? legacy;
+  if (saved && legacy) void removeItem(ME_STORE_KEY); // moved to the plain file already
   if (!token) {
     // No session on the phone: sign-in is certain, so it opens at once instead of waiting for the server to say 401.
     queryClient.setQueryData(meKey, null);
     return;
   }
-  if (!saved) return;
+  if (!copy) return;
   try {
     // updatedAt 0: shown at once, but still counted as stale, so it is checked with the server right away.
-    const user = JSON.parse(saved) as UserDto;
+    const user = JSON.parse(copy) as UserDto;
     queryClient.setQueryData(meKey, user, { updatedAt: 0 });
-    await restoreQueryCache(queryClient, user.id);
+    // The saved screens are put back without holding the first screen: a large copy took seconds to read and parse
+    // on the phone, and the app stayed on its spinner meanwhile. Newer answers that arrive first are not overwritten.
+    const stillSignedIn = () => queryClient.getQueryData<UserDto | null>(meKey)?.id === user.id;
+    void restoreQueryCache(queryClient, user.id, stillSignedIn);
   } catch {
     // An unreadable copy is ignored: the app then waits for the server as before.
   }
