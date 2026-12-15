@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { AppText, Badge, Button, Card, EmptyState, ErrorState, Loading, MonthBar, Row, Screen, SearchBox, SectionTitle } from '@/components/ui';
 import { useAuth } from '@/features/auth/useAuth';
-import { downloadNakladnoy, useCancelSale, useDeleteSale, useSaleMeta, useSales } from '@/features/sales/api';
+import { downloadNakladnoy, useCancelSale, useDeleteSale, useSaleMeta, useSales, useSendNakladnoyTelegram } from '@/features/sales/api';
 import { nakladnoyHtml } from '@/features/sales/printNakladnoy';
 import { SaleSheet } from '@/features/sales/SaleSheet';
 import { useT } from '@/i18n/store';
@@ -33,6 +33,7 @@ export default function SalesScreen() {
   const meta = useSaleMeta();
   const cancel = useCancelSale();
   const remove = useDeleteSale();
+  const sendToTelegram = useSendNakladnoyTelegram();
   const data = sales.data;
   const canWrite = canEditSales && data !== undefined && !data.locked;
 
@@ -63,6 +64,15 @@ export default function SalesScreen() {
     } finally {
       setBusyId(null);
     }
+  };
+
+  const sendTelegram = (sale: SaleDto) => {
+    setBusyId(sale.id);
+    sendToTelegram.mutate(sale.id, {
+      onSuccess: () => toast.success(t('sale.telegramSent')),
+      onError: (e) => toast.error(errorMessage(e)),
+      onSettled: () => setBusyId(null),
+    });
   };
 
   const print = async (sale: SaleDto) => {
@@ -157,6 +167,7 @@ export default function SalesScreen() {
             <View style={styles.actions}>
               {Platform.OS !== 'web' ? <IconAction icon="print-outline" label={t('sale.printAria')} onPress={() => void print(sale)} /> : null}
               <IconAction icon="share-outline" label={t('sale.downloadAria')} onPress={() => void share(sale)} busy={busyId === sale.id} />
+              <IconAction icon="paper-plane-outline" label={t('sale.telegramAria')} onPress={() => sendTelegram(sale)} busy={busyId === sale.id} />
               {canWrite && !cancelled ? <IconAction icon="create-outline" label={t('sale.dlg.titleEdit', { number: sale.number })} onPress={() => setDialog({ sale })} /> : null}
               {canWrite && !cancelled ? <IconAction icon="close-circle-outline" label={t('sale.cancelTitle')} tone="danger" onPress={() => askCancel(sale)} /> : null}
               {isSuperadmin && !data?.locked ? <IconAction icon="trash-outline" label={t('sale.deleteAria')} tone="danger" onPress={() => askDelete(sale)} /> : null}

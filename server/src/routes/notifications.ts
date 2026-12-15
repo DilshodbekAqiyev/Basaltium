@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { ok, parse } from '../lib/http.js';
 import { currentUser } from '../lib/auth.js';
 import { Notification } from '../models/Notification.js';
+import { isExpoPushToken, removePushToken, savePushToken } from '../services/push.js';
 import { objectIdSchema } from './schemas.js';
 
 export const notificationsRouter = Router();
@@ -31,6 +32,22 @@ notificationsRouter.get('/', async (req, res) => {
       read: row.readAt !== null,
     })),
   });
+});
+
+const pushTokenBody = z.object({ token: z.string().trim().max(200).refine(isExpoPushToken, "Noto'g'ri push token") });
+
+/** The phone tells the server where to push: called after sign-in once the user allowed notifications. */
+notificationsRouter.put('/push-token', async (req, res) => {
+  const { token } = parse(pushTokenBody, req.body);
+  await savePushToken(currentUser(req).id, token);
+  ok(res, {});
+});
+
+/** The phone signs out: its token stops receiving this user's notices. */
+notificationsRouter.delete('/push-token', async (req, res) => {
+  const { token } = parse(pushTokenBody, req.query);
+  await removePushToken(currentUser(req).id, token);
+  ok(res, {});
 });
 
 /** Marks the named notifications read, or every unread one when no ids are given. */

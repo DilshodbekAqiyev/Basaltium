@@ -163,7 +163,7 @@ async function shiftFigures(year: number, month: number, products: ProductDto[])
   return { tons: [...tons.values()], shifts: new Map(reported.map((r) => [`${r._id.brigade}|${r._id.shift}`, r.shifts])) };
 }
 
-function rawCover(data: Awaited<ReturnType<ReportLoader['month']>>, daysElapsed: number): RawCover[] {
+export function rawCover(data: Awaited<ReturnType<ReportLoader['month']>>, daysElapsed: number): RawCover[] {
   return data.stock.rawSections
     .flatMap((s) => s.rows)
     .filter((r) => r.item.trackStock && (r.closing !== 0 || r.incoming !== 0 || r.total !== 0))

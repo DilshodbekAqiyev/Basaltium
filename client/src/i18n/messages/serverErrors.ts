@@ -44,6 +44,8 @@ export const serverErrors = defineArea(
     'srv.sale.otherMonth': "Sana boshqa oyga o'tkazilmaydi: sotuvni bekor qilib, yangisini kiriting",
     'srv.sale.alreadyCancelled': 'Sotuv allaqachon bekor qilingan',
     'srv.sale.deleteRole': "Nakladnoyni faqat admin o'chira oladi",
+    'srv.sale.noTelegram': "Telegram profilga ulanmagan: Profil sahifasida «Telegramni ulash» tugmasini bosing",
+    'srv.sale.telegramFailed': "Telegramga yuborib bo'lmadi, birozdan so'ng qayta urinib ko'ring",
     'srv.sale.noStock': "Omborda yetarli tayyor mahsulot yo'q. {items}",
 
     'srv.shift.otherView': "Bu brigadaning ma'lumotlarini ko'ra olmaysiz",
@@ -110,6 +112,8 @@ export const serverErrors = defineArea(
     'srv.sale.otherMonth': 'Дату нельзя перенести в другой месяц: отмените продажу и введите новую',
     'srv.sale.alreadyCancelled': 'Продажа уже отменена',
     'srv.sale.deleteRole': 'Накладную может удалить только администратор',
+    'srv.sale.noTelegram': 'Telegram не привязан к профилю: нажмите «Привязать Telegram» на странице профиля',
+    'srv.sale.telegramFailed': 'Не удалось отправить в Telegram, попробуйте чуть позже',
     'srv.sale.noStock': 'На складе недостаточно готовой продукции. {items}',
 
     'srv.shift.otherView': 'Вы не можете смотреть данные этой бригады',
@@ -176,6 +180,8 @@ export const serverErrors = defineArea(
     'srv.sale.otherMonth': 'The date cannot be moved to another month: cancel the sale and enter a new one',
     'srv.sale.alreadyCancelled': 'The sale is already cancelled',
     'srv.sale.deleteRole': 'Only the admin can delete a delivery note',
+    'srv.sale.noTelegram': 'Telegram is not linked to your profile: press "Link Telegram" on the profile page',
+    'srv.sale.telegramFailed': 'Could not send to Telegram, try again in a moment',
     'srv.sale.noStock': 'Not enough finished goods in stock. {items}',
 
     'srv.shift.otherView': "You cannot view this brigade's data",

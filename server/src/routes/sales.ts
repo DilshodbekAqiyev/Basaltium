@@ -8,6 +8,7 @@ import { parseIsoDate } from '../domain/time.js';
 import { currentUser, type SessionUser } from '../lib/auth.js';
 import { AppError, ok, parse } from '../lib/http.js';
 import { Counter, Sale } from '../models/Sale.js';
+import { User } from '../models/User.js';
 import { audit } from '../services/audit.js';
 import { listProducts } from '../services/catalog.js';
 import { canWriteSales } from '../services/permissions.js';
@@ -23,6 +24,7 @@ import {
   type SaleView,
 } from '../services/sales.js';
 import { getSettings } from '../services/settings.js';
+import { sendDocument, telegramEnabled } from '../services/telegram.js';
 import { dateSchema, objectIdSchema, yearMonthSchema } from './schemas.js';
 import { assertItemsExist } from './shifts.js';
 
@@ -182,6 +184,38 @@ salesRouter.get('/:id/export', async (req, res) => {
   );
   res.setHeader('Cache-Control', 'no-store');
   res.send(buffer);
+});
+
+/** The nakladnoy as a PDF, built on demand. The PDF code and its embedded font load on first use, like the Excel one. */
+async function nakladnoyPdf(id: string): Promise<{ sale: SaleView; buffer: Buffer; fileName: string }> {
+  const sale = await loadView(id);
+  const { buildNakladnoyPdf } = await import('../export/nakladnoyPdf.js');
+  return { sale, buffer: await buildNakladnoyPdf(sale), fileName: `nakladnoy_${sale.number.replace(/[^\w.-]/g, '-')}.pdf` };
+}
+
+// The nakladnoy as a PDF to print: two copies on one A4 page.
+salesRouter.get('/:id/pdf', async (req, res) => {
+  const { id } = parse(idParams, req.params);
+  const { sale, buffer, fileName } = await nakladnoyPdf(id);
+  await audit(currentUser(req), 'export', 'sale', { id, number: sale.number, format: 'pdf' });
+  res.setHeader('Content-Type', 'application/pdf');
+  res.setHeader('Content-Disposition', `attachment; filename="${fileName}"; filename*=UTF-8''${encodeURIComponent(`Накладной_${sale.number.replace('/', '-')}.pdf`)}`);
+  res.setHeader('Cache-Control', 'no-store');
+  res.send(buffer);
+});
+
+// The nakladnoy PDF goes to the signed-in user's own Telegram.
+salesRouter.post('/:id/telegram', async (req, res) => {
+  const { id } = parse(idParams, req.params);
+  const user = currentUser(req);
+  if (!telegramEnabled()) throw new AppError('VALIDATION', 'Telegram bot hali sozlanmagan').withKey('srv.tg.notConfigured');
+  const row = await User.findById(user.id).select('telegramChatId').lean();
+  if (!row?.telegramChatId) throw new AppError('VALIDATION', 'Telegram profilga ulanmagan: Profil sahifasida «Telegramni ulash» tugmasini bosing').withKey('srv.sale.noTelegram');
+  const { sale, buffer, fileName } = await nakladnoyPdf(id);
+  const sent = await sendDocument(row.telegramChatId, fileName, buffer, `Накладной ${sale.number} · ${sale.customer}`);
+  if (!sent) throw new AppError('VALIDATION', "Telegramga yuborib bo'lmadi, birozdan so'ng qayta urinib ko'ring").withKey('srv.sale.telegramFailed');
+  await audit(user, 'export', 'sale', { id, number: sale.number, format: 'telegram' });
+  ok(res, { sent: true });
 });
 
 const storedFields = (body: SaleBody, handedBy: string) => ({

@@ -10,6 +10,7 @@ import { AttendanceWorker } from '../models/Attendance.js';
 import { User } from '../models/User.js';
 import { audit } from '../services/audit.js';
 import { runBackup } from '../services/backup.js';
+import { sendDailySummary } from '../services/dailySummary.js';
 import {
   botUsername,
   handleUpdate,
@@ -69,7 +70,20 @@ telegramPublicRouter.get('/backup', async (req, res) => {
   ok(res, await runBackup());
 });
 
+/** Called by Vercel Cron every morning: the summary of the day before goes to the administrators. */
+telegramPublicRouter.get('/summary', async (req, res) => {
+  requireCron(req);
+  ok(res, await sendDailySummary());
+});
+
 export const telegramRouter = Router();
+
+/** The superadmin's own test: sends yesterday's summary right now, even if it was already sent. */
+telegramRouter.post('/summary', requireSuperadmin, async (req, res) => {
+  const result = await sendDailySummary(new Date(), true);
+  await audit(currentUser(req), 'test', 'summary', { date: result.date });
+  ok(res, result);
+});
 
 telegramRouter.get('/status', async (req, res) => {
   const user = currentUser(req);

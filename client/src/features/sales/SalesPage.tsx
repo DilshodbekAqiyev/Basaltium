@@ -1,4 +1,4 @@
-import { Ban, Download, Pencil, Plus, Printer, Search, Trash2, X } from 'lucide-react';
+import { Ban, Download, FileText, Pencil, Plus, Printer, Search, Send, Trash2, X } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
@@ -16,7 +16,7 @@ import { currentYearMonth, formatDateShort, todayYmd } from '@/lib/dates';
 import { formatNumber } from '@/lib/format';
 import { includesText, toNeedle } from '@/lib/search';
 import type { SaleDto, SaleSummaryDto } from '@/lib/types';
-import { downloadNakladnoy, useCancelSale, useDeleteSale, useSaleMeta, useSales } from './api';
+import { downloadNakladnoy, downloadNakladnoyPdf, useCancelSale, useDeleteSale, useSaleMeta, useSales, useSendNakladnoyTelegram } from './api';
 import { printNakladnoy } from './printNakladnoy';
 import { SaleDialog } from './SaleDialog';
 
@@ -69,6 +69,7 @@ export default function SalesPage() {
   const sales = useSales(ym.year, ym.month);
   const meta = useSaleMeta();
   const cancel = useCancelSale();
+  const sendToTelegram = useSendNakladnoyTelegram();
   const data = sales.data;
   const canWrite = canEditSales && data !== undefined && !data.locked;
 
@@ -99,6 +100,26 @@ export default function SalesPage() {
     } finally {
       setBusyId(null);
     }
+  };
+
+  const downloadPdf = async (sale: SaleDto) => {
+    setBusyId(sale.id);
+    try {
+      await downloadNakladnoyPdf(sale);
+    } catch (e) {
+      toast.error(errorMessage(e));
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const sendTelegram = (sale: SaleDto) => {
+    setBusyId(sale.id);
+    sendToTelegram.mutate(sale.id, {
+      onSuccess: () => toast.success(t('sale.telegramSent')),
+      onError: (e) => toast.error(errorMessage(e)),
+      onSettled: () => setBusyId(null),
+    });
   };
 
   const print = (sale: SaleDto) => {
@@ -225,6 +246,12 @@ export default function SalesPage() {
                                 </Button>
                                 <Button variant="ghost" size="icon" aria-label={t('sale.downloadAria')} disabled={busyId === s.id} onClick={() => void download(s)}>
                                   <Download />
+                                </Button>
+                                <Button variant="ghost" size="icon" aria-label={t('sale.pdfAria')} disabled={busyId === s.id} onClick={() => void downloadPdf(s)}>
+                                  <FileText />
+                                </Button>
+                                <Button variant="ghost" size="icon" aria-label={t('sale.telegramAria')} disabled={busyId === s.id} onClick={() => sendTelegram(s)}>
+                                  <Send />
                                 </Button>
                                 {canWrite && (
                                   <>

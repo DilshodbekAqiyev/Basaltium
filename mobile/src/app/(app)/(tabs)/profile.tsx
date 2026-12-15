@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Alert, View } from 'react-native';
 import { AppText, Badge, Button, Card, Field, Notice, Row, Screen, Select, SectionTitle } from '@/components/ui';
 import { useChangePassword, useLogout } from '@/features/auth/api';
+import { unregisterFromPush } from '@/lib/push';
 import { useAuth } from '@/features/auth/useAuth';
 import { LANGUAGE_NAMES, LANGUAGES, setLanguage, useLanguage, useT } from '@/i18n/store';
 import { errorMessage } from '@/lib/api';
@@ -43,7 +44,7 @@ export default function ProfileScreen() {
   const confirmLogout = () => {
     Alert.alert(t('user.logout'), undefined, [
       { text: t('common.cancel'), style: 'cancel' },
-      { text: t('user.logout'), style: 'destructive', onPress: () => logout.mutate() },
+      { text: t('user.logout'), style: 'destructive', onPress: () => void unregisterFromPush().finally(() => logout.mutate()) },
     ]);
   };
 

@@ -1015,6 +1015,15 @@ test('sales: nakladnoys take packs out of the stock, number per month, cancel pu
   assert.ok(sheetText.includes('BASALTIUM'), 'product names start with the brand on the nakladnoy');
   assert.ok(!sheetText.includes('BASALTIUM BASALTIUM'), 'the brand is written once');
 
+  // The same nakladnoy as a PDF with Cyrillic text (an embedded font), and Telegram needs a linked chat.
+  const pdf = await keeper.call<ArrayBuffer>('GET', `/sales/${reissued.data.id}/pdf`);
+  assert.equal(pdf.status, 200);
+  const pdfBytes = Buffer.from(pdf.data);
+  assert.equal(pdfBytes.subarray(0, 5).toString('latin1'), '%PDF-', 'a PDF starts with its signature');
+  assert.ok(pdfBytes.length > 20_000, 'the font is embedded');
+  assert.equal((await director.call('GET', `/sales/${reissued.data.id}/pdf`)).status, 200, 'the director may read it too');
+  assert.equal((await keeper.call('POST', `/sales/${reissued.data.id}/telegram`)).status, 400, 'no bot configured in this test');
+
   // The seller is written on a nakladnoy once and the next ones keep it; a sale made before that shows the plant's block.
   type SellerOut = { id: string; sellerName: string; sellerAddress: string };
   assert.equal((await sales.call<SellerOut>('GET', `/sales/${reissued.data.id}`)).data.sellerName, meta.data.seller.name);
@@ -1195,9 +1204,16 @@ test('telegram: link, sign in with it, shift reminder to the brigadier, brigadie
   const sent: { method: string; body: Record<string, unknown> }[] = [];
   /** Canned answers of the fake Telegram API by method name; everything else answers `ok`. */
   const replies: Record<string, object> = {};
+  /** What the fake Expo push service was asked to deliver. */
+  const pushed: { to: string; title: string; body: string }[] = [];
   const realFetch = globalThis.fetch;
   globalThis.fetch = ((input: Parameters<typeof fetch>[0], init?: Parameters<typeof fetch>[1]) => {
     const url = String(input instanceof Request ? input.url : input);
+    if (url.startsWith('https://exp.host/')) {
+      const messages = JSON.parse(String(init?.body ?? '[]')) as { to: string; title: string; body: string }[];
+      pushed.push(...messages);
+      return Promise.resolve(new Response(JSON.stringify({ data: messages.map(() => ({ status: 'ok' })) }), { headers: { 'content-type': 'application/json' } }));
+    }
     if (!url.startsWith('https://api.telegram.org/')) return realFetch(input, init);
     const body = init?.body instanceof FormData ? Object.fromEntries(init.body.entries()) : (JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>);
     sent.push({ method: url.split('/').pop() ?? '', body });
@@ -1312,6 +1328,30 @@ test('telegram: link, sign in with it, shift reminder to the brigadier, brigadie
     assert.equal((await admin.call('POST', '/attendance/workers', { brigade: 3, fullName: 'Admin Ishchi', position: 'Оператор' })).status, 201);
     assert.equal((await admin.call<{ unread: number }>('GET', '/notifications')).data.unread, 0);
     assert.equal(sent.filter((s) => s.method === 'sendMessage' && s.body.chat_id === '777').length, messagesBefore);
+
+    // the administrator's phone: a push token is registered, every notice is pushed to it, sign-out removes it
+    const pushToken = 'ExponentPushToken[test-phone-1]';
+    assert.equal((await admin.call('PUT', '/notifications/push-token', { token: 'not-a-token' })).status, 400);
+    assert.equal((await brig.call('PUT', '/notifications/push-token', { token: pushToken })).status, 403, 'only administrators register a phone');
+    assert.equal((await admin.call('PUT', '/notifications/push-token', { token: pushToken })).status, 200);
+    assert.equal((await brig.call('POST', '/attendance/workers', { brigade: 3, fullName: 'Push Ishchi', position: 'Оператор' })).status, 201);
+    assert.ok(pushed.some((p) => p.to === pushToken && p.title === "Xodim qo'shildi" && p.body.includes('Push Ishchi')), 'the notice was pushed to the phone');
+    assert.equal((await admin.call('DELETE', `/notifications/push-token?token=${encodeURIComponent(pushToken)}`)).status, 200);
+    const pushedBefore = pushed.length;
+    assert.equal((await brig.call('POST', '/attendance/workers', { brigade: 3, fullName: 'Push Ishchi 2', position: 'Оператор' })).status, 201);
+    assert.equal(pushed.length, pushedBefore, 'a removed phone gets nothing');
+
+    // the daily summary: only the superadmin sends it, it reaches the app and Telegram, and the cron sends it once a day
+    assert.equal((await brig.call('POST', '/telegram/summary')).status, 403);
+    assert.equal((await admin.call('POST', '/telegram/summary')).status, 200);
+    assert.ok(textTo('777').some((t) => t.includes('Kunlik xulosa') && t.includes('Ishlab chiqarildi') && t.includes('Sotuv')), 'the summary reached the superadmin chat');
+    const inboxAfter = await admin.call<{ items: { title: string; body: string }[] }>('GET', '/notifications');
+    assert.ok(inboxAfter.data.items.some((n) => n.title.startsWith('Kunlik xulosa') && n.body.includes('Omborda tayyor mahsulot')));
+    const summaryCron = () => fetch(`${base}/telegram/summary`, { headers: { authorization: 'Bearer cron-secret-for-tests' } });
+    assert.equal((await fetch(`${base}/telegram/summary`)).status, 403, 'the cron endpoint is closed without the secret');
+    const firstRun = (await (await summaryCron()).json()) as { data: { skipped: string | null } };
+    const secondRun = (await (await summaryCron()).json()) as { data: { skipped: string | null } };
+    assert.deepEqual([firstRun.data.skipped, secondRun.data.skipped], [null, 'duplicate']);
 
     // the superadmin's bot check: token, webhook, a test message to the own chat, the cron secret
     type Check = { id: string; ok: boolean; detail: string };

@@ -1,10 +1,12 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, type Href } from 'expo-router';
+import { useEffect } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { AppText } from '@/components/ui';
 import { useAuth } from '@/features/auth/useAuth';
 import { useNotifications } from '@/features/notifications/api';
 import { useT } from '@/i18n/store';
+import { registerForPush } from '@/lib/push';
 import { TOUCH, usePalette } from '@/lib/theme';
 
 const MAX_BADGE = 99;
@@ -16,6 +18,9 @@ export function NotificationBell() {
   const { user } = useAuth();
   const isAdmin = user.role === 'superadmin';
   const unread = useNotifications(isAdmin).data?.unread ?? 0;
+  useEffect(() => {
+    if (isAdmin) void registerForPush();
+  }, [isAdmin]);
   if (!isAdmin) return null;
 
   return (

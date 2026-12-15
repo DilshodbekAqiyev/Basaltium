@@ -3,6 +3,7 @@
 import type { SessionUser } from '../lib/auth.js';
 import { Notification } from '../models/Notification.js';
 import { User } from '../models/User.js';
+import { pushToUsers } from './push.js';
 import { sendMessage } from './telegram.js';
 
 /** Reading or signing in changes nothing: these audit actions are not announced. */
@@ -120,19 +121,39 @@ export function describeChange(actor: string, action: string, entity: string, de
 /** unref: a pending timer alone must not keep a finished process (or a test run) alive. */
 const wait = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms).unref());
 
-/** Notifies every other active administrator; the person who made the change already knows about it. */
-export async function notifyAdmins(actor: SessionUser | null, action: string, entity: string, details: object = {}): Promise<void> {
-  const notice = describeChange(actor?.fullName || actor?.username || 'Tizim', action, entity, details);
-  if (!notice) return;
-  const admins = await User.find({ role: 'superadmin', active: true, ...(actor ? { _id: { $ne: actor.id } } : {}) })
+export interface AdminNotice extends ChangeNotice {
+  /** What kind of notice it is, e.g. the audit action or "summary". */
+  action: string;
+  entity: string;
+  /** Username shown as the author; empty for notices the system makes by itself. */
+  actor?: string;
+  /** The administrator who caused the notice and so is left out of it. */
+  exceptUserId?: string;
+  /** Text for Telegram when it should differ from title and body (a long summary has its own layout). */
+  telegramText?: string;
+}
+
+/** Delivers one notice to every active administrator: in the app, in Telegram where linked, and as a phone push. */
+export async function deliverToAdmins(notice: AdminNotice): Promise<void> {
+  const admins = await User.find({ role: 'superadmin', active: true, ...(notice.exceptUserId ? { _id: { $ne: notice.exceptUserId } } : {}) })
     .select('telegramChatId')
     .lean();
   if (admins.length === 0) return;
 
   await Notification.insertMany(
-    admins.map((admin) => ({ recipient: admin._id, title: notice.title, body: notice.body, action, entity, actor: actor?.username ?? '' })),
+    admins.map((admin) => ({ recipient: admin._id, title: notice.title, body: notice.body, action: notice.action, entity: notice.entity, actor: notice.actor ?? '' })),
   );
-  const message = `🔔 ${notice.title}\n${notice.body}`;
+  const message = notice.telegramText ?? `🔔 ${notice.title}\n${notice.body}`;
   const chats = admins.map((a) => a.telegramChatId).filter((chat): chat is string => typeof chat === 'string' && chat !== '');
-  await Promise.race([Promise.all(chats.map((chat) => sendMessage(chat, message))), wait(TELEGRAM_WAIT_MS)]);
+  await Promise.race([
+    Promise.all([...chats.map((chat) => sendMessage(chat, message)), pushToUsers(admins.map((a) => String(a._id)), notice.title, notice.body)]),
+    wait(TELEGRAM_WAIT_MS),
+  ]);
+}
+
+/** Notifies every other active administrator; the person who made the change already knows about it. */
+export async function notifyAdmins(actor: SessionUser | null, action: string, entity: string, details: object = {}): Promise<void> {
+  const notice = describeChange(actor?.fullName || actor?.username || 'Tizim', action, entity, details);
+  if (!notice) return;
+  await deliverToAdmins({ ...notice, action, entity, actor: actor?.username ?? '', exceptUserId: actor?.id });
 }

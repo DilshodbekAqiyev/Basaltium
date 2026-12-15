@@ -64,3 +64,15 @@ export function useDeleteSale() {
 export function downloadNakladnoy(sale: Pick<SaleDto, 'id' | 'number'>): Promise<void> {
   return downloadFile(`/sales/${sale.id}/export`, `Накладной_${sale.number.replace('/', '-')}.xlsx`);
 }
+
+/** Downloads the nakladnoy as a PDF (two copies on one A4 page). */
+export function downloadNakladnoyPdf(sale: Pick<SaleDto, 'id' | 'number'>): Promise<void> {
+  return downloadFile(`/sales/${sale.id}/pdf`, `Накладной_${sale.number.replace('/', '-')}.pdf`);
+}
+
+/** The server sends the nakladnoy PDF to the signed-in user's own Telegram. */
+export function useSendNakladnoyTelegram() {
+  return useMutation({
+    mutationFn: (id: string) => api.post<{ sent: boolean }>(`/sales/${id}/telegram`),
+  });
+}
