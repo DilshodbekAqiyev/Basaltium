@@ -34,6 +34,8 @@ interface LineForm {
 }
 
 const EMPTY_LINE = { product: '', packs: '', price: '' };
+/** A balance below this counts as nothing left (guards against decimal noise). */
+const STOCK_EPSILON = 1e-6;
 
 /** Volume (m³) and weight (t) of a line, the same way the server and the nakladnoy count them. */
 function lineFigures(product: ProductDto | undefined, packs: number | null): { m3: number; tons: number } | null {
@@ -72,13 +74,17 @@ export function SaleDialog({ onOpenChange, sale, defaultDate, meta }: Props) {
   const update = useUpdateSale();
   const pending = create.isPending || update.isPending;
 
-  // Only grades with finished goods in stock on the nakladnoy's date are offered. A grade this nakladnoy already
-  // carries (its packs are released on edit) and the one a line currently holds stay selectable. While the stock
-  // loads, or if it fails, the whole list shows: the server still refuses an oversold line.
+  // Only grades with finished goods left in stock on the nakladnoy's date are offered; a grade whose balance is
+  // 0 never shows. A grade this nakladnoy already carries (its packs are released on edit) and the one a line
+  // currently holds stay selectable. Nothing shows while the stock loads; if it fails the whole list shows,
+  // because the server still refuses an oversold line.
   const stock = useWarehouseStock(date);
-  const inStock = new Set(stock.data?.rows.filter((r) => r.balance > 0).map((r) => r.id));
+  const inStock = new Set(stock.data?.rows.filter((r) => r.balance > STOCK_EPSILON).map((r) => r.id));
   const ownProducts = new Set(sale?.lines.map((l) => l.product));
-  const sellableFor = (current: string) => (stock.data ? meta.products.filter((p) => inStock.has(p.id) || ownProducts.has(p.id) || p.id === current) : meta.products);
+  const sellableFor = (current: string) => {
+    if (stock.isError) return meta.products;
+    return meta.products.filter((p) => inStock.has(p.id) || ownProducts.has(p.id) || p.id === current);
+  };
 
   const productById = new Map(meta.products.map((p) => [p.id, p]));
   const lookups = meta.lookups;
