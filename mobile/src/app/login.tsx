@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRef, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLogin } from '@/features/auth/api';
 import { AppText, Button, Field, Notice, Screen, Select } from '@/components/ui';
@@ -28,9 +28,7 @@ export default function LoginScreen() {
   return (
     <Screen maxWidth={440} contentStyle={{ paddingTop: insets.top + 24 }}>
       <View style={styles.brand}>
-        <View style={[styles.logo, { backgroundColor: palette.card, borderColor: palette.border }]}>
-          <Ionicons name="triangle-outline" size={34} color={palette.primary} />
-        </View>
+        <Image source={require('../../assets/logo-mark.png')} style={[styles.logo, { borderColor: palette.border }]} resizeMode="contain" />
         <AppText variant="title">Basaltium</AppText>
         <AppText tone="muted">{t('app.tagline')}</AppText>
       </View>

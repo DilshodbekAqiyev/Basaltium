@@ -10,11 +10,7 @@ export function Logo({ className, showText = true }: Props) {
   const t = useT();
   return (
     <div className={cn('flex items-center gap-2.5', className)}>
-      <svg viewBox="0 0 32 32" className="size-8 shrink-0" aria-hidden>
-        <rect width="32" height="32" rx="8" className="fill-sidebar-accent" />
-        <path d="M9 23 16 8l7 15z" fill="none" className="stroke-sidebar-primary" strokeWidth="2.6" strokeLinejoin="round" />
-        <path d="M12.2 17.5h7.6" className="stroke-sidebar-primary" strokeWidth="2.2" />
-      </svg>
+      <img src="/logo-mark.png" alt="" aria-hidden className="size-9 shrink-0 rounded-lg bg-white object-contain" />
       {showText && (
         <div className="leading-tight">
           <div className="font-heading text-[15px] font-semibold tracking-tight">Basaltium</div>
