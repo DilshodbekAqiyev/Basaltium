@@ -15,8 +15,8 @@ export const serverErrors = defineArea(
     'srv.perm.scheduledOther': "Jadval bo'yicha bu smenada {brigade}-brigada ishlaydi",
     'srv.perm.attendanceRole': "Tabelni faqat brigadir va admin o'zgartiradi",
     'srv.perm.attendanceOther': "Boshqa brigadaning tabelini o'zgartira olmaysiz",
-    'srv.perm.receiptsRole': 'Xom ashyo kirimini faqat admin, ishlab chiqarish direktori va ombor mudiri kiritadi',
-    'srv.perm.warehouseRole': "Ombor ma'lumotlarini faqat superadmin va ombor mudiri kiritadi",
+    'srv.perm.receiptsRole': 'Xom ashyo kirimini faqat admin va ishlab chiqarish direktori kiritadi',
+    'srv.perm.warehouseRole': "Ombor ma'lumotlarini faqat superadmin va ishlab chiqarish direktori kiritadi",
     'srv.perm.salesRole': "Sotuvni faqat admin, ombor mudiri va sotuv bo'limi kiritadi",
     'srv.perm.denied': "Ruxsat yo'q",
 
@@ -83,8 +83,8 @@ export const serverErrors = defineArea(
     'srv.perm.scheduledOther': 'По графику в эту смену работает бригада {brigade}',
     'srv.perm.attendanceRole': 'Табель изменяют только бригадир и администратор',
     'srv.perm.attendanceOther': 'Вы не можете изменять табель другой бригады',
-    'srv.perm.receiptsRole': 'Приход сырья вносят только администратор, директор по производству и заведующий складом',
-    'srv.perm.warehouseRole': 'Данные склада вносят только суперадмин и заведующий складом',
+    'srv.perm.receiptsRole': 'Приход сырья вносят только администратор и директор по производству',
+    'srv.perm.warehouseRole': 'Данные склада вносят только суперадмин и директор по производству',
     'srv.perm.salesRole': 'Продажи вносят только администратор, заведующий складом и отдел продаж',
     'srv.perm.denied': 'Нет доступа',
 
@@ -151,8 +151,8 @@ export const serverErrors = defineArea(
     'srv.perm.scheduledOther': 'According to the schedule, brigade {brigade} works this shift',
     'srv.perm.attendanceRole': 'Only the brigadier and the admin can change the timesheet',
     'srv.perm.attendanceOther': "You cannot change another brigade's timesheet",
-    'srv.perm.receiptsRole': 'Only the admin, the production director and the warehouse manager can enter raw-material receipts',
-    'srv.perm.warehouseRole': 'Only the superadmin and the warehouse manager can enter warehouse data',
+    'srv.perm.receiptsRole': 'Only the admin and the production director can enter raw-material receipts',
+    'srv.perm.warehouseRole': 'Only the superadmin and the production director can enter warehouse data',
     'srv.perm.salesRole': 'Only the admin, the warehouse manager and the sales department can enter sales',
     'srv.perm.denied': 'Access denied',
 

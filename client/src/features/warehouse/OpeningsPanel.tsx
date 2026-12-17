@@ -101,8 +101,8 @@ export function OpeningsPanel({ ym, period, raws, products }: Props) {
   };
   const form = useServerForm(period, groups);
   const save = useSaveOpenings();
-  const { isSuperadmin } = useAuth();
-  const readOnly = period.locked || !isSuperadmin;
+  const { canEditWarehouse } = useAuth();
+  const readOnly = period.locked || !canEditWarehouse;
   const isDirty = !readOnly && form.isDirty;
   const blocker = useUnsavedChanges(isDirty && !save.isPending);
 

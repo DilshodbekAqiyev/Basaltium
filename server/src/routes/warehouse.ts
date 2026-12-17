@@ -6,7 +6,7 @@ import { Entry } from '../models/Entry.js';
 import { Period, ShiftAssignment } from '../models/Period.js';
 import { Receipt } from '../models/Receipt.js';
 import { AppError, ok, parse } from '../lib/http.js';
-import { currentUser, requireSuperadmin } from '../lib/auth.js';
+import { currentUser, requireRole, requireSuperadmin } from '../lib/auth.js';
 import { config } from '../config.js';
 import { currentShift, parseIsoDate } from '../domain/time.js';
 import { ReportLoader, isMonthLocked } from '../services/reports.js';
@@ -61,7 +61,7 @@ warehouseRouter.put('/', async (req, res) => {
   const locked = await isMonthLocked(year, month);
   const decision = canWriteWarehouse(user, locked);
   if (!decision.allowed) throw new AppError(locked ? 'LOCKED' : 'FORBIDDEN', decision.reason ?? 'Ruxsat yo‘q').withKey(decision.reasonKey ?? 'srv.perm.denied', decision.reasonParams);
-  // The warehouse manager writes the raw-material intake only; a sales quantity in the request is left untouched.
+  // The production director writes the raw-material intake only; a sales quantity in the request is left untouched.
   const productSale = canWriteProductSales(user) ? body.product_sale : {};
   await assertItemsExist(Object.keys(body.raw_in), Object.keys(productSale));
   const receipted = new Set((await Receipt.distinct('item', { date: body.date })).map(String));
@@ -99,7 +99,7 @@ periodsRouter.get('/:year/:month', async (req, res) => {
 
 const openingsBody = z.object({ rawOpening: openingRecordSchema, productOpening: openingRecordSchema });
 
-periodsRouter.put('/:year/:month/openings', requireSuperadmin, async (req, res) => {
+periodsRouter.put('/:year/:month/openings', requireRole('superadmin', 'director'), async (req, res) => {
   const { year, month } = parse(yearMonthSchema, req.params);
   const body = parse(openingsBody, req.body);
   if (await isMonthLocked(year, month)) throw new AppError('LOCKED', "Bu oy yopilgan. Avval oyni oching").withKey('srv.wh.monthLocked');
