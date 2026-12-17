@@ -7,7 +7,6 @@ import { DecimalInput } from '@/components/common/DecimalInput';
 import { Field } from '@/components/common/Field';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { useT } from '@/i18n/store';
 import { errorMessage } from '@/lib/api';
@@ -16,6 +15,7 @@ import type { ProductDto, SaleDto, SaleInput, SaleMetaDto } from '@/lib/types';
 import { useCreateSale, useUpdateSale } from './api';
 import { LookupField } from './LookupField';
 import { NewProductDialog } from './NewProductDialog';
+import { ProductCombobox } from './ProductCombobox';
 
 type Props = {
   onOpenChange: (open: boolean) => void;
@@ -182,18 +182,13 @@ export function SaleDialog({ onOpenChange, sale, defaultDate, meta }: Props) {
                 return (
                   <div key={line.key} className="grid items-start gap-4 rounded-lg border p-3 sm:grid-cols-[minmax(0,1fr)_7.5rem_10rem_8.5rem]">
                     <Field id={`s-product-${line.key}`} label={t('col.product')} className="min-w-0" error={errors[`product-${line.key}`]}>
-                      <Select value={line.product} onValueChange={(v) => patchLine(line.key, { product: v })}>
-                        <SelectTrigger id={`s-product-${line.key}`} className="h-11 w-full min-w-0 [&>span]:truncate" aria-invalid={Boolean(errors[`product-${line.key}`])}>
-                          <SelectValue placeholder={t('act.choose')} />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {meta.products.map((p) => (
-                            <SelectItem key={p.id} value={p.id}>
-                              {p.name} · {t('wh.perPack', { count: p.perPack })}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
+                      <ProductCombobox
+                        id={`s-product-${line.key}`}
+                        value={line.product}
+                        products={meta.products}
+                        onChange={(id) => patchLine(line.key, { product: id })}
+                        invalid={Boolean(errors[`product-${line.key}`])}
+                      />
                     </Field>
                     <Field id={`s-packs-${line.key}`} label={t('col.packs')} error={errors[`packs-${line.key}`]}>
                       <DecimalInput
