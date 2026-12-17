@@ -4,6 +4,7 @@ import { MonthPicker } from '@/components/common/MonthPicker';
 import { PageHeader } from '@/components/common/PageHeader';
 import { ErrorState, PageSkeleton } from '@/components/common/States';
 import { Badge } from '@/components/ui/badge';
+import { useAuth } from '@/features/auth/useAuth';
 import { useT } from '@/i18n/store';
 import { currentYearMonth, monthLabel } from '@/lib/dates';
 import { useDashboard } from './api';
@@ -18,6 +19,7 @@ import { WarehouseCards } from './WarehouseCards';
 export default function DashboardPage() {
   const t = useT();
   const [ym, setYm] = useState(currentYearMonth);
+  const { user } = useAuth();
   const { data, isLoading, error, refetch, isPlaceholderData } = useDashboard(ym);
 
   return (
@@ -48,7 +50,7 @@ export default function DashboardPage() {
           {data.sales && data.stock && <WarehouseCards sales={data.sales} stock={data.stock} />}
           {data.payroll && <PayrollCards payroll={data.payroll} />}
           <NormsTable norms={data.norms} />
-          {data.sales && data.stock && <InsightsSection ym={ym} />}
+          {data.sales && data.stock && user.role !== 'warehouse' && <InsightsSection ym={ym} />}
         </div>
       )}
     </div>

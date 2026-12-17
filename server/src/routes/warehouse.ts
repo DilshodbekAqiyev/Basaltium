@@ -10,7 +10,7 @@ import { currentUser, requireRole, requireSuperadmin } from '../lib/auth.js';
 import { config } from '../config.js';
 import { currentShift, parseIsoDate } from '../domain/time.js';
 import { ReportLoader, isMonthLocked } from '../services/reports.js';
-import { canSeePay, canSeeWarehouseStats, canWriteProductSales, canWriteWarehouse } from '../services/permissions.js';
+import { canSeeFinishedGoods, canSeePay, canSeeWarehouseStats, canWriteProductSales, canWriteWarehouse } from '../services/permissions.js';
 import { payrollOverview } from '../services/payroll.js';
 import { finishedGoodsStock, stockDateOf } from '../services/stock.js';
 import { salesOverview } from '../services/sales.js';
@@ -217,7 +217,7 @@ reportsRouter.get('/dashboard', async (req, res) => {
   // Started together with the report below so the phone does not wait for them one after another.
   const onDutyQuery = ShiftAssignment.findOne({ date: now.date, shift: now.shift }).lean();
   // The warehouse part is not computed (nor sent) for roles that may not see it.
-  const warehouseQuery = canSeeWarehouseStats(user)
+  const warehouseQuery = canSeeFinishedGoods(user)
     ? Promise.all([finishedGoodsStock(stockDateOf(year, month, now.date)), salesOverview(year, month)])
     : Promise.resolve([null, null] as const);
   // Wages and the monthly fund (core brigades, like every KPI) are worked out only for those who may see them.

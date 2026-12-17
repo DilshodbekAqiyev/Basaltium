@@ -674,6 +674,10 @@ test('director and warehouse manager read every report; only the director edits 
     assert.equal((await viewer.call('GET', '/warehouse?date=2026-09-08')).status, 200);
     assert.equal((await viewer.call('GET', '/periods/2026/9')).status, 200);
     assert.equal((await viewer.call('GET', '/schedule?year=2026&month=9')).status, 200);
+    // The finished-goods stock and the sales sit on both dashboards; the money-heavy insights stay off the warehouse manager's.
+    const dash = await viewer.call<{ sales: unknown; stock: unknown }>('GET', '/dashboard?year=2026&month=9');
+    assert.ok(dash.data.sales && dash.data.stock, 'stock and sales cards');
+    if (viewer === manager) assert.equal((await viewer.call('GET', '/dashboard/insights?year=2026&month=9')).status, 403);
     // ...and nothing can be written, nor can accounts, catalog or settings be changed.
     assert.equal((await viewer.call('PUT', '/shift-reports', { date: '2026-09-08', shift: 'day', brigade: 2, raw_use: {}, product_out: { [productId]: 9 } })).status, 403);
     // The production director saves the daily intake form (see the stock test); the warehouse manager cannot.
@@ -997,7 +1001,7 @@ test('sales: nakladnoys take packs out of the stock, number per month, cancel pu
   assert.equal((await sales.call('GET', '/dashboard/insights?year=2028&month=7')).status, 403);
   assert.equal(dash.data.stock.date, '2028-07-01');
   assert.equal(dash.data.stock.rows.find((r) => r.id === product)?.packs, 20);
-  // Only the superadmin, the production director and the general director see them; the warehouse manager and brigadiers do not.
+  // The superadmin, the production director, the general director and the warehouse manager (who answers for stock and sales) see them.
   assert.equal((await admin.call('POST', '/users', { username: 'bosh-dir', fullName: 'Bosh direktor', password: 'secret12', role: 'ceo' })).status, 201);
   const ceo = await login('bosh-dir');
   type Warehouse = { sales: unknown; stock: unknown };
@@ -1007,7 +1011,7 @@ test('sales: nakladnoys take packs out of the stock, number per month, cancel pu
     return [response.data.sales !== null, response.data.stock !== null];
   };
   assert.deepEqual([await seen(director), await seen(ceo)], [[true, true], [true, true]]);
-  assert.deepEqual(await seen(keeper), [false, false]);
+  assert.deepEqual(await seen(keeper), [true, true]);
   const { stockDateOf } = await import('./services/stock.js');
   assert.deepEqual([stockDateOf(2026, 12, '2026-12-09'), stockDateOf(2026, 11, '2026-12-09'), stockDateOf(2027, 1, '2026-12-09'), stockDateOf(2028, 2, '2030-01-01')], ['2026-12-09', '2026-11-30', '2027-01-01', '2028-02-29']);
   const meta = await sales.call<{ seller: { name: string; address: string }; lookups: Record<string, { value: string; extra: string }[]>; products: { id: string }[] }>('GET', '/sales/meta');

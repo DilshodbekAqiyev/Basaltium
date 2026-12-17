@@ -96,6 +96,11 @@ export function canSeeWarehouseStats(user: Pick<SessionUser, 'role'>): boolean {
   return user.role === 'superadmin' || user.role === 'director' || user.role === 'ceo';
 }
 
+/** The dashboard's stock and sales cards: everyone above plus the warehouse manager, who answers for finished goods and sales. */
+export function canSeeFinishedGoods(user: Pick<SessionUser, 'role'>): boolean {
+  return canSeeWarehouseStats(user) || user.role === 'warehouse';
+}
+
 /** Pay (hourly rates, wages, the monthly fund): the superadmin, the production director and the general director see it; nobody else. */
 export function canSeePay(user: Pick<SessionUser, 'role'>): boolean {
   return user.role === 'superadmin' || user.role === 'director' || user.role === 'ceo';
