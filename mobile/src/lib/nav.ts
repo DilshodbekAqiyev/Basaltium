@@ -23,8 +23,8 @@ export interface NavGroup {
 
 const STAFF: readonly Role[] = ['superadmin', 'brigadier', 'director', 'warehouse'];
 export const EVERYONE: readonly Role[] = [...STAFF, 'ceo'];
-const WAREHOUSE_VIEW: readonly Role[] = ['superadmin', 'director', 'warehouse'];
-const STOCK_VIEW: readonly Role[] = [...WAREHOUSE_VIEW, 'sales'];
+const WAREHOUSE_VIEW: readonly Role[] = ['superadmin', 'director'];
+const STOCK_VIEW: readonly Role[] = [...WAREHOUSE_VIEW, 'warehouse', 'sales'];
 const ADMIN: readonly Role[] = ['superadmin'];
 const SPARES_VIEW: readonly Role[] = ['superadmin', 'director', 'ceo', 'spares'];
 const ATTENDANCE: readonly Role[] = ['superadmin', 'brigadier', 'director', 'ceo', 'hr'];

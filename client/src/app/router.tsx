@@ -27,9 +27,10 @@ const ADMIN = ['superadmin'] as const;
 /** The general director (ceo) only reads the dashboard, shift sheets and monthly report (no schedule, no warehouse). */
 const STAFF = ['superadmin', 'brigadier', 'director', 'warehouse'] as const;
 const REPORT_VIEWERS = [...STAFF, 'ceo'] as const;
-const WAREHOUSE_VIEW = ['superadmin', 'director', 'warehouse'] as const;
-/** Finished-goods stock: the warehouse side plus the sales department. */
-const STOCK_VIEW = [...WAREHOUSE_VIEW, 'sales'] as const;
+/** The raw-material "Ombor" section (receipts, daily form, opening balances): the admin and the production director. */
+const WAREHOUSE_VIEW = ['superadmin', 'director'] as const;
+/** Finished-goods stock and sales: the warehouse manager and the sales department work these. */
+const STOCK_VIEW = [...WAREHOUSE_VIEW, 'warehouse', 'sales'] as const;
 /** Attendance sheet: edited by the brigade's brigadier and the admin, read by the director, the HR head and the general director. */
 const ATTENDANCE = ['superadmin', 'brigadier', 'director', 'ceo', 'hr'] as const;
 /** Internal warehouse (spare parts): kept by its owner and the admin, read by both directors. */

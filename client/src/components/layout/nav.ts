@@ -39,9 +39,10 @@ export interface NavGroup {
 /** Staff who work with shifts, the schedule and the warehouse (the general director only reads reports, see EVERYONE). */
 const STAFF: readonly Role[] = ['superadmin', 'brigadier', 'director', 'warehouse'];
 const EVERYONE: readonly Role[] = [...STAFF, 'ceo'];
-const WAREHOUSE_VIEW: readonly Role[] = ['superadmin', 'director', 'warehouse'];
-/** Finished-goods stock: the warehouse side plus the sales department. */
-const STOCK_VIEW: readonly Role[] = [...WAREHOUSE_VIEW, 'sales'];
+/** The raw-material "Ombor" section (receipts, daily form, opening balances): the admin and the production director. */
+const WAREHOUSE_VIEW: readonly Role[] = ['superadmin', 'director'];
+/** Finished-goods stock and sales: the warehouse manager and the sales department work these. */
+const STOCK_VIEW: readonly Role[] = [...WAREHOUSE_VIEW, 'warehouse', 'sales'];
 const ADMIN: readonly Role[] = ['superadmin'];
 /** Internal warehouse (spare parts): its owner and the admin work it, both directors read it. */
 const SPARES_VIEW: readonly Role[] = ['superadmin', 'director', 'ceo', 'spares'];
