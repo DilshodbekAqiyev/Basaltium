@@ -12,6 +12,7 @@ import { useT } from '@/i18n/store';
 import { errorMessage } from '@/lib/api';
 import { formatNumber, parseDecimal, toInputString } from '@/lib/format';
 import type { ProductDto, SaleDto, SaleInput, SaleMetaDto } from '@/lib/types';
+import { useWarehouseStock } from '@/features/warehouse/api';
 import { useCreateSale, useUpdateSale } from './api';
 import { LookupField } from './LookupField';
 import { NewProductDialog } from './NewProductDialog';
@@ -70,6 +71,14 @@ export function SaleDialog({ onOpenChange, sale, defaultDate, meta }: Props) {
   const create = useCreateSale();
   const update = useUpdateSale();
   const pending = create.isPending || update.isPending;
+
+  // Only grades with finished goods in stock on the nakladnoy's date are offered. A grade this nakladnoy already
+  // carries (its packs are released on edit) and the one a line currently holds stay selectable. While the stock
+  // loads, or if it fails, the whole list shows: the server still refuses an oversold line.
+  const stock = useWarehouseStock(date);
+  const inStock = new Set(stock.data?.rows.filter((r) => r.balance > 0).map((r) => r.id));
+  const ownProducts = new Set(sale?.lines.map((l) => l.product));
+  const sellableFor = (current: string) => (stock.data ? meta.products.filter((p) => inStock.has(p.id) || ownProducts.has(p.id) || p.id === current) : meta.products);
 
   const productById = new Map(meta.products.map((p) => [p.id, p]));
   const lookups = meta.lookups;
@@ -185,7 +194,7 @@ export function SaleDialog({ onOpenChange, sale, defaultDate, meta }: Props) {
                       <ProductCombobox
                         id={`s-product-${line.key}`}
                         value={line.product}
-                        products={meta.products}
+                        products={sellableFor(line.product)}
                         onChange={(id) => patchLine(line.key, { product: id })}
                         invalid={Boolean(errors[`product-${line.key}`])}
                       />
