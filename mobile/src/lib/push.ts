@@ -7,7 +7,9 @@ import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 import { api } from './api';
 
-const CHANNEL_ID = 'default';
+// A new channel id: Android never lets an app raise the importance of a channel it already created, and the first build
+// made `default` without a sound, which Android shows silently with no pop-up.
+const CHANNEL_ID = 'alerts';
 
 if (Platform.OS !== 'web') {
   // A notice that arrives while the app is open is shown like any other.
@@ -23,7 +25,14 @@ export async function registerForPush(): Promise<void> {
   if (Platform.OS === 'web' || !Device.isDevice) return;
   try {
     if (Platform.OS === 'android') {
-      await Notifications.setNotificationChannelAsync(CHANNEL_ID, { name: 'Basaltium', importance: Notifications.AndroidImportance.HIGH });
+      await Notifications.setNotificationChannelAsync(CHANNEL_ID, {
+        name: 'Basaltium',
+        importance: Notifications.AndroidImportance.MAX,
+        sound: 'default',
+        enableVibrate: true,
+        vibrationPattern: [0, 250, 250, 250],
+        lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
+      });
     }
     const known = await Notifications.getPermissionsAsync();
     const permission = known.granted ? known : await Notifications.requestPermissionsAsync();

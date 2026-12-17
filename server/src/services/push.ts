@@ -36,7 +36,7 @@ export async function pushToUsers(userIds: readonly string[], title: string, bod
       const res = await fetch(EXPO_PUSH_URL, {
         method: 'POST',
         headers: { 'content-type': 'application/json', accept: 'application/json' },
-        body: JSON.stringify(batch.map((to) => ({ to, title, body, sound: 'default', channelId: 'default' }))),
+        body: JSON.stringify(batch.map((to) => ({ to, title, body, sound: 'default', priority: 'high', channelId: 'alerts' }))),
         signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       });
       const tickets = ((await res.json()) as { data?: ExpoTicket[] }).data ?? [];
