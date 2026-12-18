@@ -21,6 +21,10 @@ import { notificationsRouter } from './routes/notifications.js';
 import { shiftApprovalsRouter } from './routes/shiftApprovals.js';
 import { featuresRouter } from './routes/features.js';
 import { alertsRouter } from './routes/alerts.js';
+import { planRouter } from './routes/plan.js';
+import { downtimeRouter } from './routes/downtime.js';
+import { scrapRouter } from './routes/scrap.js';
+import { debtsRouter } from './routes/debts.js';
 import { checkLateShiftsSoon } from './services/lateShift.js';
 
 const MUTATING = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
@@ -97,6 +101,10 @@ export function createApp(): express.Express {
   api.use('/shift-approvals', shiftApprovalsRouter);
   api.use('/features', featuresRouter);
   api.use('/alerts', alertsRouter);
+  api.use('/plan', planRouter);
+  api.use('/downtime', downtimeRouter);
+  api.use('/scrap', scrapRouter);
+  api.use('/debts', debtsRouter);
   api.use('/periods', periodsRouter);
   api.use('/audit', auditRouter);
   api.use('/notifications', requirePerm('notifications', 'read'), notificationsRouter);

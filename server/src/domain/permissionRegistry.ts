@@ -57,6 +57,10 @@ export const PERMISSIONS: readonly PermissionDef[] = [
   { key: 'report', group: 'production', label: l('Oylik hisobot', 'Месячный отчёт', 'Monthly report'), actions: ['read'], defaults: { brigadier: R, director: R, warehouse: R, ceo: R } },
   { key: 'schedule', group: 'production', label: l('Smena jadvali', 'График смен', 'Shift schedule'), actions: ['create', 'read', 'update'], defaults: { brigadier: R, director: 'cru', warehouse: R } },
 
+  { key: 'plan', group: 'production', label: l('Ishlab chiqarish rejasi (sahifa va bosh sahifadagi karta)', 'План производства (страница и карточка на главной)', 'Production plan (page and dashboard card)'), actions: ['read', 'update'], defaults: { director: 'ru', ceo: R } },
+  { key: 'downtime', group: 'production', label: l("To'xtab qolish (downtime) hisobi", 'Учёт простоев', 'Downtime log'), actions: ['create', 'read', 'delete'], defaults: { brigadier: 'cr', director: 'crd', ceo: R } },
+  { key: 'scrap', group: 'production', label: l('Brak hisobi', 'Учёт брака', 'Scrap log'), actions: ['create', 'read', 'delete'], defaults: { brigadier: 'cr', director: 'crd', ceo: R, warehouse: R } },
+
   { key: 'attendance', group: 'people', label: l('Tabel (davomat)', 'Табель', 'Attendance sheet'), actions: ['create', 'read', 'update'], defaults: { brigadier: 'cru', director: R, ceo: R, hr: R } },
   { key: 'pay', group: 'people', label: l("Ish haqi (stavka, qo'shimcha soat, fond)", 'Зарплата (ставки, доп. часы, фонд)', 'Pay (rates, extra hours, fund)'), actions: ['read', 'update'], defaults: { director: 'ru', ceo: R } },
 
@@ -69,6 +73,8 @@ export const PERMISSIONS: readonly PermissionDef[] = [
   { key: 'stock', group: 'warehouse', label: l("Tayyor mahsulot qoldig'i", 'Остаток готовой продукции', 'Finished-goods stock'), actions: ['read'], defaults: { director: R, warehouse: R, sales: R } },
 
   { key: 'sales', group: 'sales', label: l('Sotuv (nakladnoylar)', 'Продажи (накладные)', 'Sales (waybills)'), actions: ['create', 'read', 'update', 'delete'], defaults: { director: R, warehouse: 'cru', sales: 'cru' } },
+
+  { key: 'debts', group: 'sales', label: l("Mijozlar qarzdorligi (to'lovlar)", 'Задолженность клиентов (платежи)', 'Customer debts (payments)'), actions: ['create', 'read', 'delete'], defaults: { director: R, ceo: R, sales: 'crd' } },
 
   { key: 'spares', group: 'spares', label: l('Ichki ombor (ehtiyot qismlar)', 'Внутренний склад (запчасти)', 'Internal warehouse (spare parts)'), actions: ['create', 'read', 'update', 'delete'], defaults: { director: R, ceo: R, spares: CRUD } },
 

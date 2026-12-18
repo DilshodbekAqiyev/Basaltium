@@ -4,6 +4,9 @@ import { RequireAuth, RequirePerm, RequireCommonAccess } from './guards';
 import {
   AttendancePage,
   ApprovalsPage,
+  DebtsPage,
+  DowntimePage,
+  ScrapPage,
   AuditPage,
   CatalogPage,
   DashboardPage,
@@ -75,6 +78,18 @@ export const router = createBrowserRouter([
       {
         element: <RequirePerm perm="shiftApproval" />,
         children: [{ path: 'approvals', element: <ApprovalsPage /> }],
+      },
+      {
+        element: <RequirePerm perm="downtime" />,
+        children: [{ path: 'downtime', element: <DowntimePage /> }],
+      },
+      {
+        element: <RequirePerm perm="scrap" />,
+        children: [{ path: 'scrap', element: <ScrapPage /> }],
+      },
+      {
+        element: <RequirePerm perm="debts" />,
+        children: [{ path: 'debts', element: <DebtsPage /> }],
       },
       {
         element: <RequirePerm perm="spares" />,

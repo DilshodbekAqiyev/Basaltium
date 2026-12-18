@@ -34,6 +34,10 @@ const ENTITY_LABEL: Record<string, string> = {
   shift_approval: 'Smena hisobotini tasdiqlash',
   features: 'Tizim funksiyalari',
   alerts: 'Ogohlantirish sozlamalari',
+  plan: 'Ishlab chiqarish rejasi',
+  downtime: "To'xtab qolish",
+  scrap: 'Brak',
+  debts: "Mijoz to'lovi",
 };
 
 const ACTION_LABEL: Record<string, string> = {

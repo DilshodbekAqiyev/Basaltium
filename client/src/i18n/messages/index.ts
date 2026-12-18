@@ -1,4 +1,5 @@
 import { alerts } from './alerts';
+import { operations } from './operations';
 import { approvals } from './approvals';
 import { common } from './common';
 import { toCyrillic } from '../translit';
@@ -23,7 +24,7 @@ import { warehouse } from './warehouse';
 export { LANGUAGES, type Language };
 
 /** Every area of the app's texts; a new area is added here and nowhere else. */
-const areas = [common, layout, dashboard, shift, report, warehouse, sales, spares, attendance, users, permissions, settings, catalog, serverErrors, insights, translations, approvals, alerts] as const;
+const areas = [common, layout, dashboard, shift, report, warehouse, sales, spares, attendance, users, permissions, settings, catalog, serverErrors, insights, translations, approvals, alerts, operations] as const;
 
 type AreaKeys<A> = A extends { uz: infer U } ? keyof U : never;
 export type MessageKey = AreaKeys<(typeof areas)[number]>;

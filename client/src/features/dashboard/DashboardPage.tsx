@@ -14,6 +14,7 @@ import { InsightsSection } from './insights/InsightsSection';
 import { KpiCards } from './KpiCards';
 import { NormsTable } from './NormsTable';
 import { PayrollCards } from './PayrollCards';
+import { PlanCard } from './PlanCard';
 import { WarehouseCards } from './WarehouseCards';
 
 export default function DashboardPage() {
@@ -43,6 +44,7 @@ export default function DashboardPage() {
       {data && (
         <div className={isPlaceholderData ? 'space-y-4 opacity-60 transition-opacity' : 'space-y-4 transition-opacity'}>
           <KpiCards data={data} />
+          <PlanCard year={ym.year} month={ym.month} />
           <div className="grid gap-4 xl:grid-cols-[1fr_1.4fr]">
             <BrigadeComparison brigades={data.brigades} extraBrigades={data.extraBrigades ?? []} />
             <DailyProduction daily={data.daily} />
