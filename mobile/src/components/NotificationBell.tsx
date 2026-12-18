@@ -15,8 +15,8 @@ const MAX_BADGE = 99;
 export function NotificationBell() {
   const t = useT();
   const palette = usePalette();
-  const { user } = useAuth();
-  const isAdmin = user.role === 'superadmin';
+  const { can } = useAuth();
+  const isAdmin = can('notifications', 'read');
   const unread = useNotifications(isAdmin).data?.unread ?? 0;
   useEffect(() => {
     if (isAdmin) void registerForPush();

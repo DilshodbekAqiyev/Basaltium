@@ -9,14 +9,14 @@ import { useT } from '@/i18n/store';
 import { currentYearMonth } from '@/lib/dates';
 import { formatNumber } from '@/lib/format';
 import { SHIFT_SHORT } from '@/lib/labels';
-import { DASHBOARD_ROLES } from '@/lib/nav';
+import { canOpenDashboard } from '@/lib/nav';
 import { radius, space, usePalette } from '@/lib/theme';
 
 /** Home: the month's production figures for the roles that read them; the others land on their own sections. */
 export default function HomeScreen() {
   const { user } = useAuth();
   const sandboxed = useIsSandboxed(user);
-  if (!DASHBOARD_ROLES.includes(user.role) || sandboxed) return <Redirect href="/menu" />;
+  if (!canOpenDashboard(user) || sandboxed) return <Redirect href="/menu" />;
   return <Dashboard />;
 }
 

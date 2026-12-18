@@ -30,9 +30,10 @@ const FILES = [
   'features/settings/codeLetter.ts',
   'features/warehouse/receiptsApi.ts',
   'features/monthly-report/hideBrigades.ts',
+  'features/permissions/grants.ts',
   ...[
     'attendance', 'audit', 'auth', 'catalog', 'dashboard', 'monthly-report', 'notifications', 'sales', 'schedule', 'settings',
-    'shift-entry', 'spares', 'users', 'warehouse',
+    'permissions', 'shift-entry', 'spares', 'users', 'warehouse',
   ].map((feature) => `features/${feature}/api.ts`),
   ...readdirSync(join(client, 'i18n', 'messages')).map((file) => `i18n/messages/${file}`),
 ];

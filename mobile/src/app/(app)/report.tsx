@@ -19,7 +19,7 @@ const ALL = 0;
 /** The month's report. Phones get one card per item with its month figures instead of the day-by-day grid (that stays in the Excel file). */
 export default function MonthlyReportScreen() {
   const t = useT();
-  const { isSuperadmin } = useAuth();
+  const { can } = useAuth();
   const [ym, setYm] = useState(currentYearMonth);
   const [tab, setTab] = useState<'raw' | 'product'>('raw');
   const [brigade, setBrigade] = useState(ALL);
@@ -75,7 +75,7 @@ export default function MonthlyReportScreen() {
       </View>
       <View style={{ flexDirection: 'row', gap: 12 }}>
         <Button kind="secondary" icon="download-outline" label={t('sheet.excel')} onPress={() => void exportExcel()} loading={exporting} disabled={!data} style={{ flex: 1 }} />
-        {isSuperadmin && period.data ? <Button kind={locked ? 'secondary' : 'primary'} icon={locked ? 'lock-open-outline' : 'lock-closed-outline'} label={locked ? t('lock.openButton') : t('lock.closeButton')} onPress={toggleLock} loading={lock.isPending} style={{ flex: 1 }} /> : null}
+        {can('periodLock', 'update') && period.data ? <Button kind={locked ? 'secondary' : 'primary'} icon={locked ? 'lock-open-outline' : 'lock-closed-outline'} label={locked ? t('lock.openButton') : t('lock.closeButton')} onPress={toggleLock} loading={lock.isPending} style={{ flex: 1 }} /> : null}
       </View>
 
       {report.isPending ? <Loading /> : null}

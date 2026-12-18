@@ -11,8 +11,8 @@ import { usePalette } from '@/lib/theme';
 export default function NotificationsScreen() {
   const t = useT();
   const palette = usePalette();
-  const { user } = useAuth();
-  const notifications = useNotifications(user.role === 'superadmin');
+  const { can } = useAuth();
+  const notifications = useNotifications(can('notifications', 'read'));
   const markRead = useMarkNotificationsRead();
   const items = notifications.data?.items ?? [];
   const unread = notifications.data?.unread ?? 0;

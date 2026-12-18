@@ -24,7 +24,7 @@ type DialogState = { sale: SaleDto | null } | null;
 export default function SalesScreen() {
   const t = useT();
   const palette = usePalette();
-  const { canEditSales, isSuperadmin } = useAuth();
+  const { can, canEditSales } = useAuth();
   const [ym, setYm] = useState(currentYearMonth);
   const [dialog, setDialog] = useState<DialogState>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -170,7 +170,7 @@ export default function SalesScreen() {
               <IconAction icon="paper-plane-outline" label={t('sale.telegramAria')} onPress={() => sendTelegram(sale)} busy={busyId === sale.id} />
               {canWrite && !cancelled ? <IconAction icon="create-outline" label={t('sale.dlg.titleEdit', { number: sale.number })} onPress={() => setDialog({ sale })} /> : null}
               {canWrite && !cancelled ? <IconAction icon="close-circle-outline" label={t('sale.cancelTitle')} tone="danger" onPress={() => askCancel(sale)} /> : null}
-              {isSuperadmin && !data?.locked ? <IconAction icon="trash-outline" label={t('sale.deleteAria')} tone="danger" onPress={() => askDelete(sale)} /> : null}
+              {can('sales', 'delete') && !data?.locked ? <IconAction icon="trash-outline" label={t('sale.deleteAria')} tone="danger" onPress={() => askDelete(sale)} /> : null}
             </View>
           </Card>
         );

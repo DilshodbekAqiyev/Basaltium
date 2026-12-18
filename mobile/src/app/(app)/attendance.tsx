@@ -23,10 +23,10 @@ const CUSTOM = '__custom__';
 /** Tabel: who came, who did not, who is on leave. Day view marks workers one by one, month view sums them up. */
 export default function AttendanceScreen() {
   const t = useT();
-  const { user } = useAuth();
+  const { user, can } = useAuth();
   const ownBrigade = user.role === 'brigadier' ? user.brigade : null;
   // Known from the role before the sheet loads (a brigadier only ever sees the own brigade); the server decides anyway.
-  const roleCanEdit = user.role === 'superadmin' || user.role === 'brigadier';
+  const roleCanEdit = can('attendance', 'update');
   const [date, setDate] = useState(todayYmd);
   const [view, setView] = useState<View2>(roleCanEdit ? 'day' : 'month');
   const [picked, setPicked] = useState<number>(user.brigade ?? 1);

@@ -275,16 +275,16 @@ function DailyForm({ day, raws, products, rawHeader, productHeader, header, onRe
   };
   const form = useServerForm(day, groups);
   const save = useSaveWarehouseDay();
-  const { isSuperadmin, canEditWarehouse } = useAuth();
+  const { can, canEditWarehouse } = useAuth();
   const readOnly = day.locked || !canEditWarehouse;
   // The sales column stays the superadmin's: the warehouse manager's save leaves it alone (the server ignores it too).
-  const salesReadOnly = readOnly || !isSuperadmin;
+  const salesReadOnly = readOnly || !can('warehouse.productSales', 'update');
   const isDirty = !readOnly && form.isDirty;
   const soldPacks = productIds.reduce((acc, id) => acc + numericValue(form.values.sale, id), 0);
 
   const submit = () =>
     save.mutate(
-      { date: day.date, raw_in: buildPatch(form.values.raw, rawIds), product_sale: isSuperadmin ? buildPatch(form.values.sale, productIds) : {} },
+      { date: day.date, raw_in: buildPatch(form.values.raw, rawIds), product_sale: can('warehouse.productSales', 'update') ? buildPatch(form.values.sale, productIds) : {} },
       { onSuccess: () => toast.success(t('wh.daily.saved')), onError: (e) => toast.error(errorMessage(e)) },
     );
 
@@ -364,8 +364,8 @@ function OpeningsForm({ ym, onYmChange, period, raws, products, onRefresh }: { y
   };
   const form = useServerForm(period, groups);
   const save = useSaveOpenings();
-  const { isSuperadmin } = useAuth();
-  const readOnly = period.locked || !isSuperadmin;
+  const { can } = useAuth();
+  const readOnly = period.locked || !can('openings', 'update');
   const isDirty = !readOnly && form.isDirty;
 
   const submit = () =>

@@ -135,6 +135,49 @@ export interface UserDto {
   active: boolean;
   lastLoginAt: string | null;
   createdAt: string;
+  /** What the person may do (role grid plus own overrides); present on the signed-in user. */
+  permissions?: Grants;
+}
+
+export type PermAction = 'create' | 'read' | 'update' | 'delete';
+export const PERM_ACTIONS: readonly PermAction[] = ['create', 'read', 'update', 'delete'];
+/** Allowed actions per permission key. */
+export type Grants = Record<string, readonly PermAction[]>;
+
+export interface PermLabel {
+  uz: string;
+  ru: string;
+  en: string;
+}
+
+export interface PermissionDef {
+  key: string;
+  group: string;
+  label: PermLabel;
+  actions: readonly PermAction[];
+  defaults: Partial<Record<Role, string>>;
+}
+
+export interface PermissionGroupDto {
+  id: string;
+  label: PermLabel;
+}
+
+export interface PermissionUserRow {
+  id: string;
+  username: string;
+  fullName: string;
+  role: Role;
+  active: boolean;
+  overrides: Record<string, PermAction[]>;
+  effective: Grants;
+}
+
+export interface PermissionGridDto {
+  groups: PermissionGroupDto[];
+  permissions: PermissionDef[];
+  roles: { role: Role; grants: Grants; customized: boolean }[];
+  users: PermissionUserRow[];
 }
 
 export interface RawMaterialDto {
