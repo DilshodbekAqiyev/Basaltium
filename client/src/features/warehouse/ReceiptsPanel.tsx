@@ -144,7 +144,7 @@ export function ReceiptsPanel({ canEdit }: { canEdit: boolean }) {
           </Select>
         </div>
         <Tabs value={view} onValueChange={(v) => setView(v as View)}>
-          <TabsList className="h-auto flex-wrap">
+          <TabsList className="grid w-full grid-cols-2 sm:inline-flex sm:w-fit group-data-horizontal/tabs:h-auto">
             {(Object.keys(VIEW_LABELS) as View[]).map((v) => (
               <TabsTrigger key={v} value={v} className="px-3">
                 {t(VIEW_LABELS[v])}

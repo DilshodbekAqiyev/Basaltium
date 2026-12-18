@@ -143,7 +143,7 @@ export default function WarehousePage() {
     <div>
       <PageHeader title={t('wh.title')} description={t('wh.description')} />
       <Tabs value={tab} onValueChange={setTab}>
-        <TabsList className="mb-4 group-data-horizontal/tabs:h-11">
+        <TabsList className="mb-4 max-w-full flex-wrap group-data-horizontal/tabs:h-auto group-data-horizontal/tabs:min-h-11">
           <TabsTrigger value="receipts" className="px-4">
             {t('wh.tabReceipts')}
           </TabsTrigger>
