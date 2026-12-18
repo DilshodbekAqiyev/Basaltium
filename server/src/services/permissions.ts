@@ -1,11 +1,17 @@
-// Who may write which entries. Pure function: the route gathers facts, this decides.
+// Who may write which entries. Pure functions: the route gathers facts, this decides. What a person may do at all
+// comes from the permission grid (domain/permissionRegistry.ts, editable by the admin); what stays here are the
+// rules that depend on the entry itself (the brigade, the shift, a locked month).
 import type { SessionUser } from '../lib/auth.js';
 import { isCoreBrigade, type BrigadeNumber } from '../domain/types.js';
+import { can, type PermAction } from '../domain/permissionRegistry.js';
 import type { MessageParams } from '../lib/http.js';
 import { isShiftAfter, type ShiftRef } from '../domain/time.js';
 
+type Person = Pick<SessionUser, 'role' | 'perms'>;
+type BrigadePerson = Pick<SessionUser, 'role' | 'perms' | 'brigade'>;
+
 export interface ShiftWriteFacts {
-  user: Pick<SessionUser, 'role' | 'brigade'>;
+  user: BrigadePerson;
   target: ShiftRef & { brigade: BrigadeNumber };
   scheduledBrigade: BrigadeNumber | null;
   monthLocked: boolean;
@@ -22,11 +28,16 @@ export interface Decision {
 
 const allow: Decision = { allowed: true, reason: null };
 const deny = (reason: string, reasonKey: string, reasonParams?: MessageParams): Decision => ({ allowed: false, reason, reasonKey, reasonParams });
+const monthLocked = (): Decision => deny("Bu oy yopilgan. O'zgartirish uchun superadmin oyni ochishi kerak", 'srv.perm.monthLocked');
+
+/** A brigadier is tied to the own brigade; any other role holding the permission writes every brigade's entries. */
+const isBrigadeBound = (user: Pick<SessionUser, 'role'>): boolean => user.role === 'brigadier';
 
 export function canWriteShift(f: ShiftWriteFacts): Decision {
-  if (f.monthLocked) return deny("Bu oy yopilgan. O'zgartirish uchun superadmin oyni ochishi kerak", 'srv.perm.monthLocked');
+  if (f.monthLocked) return monthLocked();
   if (f.user.role === 'superadmin') return allow;
-  if (f.user.role !== 'brigadier') return deny("Sizda faqat ko'rish huquqi bor", 'srv.perm.viewOnly');
+  if (!can(f.user, 'shifts', 'update')) return deny("Sizda faqat ko'rish huquqi bor", 'srv.perm.viewOnly');
+  if (!isBrigadeBound(f.user)) return allow;
   if (f.user.brigade === null) return deny('Sizga brigada biriktirilmagan', 'srv.perm.noBrigade');
   if (f.user.brigade !== f.target.brigade) return deny("Boshqa brigadaning ma'lumotlarini o'zgartira olmaysiz", 'srv.perm.otherBrigadeEdit');
   if (isShiftAfter(f.target, f.now)) return deny("Hali boshlanmagan smena uchun ma'lumot kiritib bo'lmaydi", 'srv.perm.shiftNotStarted');
@@ -43,79 +54,67 @@ export function canWriteShift(f: ShiftWriteFacts): Decision {
  * shifts, and nobody else but the superadmin sees them.
  */
 export function canReadShift(user: Pick<SessionUser, 'role' | 'brigade'>, brigade: BrigadeNumber, open: ReadonlySet<number>): boolean {
-  // The superadmin and the read-only viewers (director, warehouse manager) see every brigade.
+  // Everyone but a brigadier sees every brigade (the route guard already checked they may read shifts at all).
   if (user.role !== 'brigadier' || user.brigade === brigade) return true;
   return open.has(user.brigade ?? 0) && open.has(brigade);
 }
 
-/**
- * Attendance sheet (табел): the superadmin, the production director, the HR head and the general director read
- * every brigade; a brigadier reads only the own brigade.
- */
-export function canReadAttendance(user: Pick<SessionUser, 'role' | 'brigade'>, brigade: BrigadeNumber): boolean {
-  if (user.role === 'brigadier') return user.brigade === brigade;
-  return user.role === 'superadmin' || user.role === 'director' || user.role === 'hr' || user.role === 'ceo';
+/** Attendance sheet (табел): a brigadier reads only the own brigade; anyone else holding the permission reads every brigade. */
+export function canReadAttendance(user: BrigadePerson, brigade: BrigadeNumber): boolean {
+  if (!can(user, 'attendance', 'read')) return false;
+  return !isBrigadeBound(user) || user.brigade === brigade;
 }
 
-/** Only the superadmin and the brigade's own brigadier write the sheet. */
-export function canWriteAttendance(user: Pick<SessionUser, 'role' | 'brigade'>, brigade: BrigadeNumber): Decision {
+/** Writes to the sheet: whoever holds the permission; a brigadier only for the own brigade. */
+export function canWriteAttendance(user: BrigadePerson, brigade: BrigadeNumber): Decision {
   if (user.role === 'superadmin') return allow;
-  if (user.role !== 'brigadier') return deny("Tabelni faqat brigadir va admin o'zgartiradi", 'srv.perm.attendanceRole');
-  if (user.brigade !== brigade) return deny("Boshqa brigadaning tabelini o'zgartira olmaysiz", 'srv.perm.attendanceOther');
+  if (!can(user, 'attendance', 'update')) return deny("Tabelni faqat brigadir va admin o'zgartiradi", 'srv.perm.attendanceRole');
+  if (isBrigadeBound(user) && user.brigade !== brigade) return deny("Boshqa brigadaning tabelini o'zgartira olmaysiz", 'srv.perm.attendanceOther');
   return allow;
 }
 
-/** Raw-material receipts (the intake ledger): the superadmin and the production director. The warehouse manager only reads them. */
-export function canWriteReceipts(user: Pick<SessionUser, 'role'>, monthLocked: boolean): Decision {
-  if (monthLocked) return deny("Bu oy yopilgan. O'zgartirish uchun superadmin oyni ochishi kerak", 'srv.perm.monthLocked');
-  if (user.role !== 'superadmin' && user.role !== 'director') {
-    return deny("Xom ashyo kirimini faqat admin va ishlab chiqarish direktori kiritadi", 'srv.perm.receiptsRole');
-  }
+/** Raw-material receipts (the intake ledger); `action` is what the request does. */
+export function canWriteReceipts(user: Person, locked: boolean, action: Exclude<PermAction, 'read'> = 'create'): Decision {
+  if (locked) return monthLocked();
+  if (!can(user, 'receipts', action)) return deny("Xom ashyo kirimini faqat admin va ishlab chiqarish direktori kiritadi", 'srv.perm.receiptsRole');
   return allow;
 }
 
-/** The daily warehouse form (raw-material intake): the superadmin and the production director (who only ever writes the intake, see below). */
-export function canWriteWarehouse(user: Pick<SessionUser, 'role'>, monthLocked: boolean): Decision {
-  if (monthLocked) return deny("Bu oy yopilgan. O'zgartirish uchun superadmin oyni ochishi kerak", 'srv.perm.monthLocked');
-  if (user.role !== 'superadmin' && user.role !== 'director') return deny("Ombor ma'lumotlarini faqat superadmin va ishlab chiqarish direktori kiritadi", 'srv.perm.warehouseRole');
+/** The daily warehouse form (raw-material intake). */
+export function canWriteWarehouse(user: Person, locked: boolean): Decision {
+  if (locked) return monthLocked();
+  if (!can(user, 'warehouse', 'update')) return deny("Ombor ma'lumotlarini faqat superadmin va ishlab chiqarish direktori kiritadi", 'srv.perm.warehouseRole');
   return allow;
 }
 
-/** Finished-goods sales (СОТУВ) of the daily form stay with the superadmin: the director's save leaves them untouched. */
-export function canWriteProductSales(user: Pick<SessionUser, 'role'>): boolean {
-  return user.role === 'superadmin';
+/** Finished-goods sales (СОТУВ) column of the daily form: a save without this permission leaves it untouched. */
+export function canWriteProductSales(user: Person): boolean {
+  return can(user, 'warehouse.productSales', 'update');
 }
 
-/** The internal warehouse (spare parts) is entered and edited by its owner and the superadmin; the directors only read it. */
-export function canWriteSpares(user: Pick<SessionUser, 'role'>): boolean {
-  return user.role === 'superadmin' || user.role === 'spares';
+/** The dashboard's insights (extra statistics, with money). */
+export function canSeeWarehouseStats(user: Person): boolean {
+  return can(user, 'dashboard.insights', 'read');
 }
 
-/** The dashboard's warehouse part (stock and sales figures, with money) is for the superadmin, the production director and the general director. */
-export function canSeeWarehouseStats(user: Pick<SessionUser, 'role'>): boolean {
-  return user.role === 'superadmin' || user.role === 'director' || user.role === 'ceo';
+/** The dashboard's stock and sales cards. */
+export function canSeeFinishedGoods(user: Person): boolean {
+  return can(user, 'dashboard.finished', 'read');
 }
 
-/** The dashboard's stock and sales cards: everyone above plus the warehouse manager, who answers for finished goods and sales. */
-export function canSeeFinishedGoods(user: Pick<SessionUser, 'role'>): boolean {
-  return canSeeWarehouseStats(user) || user.role === 'warehouse';
+/** Pay (hourly rates, wages, the monthly fund). */
+export function canSeePay(user: Person): boolean {
+  return can(user, 'pay', 'read');
 }
 
-/** Pay (hourly rates, wages, the monthly fund): the superadmin, the production director and the general director see it; nobody else. */
-export function canSeePay(user: Pick<SessionUser, 'role'>): boolean {
-  return user.role === 'superadmin' || user.role === 'director' || user.role === 'ceo';
+/** Hourly rates and overtime hours are typed in by whoever holds the update permission on pay. */
+export function canEditPay(user: Person): boolean {
+  return can(user, 'pay', 'update');
 }
 
-/** Hourly rates and overtime hours are typed in by the superadmin and the production director (the general director only reads). */
-export function canEditPay(user: Pick<SessionUser, 'role'>): boolean {
-  return user.role === 'superadmin' || user.role === 'director';
-}
-
-/** Sales (nakladnoy): the superadmin, the warehouse manager and the sales department record, edit and cancel them. */
-export function canWriteSales(user: Pick<SessionUser, 'role'>, monthLocked: boolean): Decision {
-  if (monthLocked) return deny("Bu oy yopilgan. O'zgartirish uchun superadmin oyni ochishi kerak", 'srv.perm.monthLocked');
-  if (user.role !== 'superadmin' && user.role !== 'warehouse' && user.role !== 'sales') {
-    return deny("Sotuvni faqat admin, ombor mudiri va sotuv bo'limi kiritadi", 'srv.perm.salesRole');
-  }
+/** Sales (nakladnoy): `action` is what the request does (record, edit or cancel, delete). */
+export function canWriteSales(user: Person, locked: boolean, action: Exclude<PermAction, 'read'> = 'create'): Decision {
+  if (locked) return monthLocked();
+  if (!can(user, 'sales', action)) return deny("Sotuvni faqat admin, ombor mudiri va sotuv bo'limi kiritadi", 'srv.perm.salesRole');
   return allow;
 }

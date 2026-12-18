@@ -1,6 +1,6 @@
 import { createBrowserRouter, Navigate } from 'react-router-dom';
 import { AppLayout } from '@/components/layout/AppLayout';
-import { RequireAuth, RequireRole, RequireCommonAccess } from './guards';
+import { RequireAuth, RequirePerm, RequireCommonAccess } from './guards';
 import {
   AttendancePage,
   AuditPage,
@@ -9,6 +9,7 @@ import {
   LoginPage,
   MonthlyReportPage,
   NormsPage,
+  PermissionsPage,
   ProfilePage,
   SalesPage,
   SchedulePage,
@@ -23,19 +24,6 @@ import {
 } from './pages';
 import { RouteError } from './RouteError';
 
-const ADMIN = ['superadmin'] as const;
-/** The general director (ceo) only reads the dashboard, shift sheets and monthly report (no schedule, no warehouse). */
-const STAFF = ['superadmin', 'brigadier', 'director', 'warehouse'] as const;
-const REPORT_VIEWERS = [...STAFF, 'ceo'] as const;
-/** The raw-material "Ombor" section (receipts, daily form, opening balances): the admin and the production director. */
-const WAREHOUSE_VIEW = ['superadmin', 'director'] as const;
-/** Finished-goods stock and sales: the warehouse manager and the sales department work these. */
-const STOCK_VIEW = [...WAREHOUSE_VIEW, 'warehouse', 'sales'] as const;
-/** Attendance sheet: edited by the brigade's brigadier and the admin, read by the director, the HR head and the general director. */
-const ATTENDANCE = ['superadmin', 'brigadier', 'director', 'ceo', 'hr'] as const;
-/** Internal warehouse (spare parts): kept by its owner and the admin, read by both directors. */
-const SPARES_VIEW = ['superadmin', 'director', 'ceo', 'spares'] as const;
-
 export const router = createBrowserRouter([
   { path: '/login', element: <LoginPage />, errorElement: <RouteError /> },
   {
@@ -48,54 +36,72 @@ export const router = createBrowserRouter([
     errorElement: <RouteError />,
     children: [
       {
-        element: <RequireCommonAccess />,
+        element: <RequireCommonAccess perm="dashboard" />,
         children: [{ index: true, element: <DashboardPage /> }],
       },
       {
-        element: <RequireRole roles={REPORT_VIEWERS} />,
+        element: <RequirePerm perm="shifts" />,
         children: [
           { path: 'shift', element: <ShiftEntryPage /> },
           { path: 'shifts', element: <ShiftHistoryPage /> },
           {
-            element: <RequireCommonAccess />,
+            element: <RequireCommonAccess perm="report" />,
             children: [{ path: 'report', element: <MonthlyReportPage /> }],
           },
         ],
       },
       {
-        element: <RequireRole roles={STAFF} />,
+        element: <RequirePerm perm="schedule" />,
         children: [{ path: 'schedule', element: <SchedulePage /> }],
       },
       {
-        element: <RequireRole roles={ATTENDANCE} />,
+        element: <RequirePerm perm="attendance" />,
         children: [{ path: 'attendance', element: <AttendancePage /> }],
       },
       { path: 'profile', element: <ProfilePage /> },
       {
-        element: <RequireRole roles={WAREHOUSE_VIEW} />,
+        element: <RequirePerm perm="warehouse" />,
         children: [{ path: 'warehouse', element: <WarehousePage /> }],
       },
       {
-        element: <RequireRole roles={STOCK_VIEW} />,
-        children: [
-          { path: 'stock', element: <StockPage /> },
-          { path: 'sales', element: <SalesPage /> },
-        ],
+        element: <RequirePerm perm="stock" />,
+        children: [{ path: 'stock', element: <StockPage /> }],
       },
       {
-        element: <RequireRole roles={SPARES_VIEW} />,
+        element: <RequirePerm perm="sales" />,
+        children: [{ path: 'sales', element: <SalesPage /> }],
+      },
+      {
+        element: <RequirePerm perm="spares" />,
         children: [{ path: 'spares', element: <SparesPage /> }],
       },
       {
-        element: <RequireRole roles={ADMIN} />,
-        children: [
-          { path: 'catalog', element: <CatalogPage /> },
-          { path: 'norms', element: <NormsPage /> },
-          { path: 'users', element: <UsersPage /> },
-          { path: 'settings', element: <SettingsPage /> },
-          { path: 'translations', element: <TranslationsPage /> },
-          { path: 'audit', element: <AuditPage /> },
-        ],
+        element: <RequirePerm perm="catalog" />,
+        children: [{ path: 'catalog', element: <CatalogPage /> }],
+      },
+      {
+        element: <RequirePerm perm="norms" />,
+        children: [{ path: 'norms', element: <NormsPage /> }],
+      },
+      {
+        element: <RequirePerm perm="users" />,
+        children: [{ path: 'users', element: <UsersPage /> }],
+      },
+      {
+        element: <RequirePerm perm="permissions" />,
+        children: [{ path: 'permissions', element: <PermissionsPage /> }],
+      },
+      {
+        element: <RequirePerm perm="settings" />,
+        children: [{ path: 'settings', element: <SettingsPage /> }],
+      },
+      {
+        element: <RequirePerm perm="translations" />,
+        children: [{ path: 'translations', element: <TranslationsPage /> }],
+      },
+      {
+        element: <RequirePerm perm="audit" />,
+        children: [{ path: 'audit', element: <AuditPage /> }],
       },
       { path: '*', element: <Navigate to="/" replace /> },
     ],

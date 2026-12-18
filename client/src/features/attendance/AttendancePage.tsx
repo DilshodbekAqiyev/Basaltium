@@ -31,10 +31,10 @@ const HEAD_CELL = 'sticky top-0 z-20 bg-muted';
 
 export default function AttendancePage() {
   const t = useT();
-  const { user } = useAuth();
+  const { user, can } = useAuth();
   const ownBrigade = user.role === 'brigadier' ? user.brigade : null;
   // Known from the role before the sheet loads (a brigadier only ever sees the own brigade); the server decides anyway.
-  const roleCanEdit = user.role === 'superadmin' || user.role === 'brigadier';
+  const roleCanEdit = can('attendance', 'update');
   // The chosen day also fixes the month; editors start on today's marking, viewers on the whole month.
   const [date, setDate] = useState(todayYmd);
   const [view, setView] = useState<View>(roleCanEdit ? 'day' : 'month');

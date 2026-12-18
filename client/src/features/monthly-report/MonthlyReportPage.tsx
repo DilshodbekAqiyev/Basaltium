@@ -24,7 +24,7 @@ const DEFAULT_WAREHOUSE_CODE = 'С';
 
 export default function MonthlyReportPage() {
   const t = useT();
-  const { isSuperadmin } = useAuth();
+  const { can } = useAuth();
   const [ym, setYm] = useState(currentYearMonth);
   const [rawBrigade, setRawBrigade] = useState(ALL_BRIGADES);
   const [productBrigade, setProductBrigade] = useState(ALL_BRIGADES);
@@ -62,7 +62,7 @@ export default function MonthlyReportPage() {
         actions={
           <>
             <MonthPicker value={ym} onChange={setYm} />
-            {isSuperadmin && period.data && <LockControl ym={ym} locked={locked} />}
+            {can('periodLock', 'update') && period.data && <LockControl ym={ym} locked={locked} />}
             {tab === 'raw' ? (
               <BrigadeSheetActions ym={ym} brigade={rawBrigade} onBrigadeChange={setRawBrigade} download={downloadBrigadeRaw} print={printBrigadeRaw} />
             ) : (

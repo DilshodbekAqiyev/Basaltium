@@ -5,7 +5,7 @@ import { Types } from 'mongoose';
 import { z } from 'zod';
 import { buildNakladnoyWorkbook } from '../export/nakladnoy.js';
 import { parseIsoDate } from '../domain/time.js';
-import { currentUser, type SessionUser } from '../lib/auth.js';
+import { currentUser, requirePerm, type SessionUser } from '../lib/auth.js';
 import { AppError, ok, parse } from '../lib/http.js';
 import { Counter, Sale } from '../models/Sale.js';
 import { User } from '../models/User.js';
@@ -67,10 +67,10 @@ type SaleBody = z.infer<typeof saleBody>;
 
 const idParams = z.object({ id: objectIdSchema });
 
-async function assertWritable(user: SessionUser, date: string): Promise<{ year: number; month: number }> {
+async function assertWritable(user: SessionUser, date: string, action: 'create' | 'update' | 'delete'): Promise<{ year: number; month: number }> {
   const { year, month } = parseIsoDate(date);
   const locked = await isMonthLocked(year, month);
-  const decision = canWriteSales(user, locked);
+  const decision = canWriteSales(user, locked, action);
   if (!decision.allowed) throw new AppError(locked ? 'LOCKED' : 'FORBIDDEN', decision.reason ?? 'Ruxsat yo‘q').withKey(decision.reasonKey ?? 'srv.perm.denied', decision.reasonParams);
   return { year, month };
 }
@@ -205,7 +205,7 @@ salesRouter.get('/:id/pdf', async (req, res) => {
 });
 
 // The nakladnoy PDF goes to the signed-in user's own Telegram.
-salesRouter.post('/:id/telegram', async (req, res) => {
+salesRouter.post('/:id/telegram', requirePerm('sales', 'read'), async (req, res) => {
   const { id } = parse(idParams, req.params);
   const user = currentUser(req);
   if (!telegramEnabled()) throw new AppError('VALIDATION', 'Telegram bot hali sozlanmagan').withKey('srv.tg.notConfigured');
@@ -224,10 +224,10 @@ const storedFields = (body: SaleBody, handedBy: string) => ({
   lines: body.lines.map((l) => ({ product: new Types.ObjectId(l.product), packs: l.packs, price: l.price })),
 });
 
-salesRouter.post('/', async (req, res) => {
+salesRouter.post('/', requirePerm('sales', 'create'), async (req, res) => {
   const body = await withSeller(parse(saleBody, req.body));
   const user = currentUser(req);
-  const { year, month } = await assertWritable(user, body.date);
+  const { year, month } = await assertWritable(user, body.date, 'create');
   const productIds = body.lines.map((l) => l.product);
   await assertItemsExist([], productIds);
   await assertStock(body.date, packsOf(body.lines), new Map());
@@ -240,15 +240,15 @@ salesRouter.post('/', async (req, res) => {
   ok(res, await loadView(String(created._id)));
 });
 
-salesRouter.put('/:id', async (req, res) => {
+salesRouter.put('/:id', requirePerm('sales', 'update'), async (req, res) => {
   const { id } = parse(idParams, req.params);
   const body = await withSeller(parse(saleBody, req.body));
   const user = currentUser(req);
   const existing = await Sale.findById(id);
   if (!existing) throw new AppError('NOT_FOUND', 'Sotuv topilmadi').withKey('srv.nf.sale');
   if (existing.status === 'cancelled') throw new AppError('CONFLICT', "Bekor qilingan sotuvni o'zgartirib bo'lmaydi").withKey('srv.sale.cancelledEdit');
-  await assertWritable(user, existing.date);
-  const { year, month } = await assertWritable(user, body.date);
+  await assertWritable(user, existing.date, 'update');
+  const { year, month } = await assertWritable(user, body.date, 'update');
   if (year !== existing.year || month !== existing.month) {
     throw new AppError('VALIDATION', "Sana boshqa oyga o'tkazilmaydi: sotuvni bekor qilib, yangisini kiriting").withKey('srv.sale.otherMonth');
   }
@@ -265,13 +265,13 @@ salesRouter.put('/:id', async (req, res) => {
   ok(res, await loadView(id));
 });
 
-salesRouter.post('/:id/cancel', async (req, res) => {
+salesRouter.post('/:id/cancel', requirePerm('sales', 'update'), async (req, res) => {
   const { id } = parse(idParams, req.params);
   const user = currentUser(req);
   const existing = await Sale.findById(id);
   if (!existing) throw new AppError('NOT_FOUND', 'Sotuv topilmadi').withKey('srv.nf.sale');
   if (existing.status === 'cancelled') throw new AppError('CONFLICT', 'Sotuv allaqachon bekor qilingan').withKey('srv.sale.alreadyCancelled');
-  await assertWritable(user, existing.date);
+  await assertWritable(user, existing.date, 'update');
   existing.set({ status: 'cancelled', cancelledAt: new Date(), cancelledBy: new Types.ObjectId(user.id), updatedBy: new Types.ObjectId(user.id) });
   await existing.save();
   await audit(user, 'cancel', 'sale', { id, number: existing.number, date: existing.date, customer: existing.customer });
@@ -282,13 +282,12 @@ salesRouter.post('/:id/cancel', async (req, res) => {
  * Permanently deletes a nakladnoy (superadmin only). Its packs go back to the stock like a cancelled sale's, and the
  * month's number counter is set back to the highest number still in use, so a deleted last number is issued again.
  */
-salesRouter.delete('/:id', async (req, res) => {
+salesRouter.delete('/:id', requirePerm('sales', 'delete'), async (req, res) => {
   const { id } = parse(idParams, req.params);
   const user = currentUser(req);
-  if (user.role !== 'superadmin') throw new AppError('FORBIDDEN', 'Nakladnoyni faqat admin o‘chira oladi').withKey('srv.sale.deleteRole');
   const existing = await Sale.findById(id);
   if (!existing) throw new AppError('NOT_FOUND', 'Sotuv topilmadi').withKey('srv.nf.sale');
-  await assertWritable(user, existing.date);
+  await assertWritable(user, existing.date, 'delete');
   await existing.deleteOne();
   const { year, month } = existing;
   const last = await Sale.findOne({ year, month, seq: { $exists: true } }, { seq: 1 }).sort({ seq: -1 }).lean();

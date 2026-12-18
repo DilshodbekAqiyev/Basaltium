@@ -671,7 +671,7 @@ test('director and warehouse manager read every report; only the director edits 
     assert.equal((await viewer.call('GET', '/shift-reports/list?year=2026&month=9')).status, 200);
     assert.equal((await viewer.call('GET', '/reports/2026/9')).status, 200);
     assert.equal((await viewer.call('GET', '/dashboard?year=2026&month=9')).status, 200);
-    assert.equal((await viewer.call('GET', '/warehouse?date=2026-09-08')).status, 200);
+    assert.equal((await viewer.call('GET', '/warehouse?date=2026-09-08')).status, viewer === manager ? 403 : 200, 'the Ombor section is closed to the warehouse manager');
     assert.equal((await viewer.call('GET', '/periods/2026/9')).status, 200);
     assert.equal((await viewer.call('GET', '/schedule?year=2026&month=9')).status, 200);
     // The finished-goods stock and the sales sit on both dashboards; the money-heavy insights stay off the warehouse manager's.
@@ -735,12 +735,12 @@ test('raw-material receipts: admin and director enter them, viewers read, stock 
   assert.equal(created.status, 200, JSON.stringify(created.error));
   assert.equal((await admin.call('POST', '/receipts', { ...receipt, date: '2026-10-06', wagons: 2 })).status, 200);
 
-  const list = await manager.call<{ rows: { acceptedQty: number; supplier: string }[]; suppliers: string[] }>('GET', '/receipts?from=2026-10-01&to=2026-10-31');
+  const list = await admin.call<{ rows: { acceptedQty: number; supplier: string }[]; suppliers: string[] }>('GET', '/receipts?from=2026-10-01&to=2026-10-31');
   assert.equal(list.status, 200);
   assert.equal(list.data.rows.length, 3);
   assert.deepEqual(list.data.rows.map((r) => r.acceptedQty), [1000, 24900, 24900]);
   assert.deepEqual((list.data.rows as unknown as { note: string }[]).map((r) => r.note), ['', 'Izoh matni', 'Izoh matni']);
-  assert.equal((await manager.call<{ rows: unknown[] }>('GET', `/receipts?from=2026-10-01&to=2026-10-31&item=${raw}&supplier=MAPRAJ-BIZNES`)).data.rows.length, 2);
+  assert.equal((await admin.call<{ rows: unknown[] }>('GET', `/receipts?from=2026-10-01&to=2026-10-31&item=${raw}&supplier=MAPRAJ-BIZNES`)).data.rows.length, 2);
 
   const day = await admin.call<{ raw_in: Record<string, number>; receipted: string[] }>('GET', '/warehouse?date=2026-10-05');
   assert.equal(day.data.raw_in[raw], 25900);
@@ -750,7 +750,7 @@ test('raw-material receipts: admin and director enter them, viewers read, stock 
   assert.equal((await admin.call<{ raw_in: Record<string, number> }>('GET', '/warehouse?date=2026-10-05')).data.raw_in[raw], 25900);
 
   // The period's sheet: truck and rail deliveries are separate sections, with totals and signature lines.
-  const sheet = await manager.call<{ sections: { name: string; rows: unknown[]; totals: { acceptedQty: number } }[]; grandTotals: { acceptedQty: number } | null; signatures: string[] }>(
+  const sheet = await admin.call<{ sections: { name: string; rows: unknown[]; totals: { acceptedQty: number } }[]; grandTotals: { acceptedQty: number } | null; signatures: string[] }>(
     'GET',
     '/receipts/sheet?from=2026-10-01&to=2026-10-31',
   );
@@ -760,11 +760,12 @@ test('raw-material receipts: admin and director enter them, viewers read, stock 
   assert.deepEqual(sheet.data.sections.map((s) => s.rows.length), [2, 1]);
   assert.equal(sheet.data.grandTotals?.acceptedQty, 50800);
   assert.equal(sheet.data.signatures.length, 2);
-  const exported = await manager.call<ArrayBuffer>('GET', '/receipts/export?from=2026-10-01&to=2026-10-31');
+  const exported = await admin.call<ArrayBuffer>('GET', '/receipts/export?from=2026-10-01&to=2026-10-31');
   assert.equal(exported.status, 200);
   assert.ok(exported.data.byteLength > 1000);
 
   // The superadmin and the director write; the warehouse manager only reads (the general director never writes, see above).
+  assert.equal((await manager.call('GET', '/receipts?from=2026-10-01&to=2026-10-31')).status, 403, 'the Ombor section is closed to the warehouse manager');
   assert.equal((await manager.call('POST', '/receipts', { ...receipt, date: '2026-10-07' })).status, 403);
   assert.equal((await manager.call('DELETE', `/receipts/${created.data.id}`)).status, 403);
   assert.equal((await manager.call('PUT', '/periods/2026/10/openings', { rawOpening: {}, productOpening: {} })).status, 403);
@@ -849,7 +850,7 @@ test('production director saves the intake form (not the sales), the warehouse m
   assert.equal((await director.call('POST', '/auth/login', { username: 'dir-stock', password: 'secret12' })).status, 200);
   const saved = await director.call('PUT', '/warehouse', { date: '2028-05-04', raw_in: { [raw]: 7 }, product_sale: { [product]: 50 } });
   assert.equal(saved.status, 200, JSON.stringify(saved.error));
-  const day = await manager.call<{ raw_in: Record<string, number>; product_sale: Record<string, number> }>('GET', '/warehouse?date=2028-05-04');
+  const day = await admin.call<{ raw_in: Record<string, number>; product_sale: Record<string, number> }>('GET', '/warehouse?date=2028-05-04');
   assert.equal(day.data.raw_in[raw], 7);
   assert.equal(day.data.product_sale[product], 7);
 
@@ -927,7 +928,7 @@ test('sales: nakladnoys take packs out of the stock, number per month, cancel pu
   assert.equal(tooMany.error?.code, 'CONFLICT');
   assert.equal((await admin.call('PUT', '/warehouse', { date: '2028-07-04', raw_in: {}, product_sale: { [product]: 1 } })).status, 200);
   assert.deepEqual(await stockOf('2028-07-04'), [30, 0, 5, 25]);
-  const day = await keeper.call<{ product_sale: Record<string, number> }>('GET', '/warehouse?date=2028-07-04');
+  const day = await admin.call<{ product_sale: Record<string, number> }>('GET', '/warehouse?date=2028-07-04');
   assert.equal(day.data.product_sale[product], 1, 'the daily form keeps its own figure');
 
   // The warehouse manager edits it: the old 5 packs count as available again, but only produced goods can be sold.
@@ -1453,7 +1454,7 @@ test('spares: the internal warehouse is kept by its owner, balances never go bel
   assert.equal((await ceo.call('POST', '/spares/moves', move(bearing.data.id, '2029-03-09', 'in', 1))).status, 403);
   assert.equal((await manager.call('GET', '/spares?year=2029&month=3')).status, 403);
   assert.equal((await admin.call('POST', '/spares/moves', move(bearing.data.id, '2029-03-09', 'in', 1))).status, 200);
-  for (const path of ['/catalog', '/warehouse/stock?date=2029-03-09', '/dashboard?year=2029&month=3', '/sales?year=2029&month=3', '/users']) {
+  for (const path of ['/warehouse/stock?date=2029-03-09', '/dashboard?year=2029&month=3', '/sales?year=2029&month=3', '/users']) {
     assert.equal((await owner.call('GET', path)).status, 403, `${path} is closed to the warehouse owner`);
   }
 });
@@ -1494,6 +1495,60 @@ test('i18n: edited texts are public to read, only the superadmin writes, errors 
   const wrong = await anon.call('POST', '/auth/login', { username: 'admin', password: 'wrong' });
   assert.deepEqual([wrong.status, wrong.error?.messageKey, wrong.error?.message], [401, 'err.badLogin', "Login yoki parol noto'g'ri"]);
   assert.equal((await anon.call('GET', '/catalog')).error?.messageKey, 'err.signIn');
-  assert.equal((await keeper.call('GET', '/users')).error?.messageKey, 'err.superadminOnly');
+  assert.equal((await keeper.call('GET', '/users')).error?.messageKey, 'err.noPermission');
   assert.equal((await admin.call('PUT', '/i18n', { lang: 'de', key: 'a', value: 'X' })).error?.messageKey, 'err.validation');
+});
+
+test('permissions: the admin grid gives a role or one person more or less, resets, and is closed to everyone else', async () => {
+  const admin = new Client();
+  assert.equal((await admin.call('POST', '/auth/login', { username: 'admin', password: 'admin-pass-123' })).status, 200);
+  const makeUser = async (username: string, role: string) => {
+    const created = await admin.call<{ id: string }>('POST', '/users', { username, fullName: username, password: 'secret12', role });
+    assert.equal(created.status, 201);
+    const client = new Client();
+    assert.equal((await client.call('POST', '/auth/login', { username, password: 'secret12' })).status, 200);
+    return { id: created.data.id, client };
+  };
+  const first = await makeUser('perm-hr-1', 'hr');
+  const second = await makeUser('perm-hr-2', 'hr');
+  const salesPath = '/sales?year=2030&month=1';
+
+  type Grid = { permissions: { key: string }[]; roles: { role: string; customized: boolean; grants: Record<string, string[]> }[]; users: { id: string; overrides: Record<string, string[]> }[] };
+  const grid = await admin.call<Grid>('GET', '/permissions');
+  assert.equal(grid.status, 200);
+  assert.ok(grid.data.permissions.some((p) => p.key === 'sales'));
+  assert.ok(!grid.data.roles.some((r) => r.role === 'superadmin'), 'the admin row is never listed');
+
+  // nobody but whoever holds the permission reads or saves the grid
+  assert.equal((await first.client.call('GET', '/permissions')).status, 403);
+  assert.equal((await first.client.call('PUT', '/permissions/roles/hr', { grants: { sales: ['read'] } })).status, 403);
+  assert.equal((await admin.call('PUT', '/permissions/roles/superadmin', { grants: {} })).status, 400, 'the admin keeps everything');
+
+  // by default the HR head has no access to sales
+  assert.equal((await first.client.call('GET', salesPath)).status, 403);
+
+  // a role grant opens it for everyone in that role, at once, read only
+  const saved = await admin.call<Grid>('PUT', '/permissions/roles/hr', { grants: { sales: ['read'], bogus: ['read'] } });
+  assert.equal(saved.status, 200);
+  assert.deepEqual(saved.data.roles.find((r) => r.role === 'hr')?.grants.sales, ['read']);
+  assert.equal(saved.data.roles.find((r) => r.role === 'hr')?.customized, true);
+  assert.equal((await first.client.call('GET', salesPath)).status, 200);
+  assert.equal((await second.client.call('GET', salesPath)).status, 200);
+  assert.equal((await first.client.call('POST', '/sales', {})).status, 403, 'read does not give create');
+  const me = await first.client.call<{ user: { permissions: Record<string, string[]> } }>('GET', '/auth/me');
+  assert.deepEqual(me.data.user.permissions.sales, ['read']);
+
+  // one person gets more than the role; the other does not
+  const own = await admin.call<Grid>('PUT', `/permissions/users/${first.id}`, { grants: { sales: ['read'], spares: ['read'] } });
+  assert.equal(own.status, 200);
+  assert.deepEqual(own.data.users.find((u) => u.id === first.id)?.overrides, { spares: ['read'] }, 'only the difference from the role is kept');
+  assert.equal((await first.client.call('GET', '/spares?year=2030&month=1')).status, 200);
+  assert.equal((await second.client.call('GET', '/spares?year=2030&month=1')).status, 403);
+
+  // the person follows the role again, and the role goes back to its defaults
+  assert.equal((await admin.call('PUT', `/permissions/users/${first.id}`, { grants: null })).status, 200);
+  assert.equal((await first.client.call('GET', '/spares?year=2030&month=1')).status, 403);
+  const back = await admin.call<Grid>('DELETE', '/permissions/roles/hr');
+  assert.equal(back.data.roles.find((r) => r.role === 'hr')?.customized, false);
+  assert.equal((await second.client.call('GET', salesPath)).status, 403);
 });

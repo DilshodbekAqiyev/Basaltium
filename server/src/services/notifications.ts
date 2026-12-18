@@ -1,6 +1,6 @@
 // Tells the administrators about every change made in the system: an in-app notification for each of them and,
 // where the administrator has linked Telegram, a message to the chat. Called from audit(), so every audited change is covered.
-import type { SessionUser } from '../lib/auth.js';
+import type { Actor } from '../lib/auth.js';
 import { Notification } from '../models/Notification.js';
 import { User } from '../models/User.js';
 import { pushToUsers } from './push.js';
@@ -152,7 +152,7 @@ export async function deliverToAdmins(notice: AdminNotice): Promise<void> {
 }
 
 /** Notifies every other active administrator; the person who made the change already knows about it. */
-export async function notifyAdmins(actor: SessionUser | null, action: string, entity: string, details: object = {}): Promise<void> {
+export async function notifyAdmins(actor: Actor | null, action: string, entity: string, details: object = {}): Promise<void> {
   const notice = describeChange(actor?.fullName || actor?.username || 'Tizim', action, entity, details);
   if (!notice) return;
   await deliverToAdmins({ ...notice, action, entity, actor: actor?.username ?? '', exceptUserId: actor?.id });

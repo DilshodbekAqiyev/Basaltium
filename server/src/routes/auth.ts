@@ -17,6 +17,8 @@ import {
 import { audit } from '../services/audit.js';
 import { pollLogin, startLogin, telegramEnabled } from '../services/telegram.js';
 import type { Role } from '../domain/types.js';
+import type { Grants } from '../domain/permissionRegistry.js';
+import { grantsForUser } from '../services/permissionStore.js';
 import { passwordSchema } from './schemas.js';
 
 export interface UserDto {
@@ -28,6 +30,8 @@ export interface UserDto {
   active: boolean;
   lastLoginAt: string | null;
   createdAt: string;
+  /** What the person may do (role grid plus own overrides); sent with the session user so menus and buttons follow it. */
+  permissions?: Grants;
 }
 
 type UserLike = Pick<UserDoc, 'username' | 'fullName' | 'role' | 'brigade' | 'active' | 'lastLoginAt'> & {
@@ -46,6 +50,11 @@ export function userToDto(user: UserLike): UserDto {
     lastLoginAt: user.lastLoginAt ? new Date(user.lastLoginAt).toISOString() : null,
     createdAt: user.createdAt ? new Date(user.createdAt).toISOString() : new Date(0).toISOString(),
   };
+}
+
+/** The user as the signed-in app needs it: with the grants that decide every menu and button. */
+export async function sessionUserDto(user: UserLike & { permissions?: unknown }): Promise<UserDto> {
+  return { ...userToDto(user), permissions: await grantsForUser(user) };
 }
 
 export const authRouter = Router();
@@ -70,7 +79,8 @@ authRouter.post('/login', async (req, res) => {
   const token = issueSession(res, String(user._id), user.tokenVersion ?? 0);
   await audit({ id: String(user._id), username: user.username, fullName: user.fullName, role: user.role, brigade: null }, 'login', 'auth');
   // The mobile app keeps the token itself (native cookie storage is unreliable) and sends it as a Bearer header.
-  ok(res, req.get('x-client') === 'mobile' ? { user: userToDto(user), token } : { user: userToDto(user) });
+  const dto = await sessionUserDto(user);
+  ok(res, req.get('x-client') === 'mobile' ? { user: dto, token } : { user: dto });
 });
 
 // Sign in with a Telegram account that was linked from the profile: the browser opens the bot link, the person confirms
@@ -97,7 +107,7 @@ authRouter.get('/telegram/poll', async (req, res) => {
   await user.save();
   issueSession(res, String(user._id), user.tokenVersion ?? 0);
   await audit({ id: String(user._id), username: user.username, fullName: user.fullName, role: user.role, brigade: null }, 'login', 'auth', { via: 'telegram' });
-  ok(res, { status: 'done', user: userToDto(user) });
+  ok(res, { status: 'done', user: await sessionUserDto(user) });
 });
 
 authRouter.post('/logout', (_req, res) => {
@@ -108,7 +118,7 @@ authRouter.post('/logout', (_req, res) => {
 authRouter.get('/me', requireAuth, async (req, res) => {
   const user = await User.findById(currentUser(req).id).lean();
   if (!user) throw new AppError('UNAUTHENTICATED', 'Tizimga kiring').withKey('err.signIn');
-  ok(res, { user: userToDto(user) });
+  ok(res, { user: await sessionUserDto(user) });
 });
 
 const changePasswordSchema = z.object({ currentPassword: z.string().min(1), newPassword: passwordSchema });

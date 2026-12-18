@@ -19,7 +19,7 @@ import { WarehouseCards } from './WarehouseCards';
 export default function DashboardPage() {
   const t = useT();
   const [ym, setYm] = useState(currentYearMonth);
-  const { user } = useAuth();
+  const { can } = useAuth();
   const { data, isLoading, error, refetch, isPlaceholderData } = useDashboard(ym);
 
   return (
@@ -50,7 +50,7 @@ export default function DashboardPage() {
           {data.sales && data.stock && <WarehouseCards sales={data.sales} stock={data.stock} />}
           {data.payroll && <PayrollCards payroll={data.payroll} />}
           <NormsTable norms={data.norms} />
-          {data.sales && data.stock && user.role !== 'warehouse' && <InsightsSection ym={ym} />}
+          {data.sales && data.stock && can('dashboard.insights') && <InsightsSection ym={ym} />}
         </div>
       )}
     </div>

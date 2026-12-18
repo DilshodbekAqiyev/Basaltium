@@ -6,7 +6,7 @@ import { Entry } from '../models/Entry.js';
 import { Period, ShiftAssignment } from '../models/Period.js';
 import { Receipt } from '../models/Receipt.js';
 import { AppError, ok, parse } from '../lib/http.js';
-import { currentUser, requireRole, requireSuperadmin } from '../lib/auth.js';
+import { currentUser, requirePerm } from '../lib/auth.js';
 import { config } from '../config.js';
 import { currentShift, parseIsoDate } from '../domain/time.js';
 import { ReportLoader, isMonthLocked } from '../services/reports.js';
@@ -41,13 +41,13 @@ async function warehouseDay(date: string) {
   return { date, locked, raw_in, product_sale, receipted: receipted.map(String) };
 }
 
-warehouseRouter.get('/', async (req, res) => {
+warehouseRouter.get('/', requirePerm('warehouse', 'read'), async (req, res) => {
   const { date } = parse(z.object({ date: dateSchema }), req.query);
   ok(res, await warehouseDay(date));
 });
 
 // Finished-goods stock of the day (opening, produced, sold by nakladnoys, balance per product).
-warehouseRouter.get('/stock', async (req, res) => {
+warehouseRouter.get('/stock', requirePerm('stock', 'read'), async (req, res) => {
   const { date } = parse(z.object({ date: dateSchema }), req.query);
   ok(res, await finishedGoodsStock(date));
 });
@@ -99,7 +99,7 @@ periodsRouter.get('/:year/:month', async (req, res) => {
 
 const openingsBody = z.object({ rawOpening: openingRecordSchema, productOpening: openingRecordSchema });
 
-periodsRouter.put('/:year/:month/openings', requireRole('superadmin', 'director'), async (req, res) => {
+periodsRouter.put('/:year/:month/openings', requirePerm('openings', 'update'), async (req, res) => {
   const { year, month } = parse(yearMonthSchema, req.params);
   const body = parse(openingsBody, req.body);
   if (await isMonthLocked(year, month)) throw new AppError('LOCKED', "Bu oy yopilgan. Avval oyni oching").withKey('srv.wh.monthLocked');
@@ -119,7 +119,7 @@ periodsRouter.put('/:year/:month/openings', requireRole('superadmin', 'director'
   ok(res, await periodView(year, month));
 });
 
-periodsRouter.post('/:year/:month/lock', requireSuperadmin, async (req, res) => {
+periodsRouter.post('/:year/:month/lock', requirePerm('periodLock', 'update'), async (req, res) => {
   const { year, month } = parse(yearMonthSchema, req.params);
   const { locked } = parse(z.object({ locked: z.boolean() }), req.body);
   const user = currentUser(req);

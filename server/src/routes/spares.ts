@@ -8,7 +8,6 @@ import { currentUser } from '../lib/auth.js';
 import { AppError, ok, parse } from '../lib/http.js';
 import { SPARE_MOVE_KINDS, SpareItem, SpareMove } from '../models/Spare.js';
 import { audit } from '../services/audit.js';
-import { canWriteSpares } from '../services/permissions.js';
 import { assertBalanceHolds, roundQty, spareItemViews } from '../services/spares.js';
 import { dateSchema, objectIdSchema, yearMonthSchema } from './schemas.js';
 
@@ -35,13 +34,7 @@ const moveBody = z.object({
 
 const idParams = z.object({ id: objectIdSchema });
 
-// Everyone allowed in reads; only the owner and the superadmin change anything.
-sparesRouter.use((req, _res, next) => {
-  if (req.method !== 'GET' && !canWriteSpares(currentUser(req))) {
-    throw new AppError('FORBIDDEN', "Ichki omborni faqat ombor egasi va admin o'zgartiradi").withKey('srv.spare.writeRole');
-  }
-  next();
-});
+// Who may read or change the internal warehouse is decided by the 'spares' permission (guarded where the router is mounted).
 
 /** The month's picture: every item with its opening, receipts, issues and closing, and the month's movements. */
 sparesRouter.get('/', async (req, res) => {

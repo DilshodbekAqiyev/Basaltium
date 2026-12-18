@@ -4,7 +4,8 @@ import type { Model } from 'mongoose';
 import { PRODUCT_NATURAL_KEY, Product, RawMaterial } from '../models/Catalog.js';
 import { Entry } from '../models/Entry.js';
 import { AppError, notFound, ok, parse } from '../lib/http.js';
-import { currentUser, requireRole, requireSuperadmin } from '../lib/auth.js';
+import { currentUser, requirePerm } from '../lib/auth.js';
+import { can } from '../domain/permissionRegistry.js';
 import { DAILY_SECTIONS, MAX_ALLOCATION_COLUMNS, NORM_DISPLAYS, PRODUCT_SECTIONS, RAW_SECTIONS } from '../domain/types.js';
 import { isSandboxedBrigadier } from '../services/settings.js';
 import { listProducts, listRaws, productToDto, rawToDto } from '../services/catalog.js';
@@ -111,7 +112,7 @@ async function nextOrder(model: Model<{ order: number }>): Promise<number> {
 }
 
 // ---- raw materials ----
-catalogRouter.post('/raws', requireSuperadmin, async (req, res) => {
+catalogRouter.post('/raws', requirePerm('rawMaterials', 'create'), async (req, res) => {
   const body = parse(rawSchema, req.body);
   if (body.allocate && body.active) await assertAllocationCapacity(null);
   const doc = await RawMaterial.create({ ...body, order: body.order ?? (await nextOrder(RawMaterial as unknown as Model<{ order: number }>)) });
@@ -119,7 +120,7 @@ catalogRouter.post('/raws', requireSuperadmin, async (req, res) => {
   ok(res, rawToDto(doc.toObject()), 201);
 });
 
-catalogRouter.patch('/raws/:id', requireSuperadmin, async (req, res) => {
+catalogRouter.patch('/raws/:id', requirePerm('rawMaterials', 'update'), async (req, res) => {
   const id = parse(objectIdSchema, req.params.id);
   const body = parse(rawPatchSchema, req.body);
   const current = await RawMaterial.findById(id).lean();
@@ -131,8 +132,8 @@ catalogRouter.patch('/raws/:id', requireSuperadmin, async (req, res) => {
   ok(res, rawToDto(doc!));
 });
 
-catalogRouter.delete('/raws/:id', requireSuperadmin, (req, res) => removeItem(req, res, 'raw'));
-catalogRouter.put('/raws/reorder', requireSuperadmin, async (req, res) => {
+catalogRouter.delete('/raws/:id', requirePerm('rawMaterials', 'delete'), (req, res) => removeItem(req, res, 'raw'));
+catalogRouter.put('/raws/reorder', requirePerm('rawMaterials', 'update'), async (req, res) => {
   await reorder(req, RawMaterial as unknown as Model<{ order: number }>);
   ok(res, await listRaws());
 });
@@ -142,7 +143,7 @@ const normsSchema = z.object({
   norms: z.array(z.object({ id: objectIdSchema, norm: positive.nullable(), unit: z.string().trim().min(1).max(20).optional() })).min(1).max(500),
 });
 
-catalogRouter.put('/raws/norms', requireSuperadmin, async (req, res) => {
+catalogRouter.put('/raws/norms', requirePerm('norms', 'update'), async (req, res) => {
   const { norms } = parse(normsSchema, req.body);
   if (new Set(norms.map((n) => n.id)).size !== norms.length) throw new AppError('VALIDATION', 'Xom ashyo takrorlandi').withKey('srv.cat.rawDup');
   const found = await RawMaterial.countDocuments({ _id: { $in: norms.map((n) => n.id) } });
@@ -156,11 +157,11 @@ catalogRouter.put('/raws/norms', requireSuperadmin, async (req, res) => {
 // Any signed-in user may add a grade; an existing active one with the same dimensions is
 // returned instead (200) so the shared catalog never gets duplicates.
 // The warehouse and sales sides add a grade that is missing from the sale form's list.
-catalogRouter.post('/products', requireRole('superadmin', 'brigadier', 'warehouse', 'sales'), async (req, res) => {
+catalogRouter.post('/products', requirePerm('products', 'create'), async (req, res) => {
   const parsed = parse(productSchema, req.body);
-  // Placement and visibility stay superadmin decisions: a brigadier's grade is appended, active.
+  // Placement and visibility stay with whoever may update grades: a brigadier's grade is appended, active.
   const user = currentUser(req);
-  const body = user.role === 'superadmin' ? parsed : { ...parsed, order: undefined, active: true };
+  const body = can(user, 'products', 'update') ? parsed : { ...parsed, order: undefined, active: true };
   const testOnly = await isSandboxedBrigadier(user);
   const existing = await findActiveProduct(body);
   if (existing) {
@@ -195,7 +196,7 @@ function findActiveProduct(spec: Record<(typeof PRODUCT_NATURAL_KEY)[number], un
   return Product.findOne({ ...filter, active: true }).lean();
 }
 
-catalogRouter.patch('/products/:id', requireSuperadmin, async (req, res) => {
+catalogRouter.patch('/products/:id', requirePerm('products', 'update'), async (req, res) => {
   const id = parse(objectIdSchema, req.params.id);
   const body = parse(productPatchSchema, req.body);
   const doc = await Product.findByIdAndUpdate(id, { $set: stripUndefined(body) }, { new: true, runValidators: true }).lean();
@@ -204,8 +205,8 @@ catalogRouter.patch('/products/:id', requireSuperadmin, async (req, res) => {
   ok(res, productToDto(doc));
 });
 
-catalogRouter.delete('/products/:id', requireSuperadmin, (req, res) => removeItem(req, res, 'product'));
-catalogRouter.put('/products/reorder', requireSuperadmin, async (req, res) => {
+catalogRouter.delete('/products/:id', requirePerm('products', 'delete'), (req, res) => removeItem(req, res, 'product'));
+catalogRouter.put('/products/reorder', requirePerm('products', 'update'), async (req, res) => {
   await reorder(req, Product as unknown as Model<{ order: number }>);
   ok(res, await listProducts());
 });

@@ -14,8 +14,10 @@ const userSchema = new Schema(
     tokenVersion: { type: Number, default: 0 },
     /** Telegram chat of the person (set by opening the bot link from the profile); gets reminders and may sign in with it. */
     telegramChatId: { type: String, default: null },
+    /** This person's own permission changes on top of the role's: { [permissionKey]: ['read', ...] }, null = none. */
+    permissions: { type: Schema.Types.Mixed, default: null },
   },
-  { timestamps: true },
+  { timestamps: true, minimize: false },
 );
 // One chat belongs to one user; users without Telegram (null) are not indexed.
 userSchema.index({ telegramChatId: 1 }, { unique: true, partialFilterExpression: { telegramChatId: { $type: 'string' } } });

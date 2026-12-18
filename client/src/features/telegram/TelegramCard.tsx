@@ -12,14 +12,14 @@ import { useRegisterWebhook, useTelegramLink, useTelegramStatus, useTelegramUnli
 /** Profile card: link the own Telegram (reminders, sign-in) and, for the superadmin, connect the bot's webhook. */
 export function TelegramCard() {
   const t = useT();
-  const { user } = useAuth();
+  const { can } = useAuth();
   const { data: status, isLoading } = useTelegramStatus();
   const link = useTelegramLink();
   const unlink = useTelegramUnlink();
   const register = useRegisterWebhook();
   const test = useTestBot();
   const [url, setUrl] = useState<string | null>(null);
-  const isAdmin = user.role === 'superadmin';
+  const isAdmin = can('telegramAdmin', 'update');
 
   const startLink = () =>
     link.mutate(undefined, {

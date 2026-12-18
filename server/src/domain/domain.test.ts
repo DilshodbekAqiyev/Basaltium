@@ -5,6 +5,7 @@ import { canReadShift, canWriteShift } from '../services/permissions.js';
 import { computeMonthReport, closingBalances } from './report.js';
 import { fixtureInput } from '../export/testFixtures.js';
 import type { BrigadeNumber } from './types.js';
+import { defaultGrants } from './permissionRegistry.js';
 
 const TZ = 'Asia/Tashkent'; // UTC+5
 
@@ -36,7 +37,7 @@ for (const pattern of ['2-2-4', '1-1-2'] as const) {
 
 test('permissions: brigadier writes only own brigade, past/current, scheduled, unlocked', () => {
   const base = {
-    user: { role: 'brigadier' as const, brigade: 1 as BrigadeNumber },
+    user: { role: 'brigadier' as const, brigade: 1 as BrigadeNumber, perms: defaultGrants('brigadier') },
     target: { date: '2026-11-10', shift: 'day' as const, brigade: 1 as BrigadeNumber },
     scheduledBrigade: null,
     monthLocked: false,
@@ -48,7 +49,7 @@ test('permissions: brigadier writes only own brigade, past/current, scheduled, u
   assert.equal(canWriteShift({ ...base, scheduledBrigade: 3 }).allowed, false, 'schedule');
   assert.equal(canWriteShift({ ...base, scheduledBrigade: 1 }).allowed, true);
   assert.equal(canWriteShift({ ...base, monthLocked: true }).allowed, false, 'locked');
-  const admin = { ...base, user: { role: 'superadmin' as const, brigade: null } };
+  const admin = { ...base, user: { role: 'superadmin' as const, brigade: null, perms: defaultGrants('superadmin') } };
   assert.equal(canWriteShift({ ...admin, target: { ...base.target, brigade: 4 }, scheduledBrigade: 2 }).allowed, true);
   assert.equal(canWriteShift({ ...admin, monthLocked: true }).allowed, false);
 });
@@ -83,7 +84,7 @@ test('report: totals, closings, tons and allocations are consistent', () => {
 
 test('permissions: added brigades skip the schedule but keep time, lock and isolation rules', () => {
   const base = {
-    user: { role: 'brigadier' as const, brigade: 5 },
+    user: { role: 'brigadier' as const, brigade: 5, perms: defaultGrants('brigadier') },
     target: { date: '2026-11-10', shift: 'day' as const, brigade: 5 },
     scheduledBrigade: 1,
     monthLocked: false,

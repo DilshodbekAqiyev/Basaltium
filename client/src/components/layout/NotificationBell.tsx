@@ -12,8 +12,8 @@ const MAX_BADGE = 99;
 /** The administrator's bell: changes other people made, newest first. Nothing is rendered for the other roles. */
 export function NotificationBell() {
   const t = useT();
-  const { user } = useAuth();
-  const isAdmin = user.role === 'superadmin';
+  const { can } = useAuth();
+  const isAdmin = can('notifications', 'read');
   const notifications = useNotifications(isAdmin);
   const markRead = useMarkNotificationsRead();
   if (!isAdmin) return null;

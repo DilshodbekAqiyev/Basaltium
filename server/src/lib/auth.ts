@@ -4,15 +4,23 @@ import bcrypt from 'bcryptjs';
 import { config } from '../config.js';
 import { LoginAttempt, User } from '../models/User.js';
 import type { BrigadeNumber, Role } from '../domain/types.js';
+import { can, type Grants, type PermAction } from '../domain/permissionRegistry.js';
+import { grantsForUser } from '../services/permissionStore.js';
 import { isSandboxedBrigadier } from '../services/settings.js';
 import { AppError } from './http.js';
 
-export interface SessionUser {
+/** Who did something (audit, notices): a session user without the permission grid. */
+export interface Actor {
   id: string;
   username: string;
   fullName: string;
   role: Role;
   brigade: BrigadeNumber | null;
+}
+
+export interface SessionUser extends Actor {
+  /** What the person may do: their role's grid plus their own overrides (domain/permissionRegistry.ts). */
+  perms: Grants;
 }
 
 declare module 'express-serve-static-core' {
@@ -88,6 +96,7 @@ export async function requireAuth(req: Request, _res: Response, next: NextFuncti
     fullName: user.fullName,
     role: user.role,
     brigade: (user.brigade ?? null) as BrigadeNumber | null,
+    perms: await grantsForUser(user),
   };
   next();
 }
@@ -100,67 +109,30 @@ export async function denySandboxedBrigadier(req: Request, _res: Response, next:
   next();
 }
 
-export function requireSuperadmin(req: Request, _res: Response, next: NextFunction): void {
-  if (req.user?.role !== 'superadmin') throw new AppError('FORBIDDEN', "Bu amal faqat superadmin uchun").withKey('err.superadminOnly');
-  next();
+const ACTION_OF_METHOD: Record<string, PermAction> = { GET: 'read', HEAD: 'read', POST: 'create', PUT: 'update', PATCH: 'update', DELETE: 'delete' };
+
+function assertCan(req: Request, key: string, action: PermAction): void {
+  if (!req.user || !can(req.user, key, action)) throw new AppError('FORBIDDEN', "Bu amal uchun ruxsatingiz yo'q").withKey('err.noPermission');
 }
 
-/** Route guard for the listed roles. */
-export function requireRole(...roles: Role[]) {
+/**
+ * Route guard: the person must hold `key`. With no `action` it is the one the HTTP method means
+ * (GET read, POST create, PUT/PATCH update, DELETE delete).
+ */
+export function requirePerm(key: string, action?: PermAction) {
   return (req: Request, _res: Response, next: NextFunction): void => {
-    if (!req.user || !roles.includes(req.user.role)) throw new AppError('FORBIDDEN', "Bu amal uchun ruxsatingiz yo'q").withKey('err.noPermission');
+    assertCan(req, key, action ?? ACTION_OF_METHOD[req.method] ?? 'read');
     next();
   };
 }
 
-/**
- * The general director reads statistics only (GET): the dashboard, the monthly report with its sheets and exports,
- * the shift reports (daily sheets), and the reference data (catalog, settings, period lock state) they are built from.
- * No warehouse, schedule or user data.
- */
-const CEO_READABLE =
-  /^\/(dashboard|spares|settings|catalog|attendance(\/(sheet|export))?|shift\/current|periods\/\d+\/\d+|shift-reports(\/(list|sheet(\/export)?))?|reports\/\d+\/\d+(\/(export|brigade-raw|brigade-product)(\/export)?)?)\/?$/;
-
-/** The HR head only reads the attendance sheets (plus the settings and clock the app shell loads). */
-const HR_READABLE = /^\/(settings|shift\/current|attendance(\/(sheet|export))?)\/?$/;
-
-/** The sales department reads the finished-goods stock (plus the settings and clock the app shell loads) ... */
-const SALES_READABLE = /^\/(settings|shift\/current|warehouse\/stock)\/?$/;
-/** ... works the sales routes (the per-request permission is checked there) and may add a missing grade to the catalog. */
-const SALES_ROUTES = /^\/sales(\/|$)/;
-const CATALOG_PRODUCT_CREATE = /^\/catalog\/products\/?$/;
-
-/** The owner of the internal warehouse works the spare-parts routes (the per-request permission is checked there) and nothing else. */
-const SPARES_ROUTES = /^\/spares(\/|$)/;
-const SPARES_READABLE = /^\/(settings|shift\/current)\/?$/;
-
-/** Linking the own Telegram chat is open to everyone, read-only roles included (it changes nothing but the person's own login). */
-const OWN_TELEGRAM = /^\/telegram\/(status|link)\/?$/;
-
-export function restrictReadOnlyRoles(req: Request, _res: Response, next: NextFunction): void {
-  const role = req.user?.role;
-  if (OWN_TELEGRAM.test(req.path)) return next();
-  if (role === 'ceo' && !(req.method === 'GET' && CEO_READABLE.test(req.path))) {
-    throw new AppError('FORBIDDEN', "Bosh direktor faqat statistikani ko'ra oladi").withKey('err.ceoReadOnly');
-  }
-  if (role === 'hr' && !(req.method === 'GET' && HR_READABLE.test(req.path))) {
-    throw new AppError('FORBIDDEN', "Kadrlar bo'limi faqat tabelni ko'ra oladi").withKey('err.hrReadOnly');
-  }
-  const salesAllowed =
-    SALES_ROUTES.test(req.path) ||
-    (req.method === 'GET' && SALES_READABLE.test(req.path)) ||
-    (req.method === 'POST' && CATALOG_PRODUCT_CREATE.test(req.path));
-  if (role === 'sales' && !salesAllowed) {
-    throw new AppError('FORBIDDEN', "Sotuv bo'limi faqat sotuv va tayyor mahsulot qoldig'ini ishlata oladi").withKey('err.salesOnly');
-  }
-  if (role === 'spares' && !(SPARES_ROUTES.test(req.path) || (req.method === 'GET' && SPARES_READABLE.test(req.path)))) {
-    throw new AppError('FORBIDDEN', "Ichki ombor egasi faqat ichki omborni ishlata oladi").withKey('err.sparesOnly');
-  }
-  next();
+/** Guards reads only (GET needs `read`); writes pass on to the route, which checks the exact action itself. */
+export function readGuard(key: string) {
+  return (req: Request, _res: Response, next: NextFunction): void => {
+    if (ACTION_OF_METHOD[req.method] === 'read') assertCan(req, key, 'read');
+    next();
+  };
 }
-
-/** Schedule changes: the superadmin and the production director. */
-export const requireScheduleEditor = requireRole('superadmin', 'director');
 
 export function currentUser(req: Request): SessionUser {
   if (!req.user) throw new AppError('UNAUTHENTICATED', 'Tizimga kiring').withKey('err.signIn');

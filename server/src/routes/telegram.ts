@@ -4,7 +4,8 @@ import { createHash, timingSafeEqual } from 'node:crypto';
 import { Router, type Request } from 'express';
 import { z } from 'zod';
 import { config } from '../config.js';
-import { currentUser, requireSuperadmin } from '../lib/auth.js';
+import { currentUser, requirePerm } from '../lib/auth.js';
+import { can } from '../domain/permissionRegistry.js';
 import { AppError, notFound, ok, parse } from '../lib/http.js';
 import { AttendanceWorker } from '../models/Attendance.js';
 import { User } from '../models/User.js';
@@ -79,7 +80,7 @@ telegramPublicRouter.get('/summary', async (req, res) => {
 export const telegramRouter = Router();
 
 /** The superadmin's own test: sends yesterday's summary right now, even if it was already sent. */
-telegramRouter.post('/summary', requireSuperadmin, async (req, res) => {
+telegramRouter.post('/summary', requirePerm('telegramAdmin', 'update'), async (req, res) => {
   const result = await sendDailySummary(new Date(), true);
   await audit(currentUser(req), 'test', 'summary', { date: result.date });
   ok(res, result);
@@ -91,7 +92,7 @@ telegramRouter.get('/status', async (req, res) => {
   const [row, username, webhook] = await Promise.all([
     User.findById(user.id).select('telegramChatId').lean(),
     enabled ? botUsername() : null,
-    enabled && user.role === 'superadmin' ? webhookUrl() : null,
+    enabled && can(user, 'telegramAdmin', 'update') ? webhookUrl() : null,
   ]);
   ok(res, { enabled, username, linked: Boolean(row?.telegramChatId), webhook });
 });
@@ -107,7 +108,7 @@ telegramRouter.delete('/link', async (req, res) => {
 });
 
 /** Tells Telegram where to post updates; run once after the token is set (and again if the address changes). */
-telegramRouter.post('/webhook/register', requireSuperadmin, async (req, res) => {
+telegramRouter.post('/webhook/register', requirePerm('telegramAdmin', 'update'), async (req, res) => {
   requireBot();
   const url = `${req.protocol}://${req.get('host')}/api/telegram/webhook`;
   const reply = await registerWebhook(url);
@@ -117,7 +118,7 @@ telegramRouter.post('/webhook/register', requireSuperadmin, async (req, res) => 
 });
 
 /** Superadmin's bot check: token, webhook, a test message to the own chat and the cron secret. */
-telegramRouter.post('/test', requireSuperadmin, async (req, res) => {
+telegramRouter.post('/test', requirePerm('telegramAdmin', 'update'), async (req, res) => {
   const user = currentUser(req);
   const row = await User.findById(user.id).select('telegramChatId').lean();
   const checks = await testBot(row?.telegramChatId || null, req.get('host') ?? '');

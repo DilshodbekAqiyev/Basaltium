@@ -98,10 +98,10 @@ const receiptBody = z.object({
   note: z.string().trim().max(500, "Izoh 500 belgidan oshmasin").default(''),
 });
 
-async function assertWritable(user: SessionUser, date: string): Promise<{ year: number; month: number }> {
+async function assertWritable(user: SessionUser, date: string, action: 'create' | 'update' | 'delete'): Promise<{ year: number; month: number }> {
   const { year, month } = parseIsoDate(date);
   const locked = await isMonthLocked(year, month);
-  const decision = canWriteReceipts(user, locked);
+  const decision = canWriteReceipts(user, locked, action);
   if (!decision.allowed) throw new AppError(locked ? 'LOCKED' : 'FORBIDDEN', decision.reason ?? 'Ruxsat yo‘q').withKey(decision.reasonKey ?? 'srv.perm.denied', decision.reasonParams);
   return { year, month };
 }
@@ -143,7 +143,7 @@ function view(r: { _id: Types.ObjectId; date: string; item: Types.ObjectId; invo
 receiptsRouter.post('/', async (req, res) => {
   const body = parse(receiptBody, req.body);
   const user = currentUser(req);
-  const { year, month } = await assertWritable(user, body.date);
+  const { year, month } = await assertWritable(user, body.date, 'create');
   await assertItemsExist([body.item], []);
   await adoptManualIntake(body.date, body.item, user);
   const by = new Types.ObjectId(user.id);
@@ -161,8 +161,8 @@ receiptsRouter.put('/:id', async (req, res) => {
   const user = currentUser(req);
   const existing = await Receipt.findById(id);
   if (!existing) throw new AppError('NOT_FOUND', 'Kirim topilmadi').withKey('srv.nf.receipt');
-  await assertWritable(user, existing.date);
-  const { year, month } = await assertWritable(user, body.date);
+  await assertWritable(user, existing.date, 'update');
+  const { year, month } = await assertWritable(user, body.date, 'update');
   await assertItemsExist([body.item], []);
   const oldDate = existing.date;
   const oldItem = String(existing.item);
@@ -181,7 +181,7 @@ receiptsRouter.delete('/:id', async (req, res) => {
   const user = currentUser(req);
   const existing = await Receipt.findById(id);
   if (!existing) throw new AppError('NOT_FOUND', 'Kirim topilmadi').withKey('srv.nf.receipt');
-  await assertWritable(user, existing.date);
+  await assertWritable(user, existing.date, 'delete');
   await Receipt.deleteOne({ _id: existing._id });
   await syncRawIn(existing.date, String(existing.item), user);
   await audit(user, 'delete', 'receipt', { id, date: existing.date, item: String(existing.item), acceptedQty: existing.acceptedQty, supplier: existing.supplier });

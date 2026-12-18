@@ -2,7 +2,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { ok, parse } from '../lib/http.js';
-import { currentUser, requireSuperadmin } from '../lib/auth.js';
+import { currentUser, requirePerm } from '../lib/auth.js';
 import { getSettings, saveSettings, settingsSchema } from '../services/settings.js';
 import { audit } from '../services/audit.js';
 import { AuditLog } from '../models/Period.js';
@@ -13,7 +13,7 @@ settingsRouter.get('/', async (_req, res) => {
   ok(res, await getSettings());
 });
 
-settingsRouter.put('/', requireSuperadmin, async (req, res) => {
+settingsRouter.put('/', requirePerm('settings', 'update'), async (req, res) => {
   const body = parse(settingsSchema, req.body);
   const saved = await saveSettings(body);
   await audit(currentUser(req), 'update', 'settings', {});
@@ -27,7 +27,7 @@ const auditQuery = z.object({
   before: z.iso.datetime().optional(),
 });
 
-auditRouter.get('/', requireSuperadmin, async (req, res) => {
+auditRouter.get('/', requirePerm('audit', 'read'), async (req, res) => {
   const { limit, before } = parse(auditQuery, req.query);
   const filter = before ? { createdAt: { $lt: new Date(before) } } : {};
   const rows = await AuditLog.find(filter).sort({ createdAt: -1 }).limit(limit).lean();

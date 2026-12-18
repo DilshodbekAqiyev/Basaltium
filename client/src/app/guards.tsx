@@ -2,9 +2,10 @@ import type { ReactNode } from 'react';
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { ErrorState } from '@/components/common/States';
 import { Skeleton } from '@/components/ui/skeleton';
+import { firstAllowedPath } from '@/components/layout/nav';
 import { useMe } from '@/features/auth/api';
+import { userCan } from '@/features/auth/useAuth';
 import { useIsSandboxed } from '@/hooks/useReference';
-import type { Role } from '@/lib/types';
 
 function FullScreenLoader() {
   return (
@@ -34,20 +35,26 @@ export function RequireAuth({ children }: { children: ReactNode }) {
   return <>{children}</>;
 }
 
-/** Common-figures pages: a hidden added brigade's brigadier is sent to shift entry instead of an error. */
-export function RequireCommonAccess() {
+/**
+ * Common-figures pages (dashboard, monthly report): a hidden added brigade's brigadier is sent to shift entry instead
+ * of an error; someone without the page's permission goes to the first page the menu offers them.
+ */
+export function RequireCommonAccess({ perm }: { perm: string }) {
   const { data: user } = useMe();
   const sandboxed = useIsSandboxed(user);
-  if (user?.role === 'hr') return <Navigate to="/attendance" replace />;
-  if (user?.role === 'sales') return <Navigate to="/sales" replace />;
-  if (user?.role === 'spares') return <Navigate to="/spares" replace />;
+  const here = useLocation().pathname;
+  if (!user) return <Navigate to="/login" replace />;
   if (sandboxed) return <Navigate to="/shift" replace />;
+  if (!userCan(user, perm, 'read')) return <Navigate to={firstAllowedPath(user, sandboxed, here)} replace />;
   return <Outlet />;
 }
 
-/** Route-level role gate; brigadiers hitting an admin page go back to the dashboard. */
-export function RequireRole({ roles }: { roles: readonly Role[] }) {
+/** Route-level gate: the user needs `read` on the permission key; otherwise they go to the first page they may open. */
+export function RequirePerm({ perm }: { perm: string }) {
   const { data: user } = useMe();
-  if (!user || !roles.includes(user.role)) return <Navigate to="/" replace />;
+  const sandboxed = useIsSandboxed(user);
+  const here = useLocation().pathname;
+  if (!user) return <Navigate to="/login" replace />;
+  if (!userCan(user, perm, 'read')) return <Navigate to={firstAllowedPath(user, sandboxed, here)} replace />;
   return <Outlet />;
 }

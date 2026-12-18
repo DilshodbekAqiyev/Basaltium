@@ -59,7 +59,7 @@ function SummaryTable({ title, rows }: { title: string; rows: SaleSummaryDto[] }
 /** The month's sales: who bought what, how much was sold, the nakladnoy of each sale as an Excel file. */
 export default function SalesPage() {
   const t = useT();
-  const { canEditSales, isSuperadmin } = useAuth();
+  const { can, canEditSales } = useAuth();
   const [ym, setYm] = useState(currentYearMonth);
   const [dialog, setDialog] = useState<DialogState>(null);
   const [toCancel, setToCancel] = useState<SaleDto | null>(null);
@@ -265,7 +265,7 @@ export default function SalesPage() {
                                 )}
                               </>
                             )}
-                            {isSuperadmin && !data.locked && (
+                            {can('sales', 'delete') && !data.locked && (
                               <Button variant="ghost" size="icon" aria-label={t('sale.deleteAria')} onClick={() => setToDelete(s)}>
                                 <Trash2 />
                               </Button>

@@ -2,10 +2,11 @@ import express, { type NextFunction, type Request, type Response } from 'express
 import cookieParser from 'cookie-parser';
 import { connectDb } from './db.js';
 import { AppError, errorHandler, ok } from './lib/http.js';
-import { denySandboxedBrigadier, requireAuth, requireRole, requireSuperadmin, restrictReadOnlyRoles } from './lib/auth.js';
+import { denySandboxedBrigadier, readGuard, requireAuth, requirePerm } from './lib/auth.js';
 import { ensureBootstrap } from './services/bootstrap.js';
 import { authRouter } from './routes/auth.js';
 import { usersRouter } from './routes/users.js';
+import { permissionsRouter } from './routes/permissions.js';
 import { catalogRouter } from './routes/catalog.js';
 import { settingsRouter, auditRouter } from './routes/admin.js';
 import { shiftsRouter } from './routes/shifts.js';
@@ -64,22 +65,29 @@ export function createApp(): express.Express {
   // The edited interface texts are read before sign-in too (the login page is translated); only GET lives here.
   api.use('/i18n', i18nPublicRouter);
   api.use(requireAuth);
-  api.use(restrictReadOnlyRoles);
-  api.use('/users', requireSuperadmin, usersRouter);
-  api.use('/i18n', requireSuperadmin, i18nAdminRouter);
+  // Who may open or change what is decided by the permission grid (domain/permissionRegistry.ts): the guards below
+  // check the grant of the area, the routes check the exact action and the facts of the entry (brigade, locked month).
+  api.use('/users', requirePerm('users'), usersRouter);
+  api.use('/permissions', permissionsRouter);
+  api.use('/i18n', requirePerm('translations'), i18nAdminRouter);
   api.use('/settings', settingsRouter);
   api.use('/catalog', catalogRouter);
   api.use(['/warehouse', '/periods', '/reports', '/dashboard', '/receipts'], denySandboxedBrigadier);
+  api.use('/reports', requirePerm('report', 'read'));
+  api.use('/dashboard/insights', requirePerm('dashboard.insights', 'read'));
+  api.use('/dashboard', requirePerm('dashboard', 'read'));
+  api.use('/shift-reports', readGuard('shifts'));
+  api.use('/schedule', readGuard('schedule'));
   api.use('/warehouse', warehouseRouter);
-  api.use('/receipts', requireRole('superadmin', 'director', 'warehouse'), receiptsRouter);
-  // The director only reads sales; who may write is decided per request (canWriteSales).
-  api.use('/sales', requireRole('superadmin', 'director', 'warehouse', 'sales'), salesRouter);
-  api.use('/spares', requireRole('superadmin', 'director', 'ceo', 'spares'), sparesRouter);
-  api.use('/attendance', requireRole('superadmin', 'brigadier', 'director', 'ceo', 'hr'), attendanceRouter);
+  api.use('/receipts', requirePerm('receipts'), receiptsRouter);
+  // Reading needs the grant; each write checks its exact action itself (canWriteSales), with the month lock.
+  api.use('/sales', readGuard('sales'), salesRouter);
+  api.use('/spares', requirePerm('spares'), sparesRouter);
+  api.use('/attendance', readGuard('attendance'), attendanceRouter);
   api.use('/telegram', telegramRouter);
   api.use('/periods', periodsRouter);
   api.use('/audit', auditRouter);
-  api.use('/notifications', requireSuperadmin, notificationsRouter);
+  api.use('/notifications', requirePerm('notifications', 'read'), notificationsRouter);
   api.use(shiftsRouter);
   api.use(reportsRouter);
   api.use((_req, _res) => {
