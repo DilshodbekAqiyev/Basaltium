@@ -33,7 +33,7 @@ const FILES = [
   'features/permissions/grants.ts',
   ...[
     'attendance', 'audit', 'auth', 'catalog', 'dashboard', 'monthly-report', 'notifications', 'sales', 'schedule', 'settings',
-    'permissions', 'shift-entry', 'spares', 'users', 'warehouse',
+    'permissions', 'shift-entry', 'spares', 'users', 'warehouse', 'operations',
   ].map((feature) => `features/${feature}/api.ts`),
   ...readdirSync(join(client, 'i18n', 'messages')).map((file) => `i18n/messages/${file}`),
 ];

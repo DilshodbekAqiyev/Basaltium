@@ -1,8 +1,11 @@
-import { Fragment } from 'react';
+import { Search } from 'lucide-react';
+import { Fragment, useState } from 'react';
 import { Checkbox } from '@/components/ui/checkbox';
+import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useLanguage, useT } from '@/i18n/store';
 import { PERM_ACTIONS, type Grants, type PermAction, type PermissionDef, type PermissionGroupDto } from '@/lib/types';
+import { includesText, toNeedle } from '@/lib/search';
 import { cn } from '@/lib/utils';
 import { permLabel, sameActions, withAction } from './grants';
 
@@ -22,14 +25,35 @@ interface Props {
  * checkboxes under it) so the name and the box stay on screen together.
  */
 export function PermissionGrid(props: Props) {
+  const t = useT();
+  const { language } = useLanguage();
+  const [query, setQuery] = useState('');
+  const needle = toNeedle(query);
+  // The search matches a permission's name, its key or the name of its section.
+  const groupLabel = new Map(props.groups.map((g) => [g.id, permLabel(g.label, language)]));
+  const defs = props.defs.filter(
+    (d) => needle === '' || includesText(permLabel(d.label, language), needle) || includesText(d.key, needle) || includesText(groupLabel.get(d.group) ?? '', needle),
+  );
+  const shown = { ...props, defs };
+
   return (
     <>
-      <div className="hidden md:block">
-        <GridTable {...props} />
+      <div className="relative border-b p-3">
+        <Search className="pointer-events-none absolute left-6 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+        <Input className="h-10 pl-9" type="search" aria-label={t('perm.search')} placeholder={t('perm.search')} value={query} onChange={(e) => setQuery(e.target.value)} />
       </div>
-      <div className="md:hidden">
-        <GridCards {...props} />
-      </div>
+      {defs.length === 0 ? (
+        <p className="p-6 text-center text-sm text-muted-foreground">{t('perm.noMatch')}</p>
+      ) : (
+        <>
+          <div className="hidden md:block">
+            <GridTable {...shown} />
+          </div>
+          <div className="md:hidden">
+            <GridCards {...shown} />
+          </div>
+        </>
+      )}
     </>
   );
 }

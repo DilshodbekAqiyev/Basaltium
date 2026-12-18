@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import { AppText, Badge, Card, EmptyState, ErrorState, Loading, MonthBar, Row, Screen, SectionTitle, Stat, StatGrid } from '@/components/ui';
 import { useAuth } from '@/features/auth/useAuth';
 import { useDashboard } from '@/features/dashboard/api';
+import { PlanCard } from '@/features/dashboard/PlanCard';
 import { useBrigades, useCurrentShift, useIsSandboxed } from '@/hooks/useReference';
 import { useT } from '@/i18n/store';
 import { currentYearMonth } from '@/lib/dates';
@@ -57,6 +58,8 @@ function Dashboard() {
             <Stat label={t('kpi.packs')} value={formatNumber(data.producedPacks, 0)} unit={t('unit.pack')} />
             <Stat label={t('kpi.volume')} value={formatNumber(data.producedM3, 2)} unit={t('unit.m3')} />
           </StatGrid>
+
+          <PlanCard year={period.year} month={period.month} />
 
           <SectionTitle>{t('brigades.title')}</SectionTitle>
           <Card style={{ gap: space.lg }}>

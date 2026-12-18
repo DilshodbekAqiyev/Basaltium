@@ -32,6 +32,8 @@ export const NAV_GROUPS: NavGroup[] = [
       { to: '/report', label: 'nav.report', icon: 'document-text-outline', perm: 'report', commonData: true },
       { to: '/schedule', label: 'nav.schedule', icon: 'calendar-outline', perm: 'schedule' },
       { to: '/attendance', label: 'nav.attendance', icon: 'checkbox-outline', perm: 'attendance' },
+      { to: '/downtime', label: 'nav.downtime', icon: 'pause-circle-outline', perm: 'downtime' },
+      { to: '/scrap', label: 'nav.scrap', icon: 'trash-bin-outline', perm: 'scrap' },
     ],
   },
   {
@@ -41,6 +43,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { to: '/stock', label: 'nav.stock', icon: 'cube-outline', perm: 'stock', commonData: true },
       { to: '/sales', label: 'nav.sales', icon: 'receipt-outline', perm: 'sales', commonData: true },
       { to: '/spares', label: 'nav.spares', icon: 'construct-outline', perm: 'spares', commonData: true },
+      { to: '/debts', label: 'nav.debts', icon: 'wallet-outline', perm: 'debts', commonData: true },
     ],
   },
   {

@@ -3,7 +3,9 @@ import { View } from 'react-native';
 import { AppText, Button, Card, Notice, Screen, Select, SectionTitle } from '@/components/ui';
 import { useServerForm, type QtyGroup } from '@/hooks/useServerForm';
 import { useT } from '@/i18n/store';
-import { errorMessage } from '@/lib/api';
+import { useAuth } from '@/features/auth/useAuth';
+import { ApiError, errorMessage } from '@/lib/api';
+import { enqueueReport } from '@/lib/offlineQueue';
 import { formatNumber, formatPacks, formatTons, percentDelta } from '@/lib/format';
 import { DAILY_SECTION_LABELS, PRODUCT_SECTION_LABELS } from '@/lib/labels';
 import { buildPatch, numericValue } from '@/lib/qtyForm';
@@ -62,6 +64,7 @@ export function ShiftForm({ report, raws, products, header, onRefresh }: Props) 
   const [savedAt, setSavedAt] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
   const save = useSaveShiftReport();
+  const { user } = useAuth();
   const readOnly = !report.canEdit;
   const isDirty = !readOnly && form.isDirty;
   const totals = productTotals(products, form.values.product);
@@ -83,26 +86,33 @@ export function ShiftForm({ report, raws, products, header, onRefresh }: Props) 
     setRowState((prev) => ({ added: new Set([...prev.added].filter((x) => x !== id)), removed: new Set([...prev.removed, id]) }));
   };
 
-  const submit = () =>
-    save.mutate(
-      {
-        date: report.date,
-        shift: report.shift,
-        brigade: report.brigade,
-        raw_use: buildPatch(form.values.raw, rawIds),
-        product_out: buildPatch(form.values.product, productIds),
+  const submit = () => {
+    const input = {
+      date: report.date,
+      shift: report.shift,
+      brigade: report.brigade,
+      raw_use: buildPatch(form.values.raw, rawIds),
+      product_out: buildPatch(form.values.product, productIds),
+    };
+    save.mutate(input, {
+      onSuccess: (data) => {
+        setSavedAt(data.updatedAt ?? '');
+        toast.success(t('entry.saved'));
       },
-      {
-        onSuccess: (data) => {
-          setSavedAt(data.updatedAt ?? '');
-          toast.success(t('entry.saved'));
-        },
-        onError: (error) => {
-          setSaveError(errorMessage(error));
-          toast.error(errorMessage(error));
-        },
+      onError: (error) => {
+        // No connection: the report waits on the phone and goes out by itself when the connection is back.
+        if (error instanceof ApiError && error.code === 'NETWORK') {
+          void enqueueReport(user.id, input).then(() => {
+            setSavedAt('');
+            toast.success(t('offline.savedOffline'));
+          });
+          return;
+        }
+        setSaveError(errorMessage(error));
+        toast.error(errorMessage(error));
       },
-    );
+    });
+  };
 
   const reset = () => {
     form.reset();

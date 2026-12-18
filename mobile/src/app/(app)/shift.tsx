@@ -1,7 +1,8 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
-import { AppText, Badge, DayBar, EmptyState, ErrorState, Loading, Notice, Screen, Segmented, Select } from '@/components/ui';
+import { AppText, Badge, Button, DayBar, EmptyState, ErrorState, Loading, Notice, Screen, Segmented, Select } from '@/components/ui';
 import { useAuth } from '@/features/auth/useAuth';
 import { useShiftReport, type ShiftRef } from '@/features/shift-entry/api';
 import { ShiftForm } from '@/features/shift-entry/ShiftForm';
@@ -9,6 +10,7 @@ import { useBrigades, useCatalog, useCurrentShift } from '@/hooks/useReference';
 import { hasMessage, translateKey, useT } from '@/i18n/store';
 import { formatDateTime } from '@/lib/dates';
 import { SHIFT_SHORT } from '@/lib/labels';
+import { flushOfflineQueue, usePendingReports } from '@/lib/offlineQueue';
 import { isCoreBrigade, type Shift } from '@/lib/types';
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -30,6 +32,8 @@ export default function ShiftEntryScreen() {
 
   const catalog = useCatalog();
   const report = useShiftReport(ref);
+  const queryClient = useQueryClient();
+  const pending = usePendingReports(user.id);
 
   if (!canViewAll && user.brigade === null) {
     return (
@@ -66,7 +70,8 @@ export default function ShiftEntryScreen() {
     </View>
   ) : null;
 
-  const error = catalog.error ?? report.error;
+  // Answers kept on the phone still open the form while the connection is down (the refresh error is then ignored).
+  const error = (catalog.data ? null : catalog.error) ?? (report.data ? null : report.error);
   const loading = !error && (current.isLoading || catalog.isLoading || report.isLoading || !ref);
 
   if (error || loading || !report.data || !catalog.data) {
@@ -100,6 +105,12 @@ export default function ShiftEntryScreen() {
             : t('entry.lastChange', { time: formatDateTime(data.updatedAt) })
           : t('entry.notEntered')}
       </AppText>
+      {pending > 0 ? (
+        <View style={{ gap: 8 }}>
+          <Notice tone="warning">{t('offline.pending', { count: pending })}</Notice>
+          <Button kind="secondary" icon="cloud-upload-outline" label={t('offline.sendNow')} onPress={() => void flushOfflineQueue(queryClient, user.id)} />
+        </View>
+      ) : null}
       {!data.canEdit ? (
         <Notice tone="warning">
           {`${t('entry.readOnly')}: ${data.reasonKey && hasMessage(data.reasonKey) ? translateKey(data.reasonKey, data.reasonParams ?? undefined) : (data.reason ?? t('entry.noEditRight'))}`}

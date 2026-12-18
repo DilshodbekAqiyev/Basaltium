@@ -1,12 +1,13 @@
 import { Stack } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
-import { AppText, Badge, Button, Card, ErrorState, Loading, Notice, Screen, SectionTitle, Segmented, Select } from '@/components/ui';
+import { AppText, Badge, Button, Card, ErrorState, Loading, Notice, Screen, SearchBox, SectionTitle, Segmented, Select } from '@/components/ui';
 import { defaultGrantsOf, differingKeys, diffGrants, permLabel, sameActions, withAction } from '@/features/permissions/grants';
 import { usePermissionGrid, useResetRolePermissions, useSaveRolePermissions, useSaveUserPermissions } from '@/features/permissions/api';
 import { useLanguage, useT } from '@/i18n/store';
 import { errorMessage } from '@/lib/api';
 import { ROLE_LABELS } from '@/lib/labels';
+import { includesText, toNeedle } from '@/lib/search';
 import { radius, usePalette } from '@/lib/theme';
 import { toast } from '@/lib/toast';
 import { PERM_ACTIONS, type Grants, type PermAction, type PermissionDef, type PermissionGridDto, type Role } from '@/lib/types';
@@ -122,11 +123,21 @@ interface GridProps {
 }
 
 function Grid({ grid, value, base, baseLabel, onChange }: GridProps) {
+  const t = useT();
   const language = useLanguage();
+  const [query, setQuery] = useState('');
+  const needle = toNeedle(query);
+  // The search matches a permission's name, its key or the name of its section.
+  const groupLabel = new Map(grid.groups.map((g) => [g.id, permLabel(g.label, language)]));
+  const matches = (d: PermissionDef): boolean =>
+    needle === '' || includesText(permLabel(d.label, language), needle) || includesText(d.key, needle) || includesText(groupLabel.get(d.group) ?? '', needle);
+  const none = !grid.permissions.some(matches);
   return (
     <>
+      <SearchBox value={query} onChangeText={setQuery} placeholder={t('perm.search')} />
+      {none ? <AppText variant="caption">{t('perm.noMatch')}</AppText> : null}
       {grid.groups.map((group) => {
-        const rows = grid.permissions.filter((d) => d.group === group.id);
+        const rows = grid.permissions.filter((d) => d.group === group.id && matches(d));
         if (rows.length === 0) return null;
         return (
           <View key={group.id} style={{ gap: 8 }}>

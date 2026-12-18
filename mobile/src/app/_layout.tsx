@@ -2,12 +2,13 @@ import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/reac
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { AppState, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { Toaster } from '@/components/Toaster';
 import { Loading } from '@/components/ui/State';
 import { loadLanguage } from '@/i18n/store';
 import { loadToken, onUnauthorized, warmUpServer } from '@/lib/api';
+import { flushOfflineQueue } from '@/lib/offlineQueue';
 import { getItem, removeItem, setItem } from '@/lib/storage';
 import { CACHE_KEEP_MS, clearQueryCache, persistQueryCache, restoreQueryCache } from '@/lib/queryCache';
 import { usePalette } from '@/lib/theme';
@@ -22,6 +23,7 @@ const queryClient = new QueryClient({
 persistQueryCache(queryClient, () => queryClient.getQueryData<UserDto | null>(meKey)?.id ?? null);
 
 const ME_STORE_KEY = 'basaltium.me';
+const OFFLINE_RETRY_MS = 60_000;
 
 // The signed-in user is kept on the phone, so the app opens at once and /auth/me only confirms it in the background
 // (the server is far away: waiting for it on every start cost seconds, more when its instance had gone to sleep).
@@ -68,6 +70,20 @@ function Gate() {
       }),
     [qc],
   );
+
+  // Reports saved while offline are sent at start, whenever the app comes back to the front, and every minute after.
+  const meId = me?.id;
+  useEffect(() => {
+    if (!meId) return;
+    const send = () => void flushOfflineQueue(qc, meId);
+    send();
+    const timer = setInterval(send, OFFLINE_RETRY_MS);
+    const sub = AppState.addEventListener('change', (state) => state === 'active' && send());
+    return () => {
+      clearInterval(timer);
+      sub.remove();
+    };
+  }, [qc, meId]);
 
   if (isPending) return <Loading />;
   return (
