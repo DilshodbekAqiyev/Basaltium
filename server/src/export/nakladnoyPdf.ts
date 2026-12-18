@@ -21,6 +21,8 @@ const MIN_SCALE = 0.5;
 const MAX_SCALE = 1.5;
 const SIGNATURE = 'Имзо: ____________';
 const BORDER = rgb(0, 0, 0);
+/** The dashed cut line between the two copies, as on the printed sheet. */
+const CUT_LINE = rgb(0.47, 0.47, 0.47);
 const FILL = rgb(0.95, 0.95, 0.95);
 
 interface Fonts {
@@ -173,6 +175,8 @@ export async function buildNakladnoyPdf(sale: SaleView): Promise<Buffer> {
   // The seller keeps one copy, the buyer the other: the same document twice on one page.
   const available = (PAGE.height - 2 * MARGIN - COPY_GAP) / 2;
   const used = drawCopy(page, fonts, MARGIN, sale, available);
+  const cutY = PAGE.height - (MARGIN + used + COPY_GAP / 2);
+  page.drawLine({ start: { x: MARGIN, y: cutY }, end: { x: PAGE.width - MARGIN, y: cutY }, thickness: 0.6, color: CUT_LINE, dashArray: [3, 2] });
   drawCopy(page, fonts, MARGIN + used + COPY_GAP, sale, available);
   return Buffer.from(await doc.save());
 }

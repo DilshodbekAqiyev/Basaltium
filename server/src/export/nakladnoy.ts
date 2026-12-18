@@ -155,8 +155,11 @@ export async function buildNakladnoyWorkbook(sale: SaleView): Promise<Buffer> {
   // The seller keeps one copy, the buyer the other: the same document twice on one page.
   const scale = rowScale(Math.max(MIN_LINE_ROWS, sale.lines.length));
   const afterFirst = writeCopy(ws, 1, sale, scale);
-  ws.getRow(afterFirst).height = ROW.gap * scale;
-  const end = writeCopy(ws, afterFirst + 1, sale, scale);
+  // The gap is two half rows; the dashed cut line is the bottom edge of the first, so it runs through the middle (as on the printed sheet).
+  ws.getRow(afterFirst).height = (ROW.gap * scale) / 2;
+  ws.getRow(afterFirst + 1).height = (ROW.gap * scale) / 2;
+  for (let column = 1; column <= LAST_COLUMN; column++) ws.getCell(afterFirst, column).border = { bottom: { style: 'dashed', color: { argb: 'FF777777' } } };
+  const end = writeCopy(ws, afterFirst + 2, sale, scale);
   ws.pageSetup.printArea = `A1:G${end - 1}`;
   return Buffer.from(await wb.xlsx.writeBuffer());
 }
