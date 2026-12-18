@@ -81,7 +81,7 @@ export const PERMISSIONS: readonly PermissionDef[] = [
   { key: 'settings', group: 'admin', label: l('Sozlamalar', 'Настройки', 'Settings'), actions: ['read', 'update'], defaults: {} },
   { key: 'translations', group: 'admin', label: l('Tarjimalar', 'Переводы', 'Translations'), actions: ['read', 'update', 'delete'], defaults: {} },
   { key: 'audit', group: 'admin', label: l('Audit jurnali', 'Журнал аудита', 'Audit log'), actions: ['read'], defaults: {} },
-  { key: 'notifications', group: 'admin', label: l("Admin bildirishnomalari (qo'ng'iroqcha, push)", 'Уведомления администратора', 'Admin notifications (bell, push)'), actions: ['read'], defaults: {} },
+  { key: 'notifications', group: 'admin', label: l("Bildirishnomalar (qo'ng'iroqcha, push): har kim o'ziga kelganini ko'radi", 'Уведомления (колокольчик, push): каждый видит только свои', 'Notifications (bell, push): everyone sees only their own'), actions: ['read'], defaults: { brigadier: R, director: R, warehouse: R } },
   { key: 'biometric', group: 'admin', label: l('Biometrik kirish (barmoq izi / yuz) mobil ilovada', 'Биометрический вход (отпечаток / лицо) в приложении', 'Biometric sign-in (fingerprint / face) in the mobile app'), actions: ['update'], defaults: {} },
   { key: 'telegramAdmin', group: 'admin', label: l('Telegram bot sozlamalari va sinov', 'Настройки Telegram-бота', 'Telegram bot setup and tests'), actions: ['update'], defaults: {} },
   { key: 'permissions', group: 'admin', label: l('Ruxsatlar sahifasi', 'Страница прав доступа', 'Permissions page'), actions: ['read', 'update'], defaults: {} },

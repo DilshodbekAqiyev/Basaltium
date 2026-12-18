@@ -3,12 +3,10 @@
 import { config } from '../config.js';
 import { localClock, parseIsoDate } from '../domain/time.js';
 import { StockAlert } from '../models/StockAlert.js';
+import { alertRecipients, getAlerts } from './alerts.js';
 import { rawCover } from './insights.js';
-import { deliverToAdmins } from './notifications.js';
+import { deliverToRecipients } from './notifications.js';
 import { ReportLoader } from './reports.js';
-
-/** Stock that lasts fewer days than this is "low". */
-export const LOW_COVER_DAYS = 3;
 /** The first days of a month say too little about the daily use: no alert before this day. */
 const MIN_DAY_OF_MONTH = 3;
 /** Checks triggered by saves run at most this often per server instance. */
@@ -24,13 +22,14 @@ export interface LowRaw {
 
 const round1 = (value: number): number => Math.round(value * 10) / 10;
 
-/** The raw materials whose stock covers fewer than LOW_COVER_DAYS days as of `date`. */
+/** The raw materials whose stock covers fewer days than the administrator's limit (3 by default) as of `date`. */
 export async function findLowRaws(date: string): Promise<LowRaw[]> {
   const { year, month, day } = parseIsoDate(date);
   if (day < MIN_DAY_OF_MONTH) return [];
-  const data = await new ReportLoader().month(year, month);
+  const [data, alerts] = await Promise.all([new ReportLoader().month(year, month), getAlerts()]);
+  const limit = alerts.lowStock.coverDays;
   return rawCover(data, day)
-    .filter((r): r is typeof r & { daysLeft: number } => r.daysLeft !== null && r.daysLeft < LOW_COVER_DAYS)
+    .filter((r): r is typeof r & { daysLeft: number } => r.daysLeft !== null && r.daysLeft < limit)
     .map((r) => ({ id: r.id, name: r.name, unit: r.unit, closing: r.closing, daysLeft: r.daysLeft }))
     .sort((a, b) => a.daysLeft - b.daysLeft);
 }
@@ -42,6 +41,7 @@ export const lowRawLine = (r: LowRaw): string => `• ${r.name}: ${round1(Math.m
  * materials that recovered are forgotten, so a later shortage is announced again. Returns how many were announced.
  */
 export async function checkLowStock(date: string): Promise<number> {
+  if (!(await getAlerts()).lowStock.enabled) return 0;
   const low = await findLowRaws(date);
   const known = new Set((await StockAlert.find().select('item').lean()).map((row) => row.item));
   const lowIds = new Set(low.map((r) => r.id));
@@ -57,7 +57,7 @@ export async function checkLowStock(date: string): Promise<number> {
   if (fresh.length === 0) return 0;
 
   const lines = fresh.map(lowRawLine).join('\n');
-  await deliverToAdmins({
+  await deliverToRecipients(await alertRecipients('lowStock'), {
     title: 'Xom ashyo kam qoldi',
     body: lines,
     action: 'alert',

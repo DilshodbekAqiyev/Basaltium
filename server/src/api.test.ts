@@ -1335,7 +1335,10 @@ test('telegram: link, sign in with it, shift reminder to the brigadier, brigadie
     assert.equal(inbox.status, 200);
     assert.ok(inbox.data.items.some((n) => n.title === "Xodim qo'shildi" && n.body.includes('Xabar Ishchi') && !n.read));
     assert.ok(inbox.data.unread > 0);
-    assert.equal((await brig.call('GET', '/notifications')).status, 403, 'only administrators have notifications');
+    // A brigadier has a bell too (the alerts can reach brigadiers), but it holds only what was sent to him, never the administrators' notices.
+    const brigInbox = await brig.call<{ items: { title: string }[] }>('GET', '/notifications');
+    assert.equal(brigInbox.status, 200);
+    assert.ok(!brigInbox.data.items.some((n) => n.title === "Xodim qo'shildi"), "the administrators' notices stay with the administrators");
     assert.equal((await admin.call<{ marked: number }>('POST', '/notifications/read', {})).data.marked, inbox.data.unread);
     assert.equal((await admin.call<{ unread: number }>('GET', '/notifications')).data.unread, 0);
     // the administrator's own change is not announced back to the administrator
@@ -1347,7 +1350,10 @@ test('telegram: link, sign in with it, shift reminder to the brigadier, brigadie
     // the administrator's phone: a push token is registered, every notice is pushed to it, sign-out removes it
     const pushToken = 'ExponentPushToken[test-phone-1]';
     assert.equal((await admin.call('PUT', '/notifications/push-token', { token: 'not-a-token' })).status, 400);
-    assert.equal((await brig.call('PUT', '/notifications/push-token', { token: pushToken })).status, 403, 'only administrators register a phone');
+    // A brigadier's phone registers too (the alerts reach brigadiers); it is signed out again so it stays out of the pushes below.
+    const brigToken = 'ExponentPushToken[test-phone-brig]';
+    assert.equal((await brig.call('PUT', '/notifications/push-token', { token: brigToken })).status, 200);
+    assert.equal((await brig.call('DELETE', `/notifications/push-token?token=${encodeURIComponent(brigToken)}`)).status, 200);
     assert.equal((await admin.call('PUT', '/notifications/push-token', { token: pushToken })).status, 200);
     assert.equal((await brig.call('POST', '/attendance/workers', { brigade: 3, fullName: 'Push Ishchi', position: 'Оператор' })).status, 201);
     assert.ok(pushed.some((p) => p.to === pushToken && p.title === "Xodim qo'shildi" && p.body.includes('Push Ishchi')), 'the notice was pushed to the phone');

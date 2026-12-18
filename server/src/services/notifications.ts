@@ -33,6 +33,7 @@ const ENTITY_LABEL: Record<string, string> = {
   'telegram-webhook': 'Telegram bot',
   shift_approval: 'Smena hisobotini tasdiqlash',
   features: 'Tizim funksiyalari',
+  alerts: 'Ogohlantirish sozlamalari',
 };
 
 const ACTION_LABEL: Record<string, string> = {
@@ -140,22 +141,33 @@ export interface AdminNotice extends ChangeNotice {
   telegramText?: string;
 }
 
-/** Delivers one notice to every active administrator: in the app, in Telegram where linked, and as a phone push. */
+/** A person a notice goes to: the id and, where the person has linked Telegram, the chat. */
+export interface Recipient {
+  _id: unknown;
+  telegramChatId?: string | null;
+}
+
+/** Delivers one notice to the given people: in the app, in Telegram where linked, and as a phone push. */
+export async function deliverToRecipients(recipients: readonly Recipient[], notice: AdminNotice): Promise<void> {
+  if (recipients.length === 0) return;
+
+  await Notification.insertMany(
+    recipients.map((person) => ({ recipient: person._id, title: notice.title, body: notice.body, action: notice.action, entity: notice.entity, actor: notice.actor ?? '' })),
+  );
+  const message = notice.telegramText ?? `🔔 ${notice.title}\n${notice.body}`;
+  const chats = recipients.map((a) => a.telegramChatId).filter((chat): chat is string => typeof chat === 'string' && chat !== '');
+  await Promise.race([
+    Promise.all([...chats.map((chat) => sendMessage(chat, message)), pushToUsers(recipients.map((a) => String(a._id)), notice.title, notice.body)]),
+    wait(TELEGRAM_WAIT_MS),
+  ]);
+}
+
+/** Delivers one notice to every active administrator. */
 export async function deliverToAdmins(notice: AdminNotice): Promise<void> {
   const admins = await User.find({ role: 'superadmin', active: true, ...(notice.exceptUserId ? { _id: { $ne: notice.exceptUserId } } : {}) })
     .select('telegramChatId')
     .lean();
-  if (admins.length === 0) return;
-
-  await Notification.insertMany(
-    admins.map((admin) => ({ recipient: admin._id, title: notice.title, body: notice.body, action: notice.action, entity: notice.entity, actor: notice.actor ?? '' })),
-  );
-  const message = notice.telegramText ?? `🔔 ${notice.title}\n${notice.body}`;
-  const chats = admins.map((a) => a.telegramChatId).filter((chat): chat is string => typeof chat === 'string' && chat !== '');
-  await Promise.race([
-    Promise.all([...chats.map((chat) => sendMessage(chat, message)), pushToUsers(admins.map((a) => String(a._id)), notice.title, notice.body)]),
-    wait(TELEGRAM_WAIT_MS),
-  ]);
+  await deliverToRecipients(admins, notice);
 }
 
 /** Sends a file (a daily or monthly workbook) to the Telegram of every active administrator; returns how many received it. */

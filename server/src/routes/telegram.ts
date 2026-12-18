@@ -14,6 +14,7 @@ import { runBackup } from '../services/backup.js';
 import { sendDailySummary } from '../services/dailySummary.js';
 import { sendScheduledReports } from '../services/periodReports.js';
 import { sendPendingApprovals } from '../services/shiftApproval.js';
+import { checkLateShifts } from '../services/lateShift.js';
 import {
   botUsername,
   handleUpdate,
@@ -65,8 +66,15 @@ function requireCron(req: Request): void {
 telegramPublicRouter.get('/cron', async (req, res) => {
   requireCron(req);
   // The brigadiers are reminded of the tabel, and the warehouse manager is asked to approve what the shift produced.
-  const [reminder, approvals] = await Promise.all([remindUnmarkedAttendance(), sendPendingApprovals()]);
-  ok(res, { ...reminder, approvals });
+  // A shift report still missing after the administrator's delay is chased too.
+  const [reminder, approvals, late] = await Promise.all([remindUnmarkedAttendance(), sendPendingApprovals(), checkLateShifts()]);
+  ok(res, { ...reminder, approvals, late });
+});
+
+/** Called by Vercel Cron every few minutes: a shift report still missing after the administrator's delay is chased. */
+telegramPublicRouter.get('/late', async (req, res) => {
+  requireCron(req);
+  ok(res, await checkLateShifts());
 });
 
 /** Called by Vercel Cron once a day: the encrypted database backup goes to the superadmin's Telegram. */

@@ -10,6 +10,7 @@ import { useT } from '@/i18n/store';
 import { ApiError, errorMessage } from '@/lib/api';
 import type { ReportTexts, SettingsDto } from '@/lib/types';
 import { useSaveSettings } from './api';
+import { AlertsCard } from './AlertsCard';
 import { BrigadesCard } from './BrigadesCard';
 import { FeaturesCard } from './FeaturesCard';
 import { TextsCard } from './TextsCard';
@@ -66,6 +67,7 @@ function SettingsForm({ initial, refetch }: { initial: SettingsDto; refetch: () 
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
       <FeaturesCard />
+      <AlertsCard />
       <BrigadesCard brigades={form.brigades} onChange={(brigades) => setForm((prev) => ({ ...prev, brigades }))} />
       <WarehouseCard value={form.warehouse} onChange={(warehouse) => setForm((prev) => ({ ...prev, warehouse }))} />
       <TextsCard

@@ -19,6 +19,7 @@ import { buildShiftSheet, buildShiftWorkbook } from '../export/shiftSheet.js';
 import { isMonthLocked } from '../services/reports.js';
 import { audit } from '../services/audit.js';
 import { onShiftReportSaved } from '../services/shiftApproval.js';
+import { checkShiftNormsSoon } from '../services/normAlert.js';
 import { brigadeNumberSchema, coreBrigadeSchema, dateSchema, qtyRecordSchema, shiftSchema, yearMonthSchema } from './schemas.js';
 
 export const shiftsRouter = Router();
@@ -221,6 +222,8 @@ shiftsRouter.put('/shift-reports', async (req, res) => {
   await onShiftReportSaved({ date: body.date, shift: body.shift, brigade: body.brigade }).catch((err: unknown) => {
     process.stderr.write(`[approval] ${err instanceof Error ? err.message : String(err)}\n`);
   });
+  // A raw material used far above its norm is announced to the people the administrator chose (best effort).
+  await checkShiftNormsSoon({ date: body.date, shift: body.shift, brigade: body.brigade });
   ok(res, await buildShiftReport(user, body));
 });
 
