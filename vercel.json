@@ -12,7 +12,8 @@
   "crons": [
     { "path": "/api/telegram/cron?run=evening", "schedule": "30 15 * * *" },
     { "path": "/api/telegram/cron?run=morning", "schedule": "30 3 * * *" },
-    { "path": "/api/telegram/late", "schedule": "*/10 * * * *" },
+    { "path": "/api/telegram/late", "schedule": "30 16 * * *" },
+    { "path": "/api/telegram/late", "schedule": "30 4 * * *" },
     { "path": "/api/telegram/backup", "schedule": "0 21 * * *" },
     { "path": "/api/telegram/summary", "schedule": "0 4 * * *" }
   ],
