@@ -13,8 +13,12 @@ const COPY_GAP = 12;
 /** № | Товар номи | Ўлчов бирлиги | Пачка ичи | Миқдори | Пачка сони | Жами сумма (the Excel template's widths). */
 const WIDTHS = [4.5, 50, 12, 9.5, 11, 10.5, 17];
 const MIN_LINE_ROWS = 6;
-const MIN_LINE_HEIGHT = 11;
-const MAX_LINE_HEIGHT = 15;
+/** Natural row heights in points. Each copy scales them all so the two copies fill the page, like the printed sheet does. */
+const ROW = { title: 20, info: 16, party: 22, address: 28, head: 22, line: 17, total: 15, cargo: 15 };
+const CARGO_ROWS = 7;
+const FIXED_HEIGHT = ROW.title + 2 * ROW.info + ROW.party + ROW.address + ROW.head + ROW.total + CARGO_ROWS * ROW.cargo;
+const MIN_SCALE = 0.5;
+const MAX_SCALE = 1.5;
 const SIGNATURE = 'Имзо: ____________';
 const BORDER = rgb(0, 0, 0);
 const FILL = rgb(0.95, 0.95, 0.95);
@@ -105,29 +109,31 @@ function drawCopy(page: PDFPage, fonts: Fonts, top: number, sale: SaleView, avai
   const splitAt = cols[2].x;
   const left = { x: 0, width: splitAt };
   const right = { x: splitAt, width: contentWidth - splitAt };
-  const fixed = 20 + 16 + 16 + 22 + 28 + 22 + 15 + 7 * 15;
   const rows = Math.max(MIN_LINE_ROWS, sale.lines.length);
-  const lineHeight = Math.min(MAX_LINE_HEIGHT, Math.max(MIN_LINE_HEIGHT, (availableHeight - fixed) / rows));
+  // One scale for every row so the copy fills its half of the page; the text shrinks only when a long sale squeezes the rows.
+  const scale = Math.min(MAX_SCALE, Math.max(MIN_SCALE, availableHeight / (FIXED_HEIGHT + rows * ROW.line)));
+  const fontScale = Math.min(1, scale);
 
   let y = top;
   const row = (height: number, cells: Cell[]): void => {
-    drawRow(page, fonts, y, height, cells);
-    y += height;
+    const sized = cells.map((cell) => ({ ...cell, size: (cell.size ?? 8) * fontScale }));
+    drawRow(page, fonts, y, height * scale, sized);
+    y += height * scale;
   };
   const both = (height: number, l: Omit<Cell, 'x' | 'width'>, r: Omit<Cell, 'x' | 'width'>): void => row(height, [{ ...left, ...l }, { ...right, ...r }]);
 
   const title = sale.status === 'cancelled' ? 'ТОВАР НАКЛАДНАЯ (ЮК ЖЎНАТИШ ҲУЖЖАТИ) — БЕКОР ҚИЛИНГАН' : 'ТОВАР НАКЛАДНАЯ (ЮК ЖЎНАТИШ ҲУЖЖАТИ)';
-  row(20, [{ x: 0, width: contentWidth, text: title, bold: true, size: 10.5, align: 'center' }]);
-  both(16, { text: `Накладной ${sale.number}`, bold: true }, { text: `Сана: ${displayDate(sale.date)}`, bold: true });
-  both(16, { text: 'Сотувчи (Жўнатувчи):', bold: true, fill: true }, { text: 'Олувчи (Харидор):', bold: true, fill: true });
-  both(22, { text: `Корхона номи: ${sale.sellerName}`, bold: true }, { text: `Корхона: ${sale.customer}`, bold: true });
-  both(28, { text: `Манзил: ${sale.sellerAddress}`, bold: true }, { text: `Манзил: ${sale.customerAddress}`, bold: true });
+  row(ROW.title, [{ x: 0, width: contentWidth, text: title, bold: true, size: 10.5, align: 'center' }]);
+  both(ROW.info, { text: `Накладной ${sale.number}`, bold: true }, { text: `Сана: ${displayDate(sale.date)}`, bold: true });
+  both(ROW.info, { text: 'Сотувчи (Жўнатувчи):', bold: true, fill: true }, { text: 'Олувчи (Харидор):', bold: true, fill: true });
+  both(ROW.party, { text: `Корхона номи: ${sale.sellerName}`, bold: true }, { text: `Корхона: ${sale.customer}`, bold: true });
+  both(ROW.address, { text: `Манзил: ${sale.sellerAddress}`, bold: true }, { text: `Манзил: ${sale.customerAddress}`, bold: true });
 
   const head = ['№', 'Товар номи', 'Ўлчов бирлиги', 'Пачка ичи', 'Миқдори (м³)', 'Пачка сони', 'Жами сумма'];
-  row(22, head.map((text, i) => ({ ...cols[i], text, bold: true, align: 'center', fill: true })));
+  row(ROW.head, head.map((text, i) => ({ ...cols[i], text, bold: true, align: 'center', fill: true })));
   for (let i = 0; i < rows; i++) {
     const line = sale.lines[i];
-    row(lineHeight, [
+    row(ROW.line, [
       { ...cols[0], text: String(i + 1), align: 'center' },
       { ...cols[1], text: line ? nakladnoyProductName(line.name) : null, bold: true },
       { ...cols[2], text: 'м.куб', align: 'center' },
@@ -137,7 +143,7 @@ function drawCopy(page: PDFPage, fonts: Fonts, top: number, sale: SaleView, avai
       { ...cols[6], text: line?.amount != null ? money(line.amount) : null, align: 'right' },
     ]);
   }
-  row(15, [
+  row(ROW.total, [
     { x: 0, width: cols[3].x, text: 'Жами:', bold: true, align: 'right', fill: true },
     { ...cols[3], text: null, fill: true },
     { ...cols[4], text: sale.totals.m3.toFixed(3), bold: true, align: 'right', fill: true },
@@ -145,13 +151,13 @@ function drawCopy(page: PDFPage, fonts: Fonts, top: number, sale: SaleView, avai
     { ...cols[6], text: sale.totals.amount !== null ? money(sale.totals.amount) : null, bold: true, align: 'right', fill: true },
   ]);
 
-  both(15, { text: 'Юк маълумотлари', bold: true, fill: true }, { text: 'Топширдим / Қабул қилдим', bold: true, align: 'center', fill: true });
-  both(15, { text: `Юк оғирлиги: ${sale.totals.tons.toFixed(2)} т`, bold: true }, { text: 'Топширди (омборчи):', bold: true });
-  both(15, { text: `Транспорт тури: ${sale.transport}`, bold: true }, { text: `ФИШ: ${sale.handedBy}`, bold: true });
-  both(15, { text: `Автомашина рақами: ${sale.vehicle}`, bold: true }, { text: SIGNATURE, bold: true });
-  both(15, { text: `ФИШ: ${sale.driver}`, bold: true }, { text: 'Қабул қилди (олувчи):', bold: true });
-  both(15, { text: `Tел: ${sale.driverPhone}`, bold: true }, { text: `ФИШ: ${sale.receiver}`, bold: true });
-  both(15, { text: `Охрана: ${sale.guard}`, bold: true }, { text: SIGNATURE, bold: true });
+  both(ROW.cargo, { text: 'Юк маълумотлари', bold: true, fill: true }, { text: 'Топширдим / Қабул қилдим', bold: true, align: 'center', fill: true });
+  both(ROW.cargo, { text: `Юк оғирлиги: ${sale.totals.tons.toFixed(2)} т`, bold: true }, { text: 'Топширди (омборчи):', bold: true });
+  both(ROW.cargo, { text: `Транспорт тури: ${sale.transport}`, bold: true }, { text: `ФИШ: ${sale.handedBy}`, bold: true });
+  both(ROW.cargo, { text: `Автомашина рақами: ${sale.vehicle}`, bold: true }, { text: SIGNATURE, bold: true });
+  both(ROW.cargo, { text: `ФИШ: ${sale.driver}`, bold: true }, { text: 'Қабул қилди (олувчи):', bold: true });
+  both(ROW.cargo, { text: `Tел: ${sale.driverPhone}`, bold: true }, { text: `ФИШ: ${sale.receiver}`, bold: true });
+  both(ROW.cargo, { text: `Охрана: ${sale.guard}`, bold: true }, { text: SIGNATURE, bold: true });
   return y - top;
 }
 

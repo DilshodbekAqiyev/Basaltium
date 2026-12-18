@@ -14,6 +14,14 @@ const LAST_COLUMN = WIDTHS.length;
 /** The template has six product rows; a longer sale grows the table. */
 const MIN_LINE_ROWS = 6;
 const SIGNATURE = 'Имзо: ____________';
+/** Natural row heights in points; every row is scaled by one factor so the two copies fill the printed A4 page (see rowScale). */
+const ROW = { title: 24, info: 15, party: 28, address: 18, head: 26, line: 17, total: 18, cargo: 18, gap: 14 };
+const CARGO_ROWS = 7;
+const MAX_ROW_SCALE = 1.6;
+const A4_POINTS = { width: 595.28, height: 841.89 };
+const PAGE_MARGIN_INCHES = 0.4;
+/** Column width in characters → points (Calibri 11: 7 px per character plus 5 px of padding, 96 dpi). */
+const columnPoints = (width: number): number => (width * 7 + 5) * 0.75;
 const FILL = { type: 'pattern' as const, pattern: 'solid' as const, fgColor: { argb: 'FFF2F2F2' } };
 /** Product names, addresses and the cargo block stand out: bold, one point larger than the rest. */
 const STRONG = { bold: true, size: 11 } as const;
@@ -44,34 +52,47 @@ function displayDate(iso: string): string {
   return `${day}.${month}.${year}`;
 }
 
+/** The factor that stretches the rows until both copies fill the page Excel prints them on (it shrinks the sheet to the page width). */
+function rowScale(lineRows: number): number {
+  const copy = ROW.title + 2 * ROW.info + ROW.party + 2 * ROW.address + ROW.head + lineRows * ROW.line + ROW.total + CARGO_ROWS * ROW.cargo;
+  const natural = 2 * copy + ROW.gap;
+  const sheetWidth = WIDTHS.reduce((sum, width) => sum + columnPoints(width), 0);
+  const printable = { width: A4_POINTS.width - 2 * PAGE_MARGIN_INCHES * 72, height: A4_POINTS.height - 2 * PAGE_MARGIN_INCHES * 72 };
+  const shrink = Math.min(1, printable.width / sheetWidth);
+  // 3 % short of the page so a rounding difference never spills a second page.
+  return Math.min(MAX_ROW_SCALE, Math.max(1, (printable.height / shrink / natural) * 0.97));
+}
+
 /** Writes one copy starting at `top`; returns the first free row below it. */
-function writeCopy(ws: ExcelJS.Worksheet, top: number, sale: SaleView): number {
+function writeCopy(ws: ExcelJS.Worksheet, top: number, sale: SaleView, scale: number): number {
   const height = (row: number, points: number): void => {
-    ws.getRow(row).height = points;
+    ws.getRow(row).height = points * scale;
   };
   const left = (row: number, text: string, style: CellStyle = {}): void => put(ws, [row, 1, row, 2], text, style);
   const right = (row: number, text: string, style: CellStyle = {}): void => put(ws, [row, 3, row, LAST_COLUMN], text, style);
 
   const title = sale.status === 'cancelled' ? 'ТОВАР НАКЛАДНАЯ (ЮК ЖЎНАТИШ ҲУЖЖАТИ) — БЕКОР ҚИЛИНГАН' : 'ТОВАР НАКЛАДНАЯ (ЮК ЖЎНАТИШ ҲУЖЖАТИ)';
   put(ws, [top, 1, top, LAST_COLUMN], title, { bold: true, size: 13, align: 'center' });
-  height(top, 24);
+  height(top, ROW.title);
+  height(top + 1, ROW.info);
+  height(top + 2, ROW.info);
   left(top + 1, `Накладной ${sale.number}`, { bold: true });
   right(top + 1, `Сана: ${displayDate(sale.date)}`, { bold: true });
   left(top + 2, 'Сотувчи (Жўнатувчи):', { bold: true, fill: true });
   right(top + 2, 'Олувчи (Харидор):', { bold: true, fill: true });
   left(top + 3, `Корхона номи: ${sale.sellerName}`, { bold: true });
   right(top + 3, `Корхона: ${sale.customer}`, { bold: true });
-  height(top + 3, 28);
+  height(top + 3, ROW.party);
   put(ws, [top + 4, 1, top + 5, 2], `Манзил: ${sale.sellerAddress}`, STRONG);
   put(ws, [top + 4, 3, top + 5, LAST_COLUMN], `Манзил: ${sale.customerAddress}`, STRONG);
-  height(top + 4, 18);
-  height(top + 5, 18);
+  height(top + 4, ROW.address);
+  height(top + 5, ROW.address);
 
   const header = top + 6;
   ['№', 'Товар номи', 'Ўлчов бирлиги', 'Пачка ичи', 'Миқдори (м³)', 'Пачка сони', 'Жами сумма'].forEach((text, i) =>
     put(ws, [header, i + 1, header, i + 1], text, i === 1 ? { ...STRONG, align: 'center', fill: true } : { bold: true, align: 'center', fill: true }),
   );
-  height(header, 26);
+  height(header, ROW.head);
 
   const rows = Math.max(MIN_LINE_ROWS, sale.lines.length);
   for (let i = 0; i < rows; i++) {
@@ -84,7 +105,7 @@ function writeCopy(ws: ExcelJS.Worksheet, top: number, sale: SaleView): number {
     put(ws, [row, 5, row, 5], line ? line.m3 : null, { align: 'right', numFmt: '0.000' });
     put(ws, [row, 6, row, 6], line ? `${line.packs} п` : null, { align: 'center' });
     put(ws, [row, 7, row, 7], line?.amount ?? null, { align: 'right', numFmt: '#,##0' });
-    height(row, 17);
+    height(row, ROW.line);
   }
 
   const total = header + 1 + rows;
@@ -93,7 +114,7 @@ function writeCopy(ws: ExcelJS.Worksheet, top: number, sale: SaleView): number {
   put(ws, [total, 5, total, 5], sale.totals.m3, { bold: true, align: 'right', numFmt: '0.000', fill: true });
   put(ws, [total, 6, total, 6], `${sale.totals.packs} п`, { bold: true, align: 'center', fill: true });
   put(ws, [total, 7, total, 7], sale.totals.amount, { bold: true, align: 'right', numFmt: '#,##0', fill: true });
-  height(total, 18);
+  height(total, ROW.total);
 
   const cargo = total + 1;
   left(cargo, 'Юк маълумотлари', { ...STRONG, fill: true });
@@ -110,7 +131,7 @@ function writeCopy(ws: ExcelJS.Worksheet, top: number, sale: SaleView): number {
   right(cargo + 5, `ФИШ: ${sale.receiver}`, { bold: true });
   left(cargo + 6, `Охрана: ${sale.guard}`, STRONG);
   right(cargo + 6, SIGNATURE, { bold: true });
-  for (let row = cargo; row <= cargo + 6; row++) height(row, 18);
+  for (let row = cargo; row < cargo + CARGO_ROWS; row++) height(row, ROW.cargo);
   return cargo + 7;
 }
 
@@ -132,9 +153,10 @@ export async function buildNakladnoyWorkbook(sale: SaleView): Promise<Buffer> {
     ws.getColumn(i + 1).width = width;
   });
   // The seller keeps one copy, the buyer the other: the same document twice on one page.
-  const afterFirst = writeCopy(ws, 1, sale);
-  ws.getRow(afterFirst).height = 14;
-  const end = writeCopy(ws, afterFirst + 1, sale);
+  const scale = rowScale(Math.max(MIN_LINE_ROWS, sale.lines.length));
+  const afterFirst = writeCopy(ws, 1, sale, scale);
+  ws.getRow(afterFirst).height = ROW.gap * scale;
+  const end = writeCopy(ws, afterFirst + 1, sale, scale);
   ws.pageSetup.printArea = `A1:G${end - 1}`;
   return Buffer.from(await wb.xlsx.writeBuffer());
 }
