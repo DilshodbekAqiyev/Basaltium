@@ -1,11 +1,10 @@
 // Товар накладная as a PDF in the layout of the Excel sheet (export/nakladnoy.ts): two identical copies, one for the
-// seller and one for the buyer, stacked on a single A4 page. Cyrillic needs an embedded font: DejaVu Sans ships with the code.
-import { gunzipSync } from 'node:zlib';
+// seller and one for the buyer, stacked on a single A4 page. Cyrillic needs an embedded font: Carlito (Calibri's twin) ships with the code.
 import fontkit from '@pdf-lib/fontkit';
 import { PDFDocument, rgb, type PDFFont, type PDFPage } from 'pdf-lib';
 import { nakladnoyProductName } from '../domain/sales.js';
 import type { SaleView } from '../services/sales.js';
-import { boldFontGzipBase64, regularFontGzipBase64 } from './pdfFonts.js';
+import { boldFontSubsets, regularFontSubsets } from './pdfFonts.js';
 
 const PAGE = { width: 595.28, height: 841.89 };
 const MARGIN = 24;
@@ -25,9 +24,36 @@ const BORDER = rgb(0, 0, 0);
 const CUT_LINE = rgb(0.47, 0.47, 0.47);
 const FILL = rgb(0.95, 0.95, 0.95);
 
+/** The sizes of the printed sheet (client printNakladnoy.ts): body 9.5 pt, product names / addresses / cargo block 10.5 pt, title 12.5 pt. */
+const BASE_SIZE = 9.5;
+const STRONG_SIZE = 10.5;
+const TITLE_SIZE = 12.5;
+
+/** One typeface made of a font's script subsets: each character is drawn from the first subset that has a glyph for it. */
+class Face {
+  constructor(private readonly parts: readonly { font: PDFFont; chars: ReadonlySet<number> }[]) {}
+
+  /** The text cut into runs that each use a single subset. */
+  runs(text: string): { font: PDFFont; text: string }[] {
+    const runs: { font: PDFFont; text: string }[] = [];
+    for (const char of text) {
+      const code = char.codePointAt(0) ?? 0;
+      const font = (this.parts.find((part) => part.chars.has(code)) ?? this.parts[0]).font;
+      const last = runs[runs.length - 1];
+      if (last && last.font === font) last.text += char;
+      else runs.push({ font, text: char });
+    }
+    return runs;
+  }
+
+  widthOfTextAtSize(text: string, size: number): number {
+    return this.runs(text).reduce((sum, run) => sum + run.font.widthOfTextAtSize(run.text, size), 0);
+  }
+}
+
 interface Fonts {
-  regular: PDFFont;
-  bold: PDFFont;
+  regular: Face;
+  bold: Face;
 }
 
 interface Cell {
@@ -47,7 +73,7 @@ const money = (value: number): string => Math.round(value).toLocaleString('en-US
 const displayDate = (iso: string): string => iso.split('-').reverse().join('.');
 
 /** Greedy word wrap; a word wider than the cell is cut at the character that no longer fits. */
-function wrap(text: string, font: PDFFont, size: number, maxWidth: number): string[] {
+function wrap(text: string, font: Face, size: number, maxWidth: number): string[] {
   const lines: string[] = [];
   let line = '';
   for (const word of text.split(/\s+/).filter(Boolean)) {
@@ -79,7 +105,7 @@ function drawRow(page: PDFPage, fonts: Fonts, top: number, height: number, cells
     page.drawRectangle({ x, y, width: cell.width, height, borderColor: BORDER, borderWidth: 0.6, ...(cell.fill ? { color: FILL } : {}) });
     if (!cell.text) continue;
     const font = cell.bold ? fonts.bold : fonts.regular;
-    const size = cell.size ?? 8;
+    const size = cell.size ?? BASE_SIZE;
     const lineHeight = size * 1.2;
     const lines = wrap(cell.text, font, size, cell.width - 6).slice(0, Math.max(1, Math.floor(height / lineHeight)));
     const blockHeight = lines.length * lineHeight;
@@ -87,7 +113,11 @@ function drawRow(page: PDFPage, fonts: Fonts, top: number, height: number, cells
       const textWidth = font.widthOfTextAtSize(text, size);
       const left = cell.align === 'center' ? x + (cell.width - textWidth) / 2 : cell.align === 'right' ? x + cell.width - 3 - textWidth : x + 3;
       const baseline = PAGE.height - top - (height - blockHeight) / 2 - size * 0.85 - i * lineHeight;
-      page.drawText(text, { x: left, y: baseline, size, font });
+      let cursor = left;
+      for (const run of font.runs(text)) {
+        page.drawText(run.text, { x: cursor, y: baseline, size, font: run.font });
+        cursor += run.font.widthOfTextAtSize(run.text, size);
+      }
     });
   }
 }
@@ -118,26 +148,26 @@ function drawCopy(page: PDFPage, fonts: Fonts, top: number, sale: SaleView, avai
 
   let y = top;
   const row = (height: number, cells: Cell[]): void => {
-    const sized = cells.map((cell) => ({ ...cell, size: (cell.size ?? 8) * fontScale }));
+    const sized = cells.map((cell) => ({ ...cell, size: (cell.size ?? BASE_SIZE) * fontScale }));
     drawRow(page, fonts, y, height * scale, sized);
     y += height * scale;
   };
   const both = (height: number, l: Omit<Cell, 'x' | 'width'>, r: Omit<Cell, 'x' | 'width'>): void => row(height, [{ ...left, ...l }, { ...right, ...r }]);
 
   const title = sale.status === 'cancelled' ? 'ТОВАР НАКЛАДНАЯ (ЮК ЖЎНАТИШ ҲУЖЖАТИ) — БЕКОР ҚИЛИНГАН' : 'ТОВАР НАКЛАДНАЯ (ЮК ЖЎНАТИШ ҲУЖЖАТИ)';
-  row(ROW.title, [{ x: 0, width: contentWidth, text: title, bold: true, size: 10.5, align: 'center' }]);
+  row(ROW.title, [{ x: 0, width: contentWidth, text: title, bold: true, size: TITLE_SIZE, align: 'center' }]);
   both(ROW.info, { text: `Накладной ${sale.number}`, bold: true }, { text: `Сана: ${displayDate(sale.date)}`, bold: true });
   both(ROW.info, { text: 'Сотувчи (Жўнатувчи):', bold: true, fill: true }, { text: 'Олувчи (Харидор):', bold: true, fill: true });
   both(ROW.party, { text: `Корхона номи: ${sale.sellerName}`, bold: true }, { text: `Корхона: ${sale.customer}`, bold: true });
-  both(ROW.address, { text: `Манзил: ${sale.sellerAddress}`, bold: true }, { text: `Манзил: ${sale.customerAddress}`, bold: true });
+  both(ROW.address, { text: `Манзил: ${sale.sellerAddress}`, bold: true, size: STRONG_SIZE }, { text: `Манзил: ${sale.customerAddress}`, bold: true, size: STRONG_SIZE });
 
   const head = ['№', 'Товар номи', 'Ўлчов бирлиги', 'Пачка ичи', 'Миқдори (м³)', 'Пачка сони', 'Жами сумма'];
-  row(ROW.head, head.map((text, i) => ({ ...cols[i], text, bold: true, align: 'center', fill: true })));
+  row(ROW.head, head.map((text, i) => ({ ...cols[i], text, bold: true, align: 'center', fill: true, ...(i === 1 ? { size: STRONG_SIZE } : {}) })));
   for (let i = 0; i < rows; i++) {
     const line = sale.lines[i];
     row(ROW.line, [
       { ...cols[0], text: String(i + 1), align: 'center' },
-      { ...cols[1], text: line ? nakladnoyProductName(line.name) : null, bold: true },
+      { ...cols[1], text: line ? nakladnoyProductName(line.name) : null, bold: true, size: STRONG_SIZE },
       { ...cols[2], text: 'м.куб', align: 'center' },
       { ...cols[3], text: line ? `${line.perPack} ш` : null, align: 'center' },
       { ...cols[4], text: line ? line.m3.toFixed(3) : null, align: 'right' },
@@ -153,23 +183,29 @@ function drawCopy(page: PDFPage, fonts: Fonts, top: number, sale: SaleView, avai
     { ...cols[6], text: sale.totals.amount !== null ? money(sale.totals.amount) : null, bold: true, align: 'right', fill: true },
   ]);
 
-  both(ROW.cargo, { text: 'Юк маълумотлари', bold: true, fill: true }, { text: 'Топширдим / Қабул қилдим', bold: true, align: 'center', fill: true });
-  both(ROW.cargo, { text: `Юк оғирлиги: ${sale.totals.tons.toFixed(2)} т`, bold: true }, { text: 'Топширди (омборчи):', bold: true });
-  both(ROW.cargo, { text: `Транспорт тури: ${sale.transport}`, bold: true }, { text: `ФИШ: ${sale.handedBy}`, bold: true });
-  both(ROW.cargo, { text: `Автомашина рақами: ${sale.vehicle}`, bold: true }, { text: SIGNATURE, bold: true });
-  both(ROW.cargo, { text: `ФИШ: ${sale.driver}`, bold: true }, { text: 'Қабул қилди (олувчи):', bold: true });
-  both(ROW.cargo, { text: `Tел: ${sale.driverPhone}`, bold: true }, { text: `ФИШ: ${sale.receiver}`, bold: true });
-  both(ROW.cargo, { text: `Охрана: ${sale.guard}`, bold: true }, { text: SIGNATURE, bold: true });
+  both(ROW.cargo, { text: 'Юк маълумотлари', bold: true, fill: true, size: STRONG_SIZE }, { text: 'Топширдим / Қабул қилдим', bold: true, align: 'center', fill: true });
+  both(ROW.cargo, { text: `Юк оғирлиги: ${sale.totals.tons.toFixed(2)} т`, bold: true, size: STRONG_SIZE }, { text: 'Топширди (омборчи):', bold: true });
+  both(ROW.cargo, { text: `Транспорт тури: ${sale.transport}`, bold: true, size: STRONG_SIZE }, { text: `ФИШ: ${sale.handedBy}`, bold: true });
+  both(ROW.cargo, { text: `Автомашина рақами: ${sale.vehicle}`, bold: true, size: STRONG_SIZE }, { text: SIGNATURE, bold: true });
+  both(ROW.cargo, { text: `ФИШ: ${sale.driver}`, bold: true, size: STRONG_SIZE }, { text: 'Қабул қилди (олувчи):', bold: true });
+  both(ROW.cargo, { text: `Tел: ${sale.driverPhone}`, bold: true, size: STRONG_SIZE }, { text: `ФИШ: ${sale.receiver}`, bold: true });
+  both(ROW.cargo, { text: `Охрана: ${sale.guard}`, bold: true, size: STRONG_SIZE }, { text: SIGNATURE, bold: true });
   return y - top;
 }
 
 export async function buildNakladnoyPdf(sale: SaleView): Promise<Buffer> {
   const doc = await PDFDocument.create();
   doc.registerFontkit(fontkit);
-  const fonts: Fonts = {
-    regular: await doc.embedFont(gunzipSync(Buffer.from(regularFontGzipBase64, 'base64')), { subset: true }),
-    bold: await doc.embedFont(gunzipSync(Buffer.from(boldFontGzipBase64, 'base64')), { subset: true }),
-  };
+  const face = async (subsets: readonly string[]): Promise<Face> =>
+    new Face(
+      await Promise.all(
+        subsets.map(async (base64) => {
+          const font = await doc.embedFont(Buffer.from(base64, 'base64'), { subset: true });
+          return { font, chars: new Set(font.getCharacterSet()) };
+        }),
+      ),
+    );
+  const fonts: Fonts = { regular: await face(regularFontSubsets), bold: await face(boldFontSubsets) };
   doc.setTitle(`Накладной ${sale.number}`);
   const page = doc.addPage([PAGE.width, PAGE.height]);
   // The seller keeps one copy, the buyer the other: the same document twice on one page.

@@ -23,8 +23,13 @@ const PAGE_MARGIN_INCHES = 0.4;
 /** Column width in characters → points (Calibri 11: 7 px per character plus 5 px of padding, 96 dpi). */
 const columnPoints = (width: number): number => (width * 7 + 5) * 0.75;
 const FILL = { type: 'pattern' as const, pattern: 'solid' as const, fgColor: { argb: 'FFF2F2F2' } };
-/** Product names, addresses and the cargo block stand out: bold, one point larger than the rest. */
-const STRONG = { bold: true, size: 11 } as const;
+/**
+ * The printed sheet uses 9.5 / 10.5 / 12.5 pt; Excel shrinks this sheet to the page width (about 86 %), so the same look takes
+ * 11 / 12 / 14.5 pt here. Product names, addresses and the cargo block stand out: bold, one point larger than the rest.
+ */
+const BASE_SIZE = 11;
+const TITLE_SIZE = 14.5;
+const STRONG = { bold: true, size: 12 } as const;
 
 interface CellStyle {
   bold?: boolean;
@@ -40,7 +45,7 @@ function put(ws: ExcelJS.Worksheet, [r1, c1, r2, c2]: [number, number, number, n
   for (let r = r1; r <= r2; r++) for (let c = c1; c <= c2; c++) ws.getCell(r, c).border = BORDERS;
   const cell = ws.getCell(r1, c1);
   cell.value = value;
-  cell.font = { name: style.font ?? FONT, size: style.size ?? 10, bold: Boolean(style.bold) };
+  cell.font = { name: style.font ?? FONT, size: style.size ?? BASE_SIZE, bold: Boolean(style.bold) };
   cell.alignment = { horizontal: style.align ?? 'left', vertical: 'middle', wrapText: true };
   if (style.numFmt) cell.numFmt = style.numFmt;
   if (style.fill) cell.fill = FILL;
@@ -72,7 +77,7 @@ function writeCopy(ws: ExcelJS.Worksheet, top: number, sale: SaleView, scale: nu
   const right = (row: number, text: string, style: CellStyle = {}): void => put(ws, [row, 3, row, LAST_COLUMN], text, style);
 
   const title = sale.status === 'cancelled' ? 'ТОВАР НАКЛАДНАЯ (ЮК ЖЎНАТИШ ҲУЖЖАТИ) — БЕКОР ҚИЛИНГАН' : 'ТОВАР НАКЛАДНАЯ (ЮК ЖЎНАТИШ ҲУЖЖАТИ)';
-  put(ws, [top, 1, top, LAST_COLUMN], title, { bold: true, size: 13, align: 'center' });
+  put(ws, [top, 1, top, LAST_COLUMN], title, { bold: true, size: TITLE_SIZE, align: 'center' });
   height(top, ROW.title);
   height(top + 1, ROW.info);
   height(top + 2, ROW.info);
