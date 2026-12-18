@@ -62,6 +62,7 @@ export const PERMISSIONS: readonly PermissionDef[] = [
 
   { key: 'warehouse', group: 'warehouse', label: l('Ombor: kunlik kirim', 'Склад: ежедневный приход', 'Warehouse: daily intake'), actions: ['read', 'update'], defaults: { director: 'ru' } },
   { key: 'warehouse.productSales', group: 'warehouse', label: l('Ombor: kunlik sotuv ustuni', 'Склад: колонка продаж за день', 'Warehouse: daily sales column'), actions: ['update'], defaults: {} },
+  { key: 'shiftApproval', group: 'warehouse', label: l("Smena hisobotini tasdiqlash (Telegram va sahifa)", 'Подтверждение сменных отчётов (Telegram и страница)', 'Approving shift reports (Telegram and page)'), actions: ['read', 'update'], defaults: { warehouse: 'ru', director: R } },
   { key: 'receipts', group: 'warehouse', label: l('Xom ashyo kirimi', 'Приход сырья', 'Raw-material receipts'), actions: ['create', 'read', 'update', 'delete'], defaults: { director: CRUD } },
   { key: 'openings', group: 'warehouse', label: l('Oy boshi qoldiqlari', 'Остатки на начало месяца', 'Opening balances'), actions: ['update'], defaults: { director: 'u' } },
   { key: 'periodLock', group: 'warehouse', label: l('Oyni yopish va ochish', 'Закрытие и открытие месяца', 'Closing and reopening a month'), actions: ['update'], defaults: {} },
@@ -81,6 +82,7 @@ export const PERMISSIONS: readonly PermissionDef[] = [
   { key: 'translations', group: 'admin', label: l('Tarjimalar', 'Переводы', 'Translations'), actions: ['read', 'update', 'delete'], defaults: {} },
   { key: 'audit', group: 'admin', label: l('Audit jurnali', 'Журнал аудита', 'Audit log'), actions: ['read'], defaults: {} },
   { key: 'notifications', group: 'admin', label: l("Admin bildirishnomalari (qo'ng'iroqcha, push)", 'Уведомления администратора', 'Admin notifications (bell, push)'), actions: ['read'], defaults: {} },
+  { key: 'biometric', group: 'admin', label: l('Biometrik kirish (barmoq izi / yuz) mobil ilovada', 'Биометрический вход (отпечаток / лицо) в приложении', 'Biometric sign-in (fingerprint / face) in the mobile app'), actions: ['update'], defaults: {} },
   { key: 'telegramAdmin', group: 'admin', label: l('Telegram bot sozlamalari va sinov', 'Настройки Telegram-бота', 'Telegram bot setup and tests'), actions: ['update'], defaults: {} },
   { key: 'permissions', group: 'admin', label: l('Ruxsatlar sahifasi', 'Страница прав доступа', 'Permissions page'), actions: ['read', 'update'], defaults: {} },
 ];

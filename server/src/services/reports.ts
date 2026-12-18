@@ -8,6 +8,7 @@ import { Period } from '../models/Period.js';
 import { Sale } from '../models/Sale.js';
 import { closingBalances, computeMonthReport, qtyKey, type MonthReport, type Quantities } from '../domain/report.js';
 import { BRIGADE_NUMBERS, type EntryKind, type ProductDto, type RawMaterialDto } from '../domain/types.js';
+import { unapprovedProductionFilter } from './approvalFilter.js';
 import { listProducts, listRaws } from './catalog.js';
 
 export interface Openings {
@@ -46,6 +47,8 @@ interface AggregatedRow {
 async function loadQuantitiesRange(from: number, to: number): Promise<Map<number, Quantities>> {
   const start = fromIndex(from);
   const end = fromIndex(to);
+  // Packs of shifts the warehouse manager has not approved yet are not counted (nothing is left out while the feature is off).
+  const unapproved = await unapprovedProductionFilter();
   const rows = await Entry.aggregate<AggregatedRow>([
     {
       $match: {
@@ -53,6 +56,7 @@ async function loadQuantitiesRange(from: number, to: number): Promise<Map<number
           { $or: [{ year: { $gt: start.year } }, { year: start.year, month: { $gte: start.month } }] },
           { $or: [{ year: { $lt: end.year } }, { year: end.year, month: { $lte: end.month } }] },
           COUNTED_ENTRIES,
+          unapproved,
         ],
       },
     },

@@ -23,6 +23,7 @@ import {
   type LookupValue,
   type SaleView,
 } from '../services/sales.js';
+import { sendSaleToCreator } from '../services/saleTelegram.js';
 import { getSettings } from '../services/settings.js';
 import { sendDocument, telegramEnabled } from '../services/telegram.js';
 import { dateSchema, objectIdSchema, yearMonthSchema } from './schemas.js';
@@ -237,7 +238,9 @@ salesRouter.post('/', requirePerm('sales', 'create'), async (req, res) => {
   const created = await Sale.create({ ...storedFields(body, handedBy), number, seq, year, month, createdBy: by, updatedBy: by });
   await rememberLookups(lookupsOf({ ...body, handedBy }));
   await audit(user, 'create', 'sale', { id: String(created._id), number, date: body.date, customer: body.customer, lines: body.lines });
-  ok(res, await loadView(String(created._id)));
+  const view = await loadView(String(created._id));
+  await sendSaleToCreator(user, view, 'create');
+  ok(res, view);
 });
 
 salesRouter.put('/:id', requirePerm('sales', 'update'), async (req, res) => {
@@ -262,7 +265,9 @@ salesRouter.put('/:id', requirePerm('sales', 'update'), async (req, res) => {
   await existing.save();
   await rememberLookups(lookupsOf({ ...body, handedBy }));
   await audit(user, 'update', 'sale', { id, number: existing.number, date: body.date, customer: body.customer, lines: body.lines });
-  ok(res, await loadView(id));
+  const view = await loadView(id);
+  await sendSaleToCreator(user, view, 'update');
+  ok(res, view);
 });
 
 salesRouter.post('/:id/cancel', requirePerm('sales', 'update'), async (req, res) => {

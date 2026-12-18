@@ -1,5 +1,6 @@
-import { Router } from 'express';
+import { Router, type Request } from 'express';
 import { z } from 'zod';
+import { biometricStatus, deviceCount, enrollDevice, revokeDevices, userOfDevice } from '../services/biometric.js';
 import { User, type UserDoc } from '../models/User.js';
 import { AppError, ok, parse } from '../lib/http.js';
 import {
@@ -110,6 +111,62 @@ authRouter.get('/telegram/poll', async (req, res) => {
   ok(res, { status: 'done', user: await sessionUserDto(user) });
 });
 
+// Fingerprint / face sign-in, mobile app only: the phone keeps a secret that its biometric check opens (services/biometric.ts).
+function requireMobile(req: Request): void {
+  if (req.get('x-client') !== 'mobile') throw new AppError('FORBIDDEN', 'Biometrik kirish faqat mobil ilovada').withKey('err.biometricMobileOnly');
+}
+
+authRouter.get('/biometric', requireAuth, async (req, res) => {
+  const user = currentUser(req);
+  const row = await User.findById(user.id).lean();
+  if (!row) throw new AppError('UNAUTHENTICATED', 'Tizimga kiring').withKey('err.signIn');
+  ok(res, { ...(await biometricStatus(row)), devices: await deviceCount(user.id) });
+});
+
+const enrollSchema = z.object({ label: z.string().trim().max(80).default('') });
+
+authRouter.post('/biometric/enroll', requireAuth, async (req, res) => {
+  requireMobile(req);
+  const user = currentUser(req);
+  const row = await User.findById(user.id).lean();
+  if (!row) throw new AppError('UNAUTHENTICATED', 'Tizimga kiring').withKey('err.signIn');
+  if (!(await biometricStatus(row)).allowed) throw new AppError('FORBIDDEN', 'Biometrik kirishga admin ruxsat bermagan').withKey('err.biometricOff');
+  const { label } = parse(enrollSchema, req.body ?? {});
+  const deviceToken = await enrollDevice(user.id, label);
+  await audit(user, 'update', 'user', { username: user.username, biometric: 'on' });
+  ok(res, { deviceToken });
+});
+
+const revokeSchema = z.object({ deviceToken: z.string().regex(/^[A-Za-z0-9_-]{20,64}$/).optional() });
+
+authRouter.post('/biometric/revoke', requireAuth, async (req, res) => {
+  const user = currentUser(req);
+  const { deviceToken } = parse(revokeSchema, req.body ?? {});
+  const removed = await revokeDevices(user.id, deviceToken);
+  await audit(user, 'update', 'user', { username: user.username, biometric: 'off' });
+  ok(res, { removed });
+});
+
+const biometricLoginSchema = z.object({ deviceToken: z.string().regex(/^[A-Za-z0-9_-]{20,64}$/) });
+
+authRouter.post('/biometric/login', async (req, res) => {
+  requireMobile(req);
+  const { deviceToken } = parse(biometricLoginSchema, req.body);
+  const ip = req.ip ?? 'unknown';
+  // Throttled per address, not globally: one phone guessing secrets must not lock everybody else out.
+  await assertNotThrottled(`bio:${ip}`, ip);
+  const user = await userOfDevice(deviceToken);
+  if (!user) {
+    await recordLoginFailure(`bio:${ip}`, ip);
+    throw new AppError('UNAUTHENTICATED', 'Biometrik kirish eskirgan: parol bilan kiring').withKey('err.biometricExpired');
+  }
+  user.lastLoginAt = new Date();
+  await user.save();
+  const token = issueSession(res, String(user._id), user.tokenVersion ?? 0);
+  await audit({ id: String(user._id), username: user.username, fullName: user.fullName, role: user.role, brigade: null }, 'login', 'auth', { via: 'biometric' });
+  ok(res, { user: await sessionUserDto(user), token });
+});
+
 authRouter.post('/logout', (_req, res) => {
   clearSession(res);
   ok(res, {});
@@ -134,6 +191,7 @@ authRouter.put('/password', requireAuth, async (req, res) => {
   user.passwordHash = await hashPassword(body.newPassword);
   user.tokenVersion = (user.tokenVersion ?? 0) + 1; // signs out every other device
   await user.save();
+  await revokeDevices(session.id); // a new password also ends the fingerprint / face sign-in of every phone
   issueSession(res, String(user._id), user.tokenVersion);
   await audit(session, 'password_change', 'user', { userId: session.id });
   ok(res, {});

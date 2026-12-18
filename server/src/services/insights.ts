@@ -3,6 +3,7 @@
 import { BRIGADE_NUMBERS, type ProductDto, type ProductSection } from '../domain/types.js';
 import type { MonthReport } from '../domain/report.js';
 import { Entry } from '../models/Entry.js';
+import { unapprovedProductionFilter } from './approvalFilter.js';
 import { listProducts } from './catalog.js';
 import { ReportLoader } from './reports.js';
 import { salesOverview } from './sales.js';
@@ -142,9 +143,10 @@ interface ShiftTons {
 /** Tons made per brigade and shift, and the number of shifts each brigade reported. */
 async function shiftFigures(year: number, month: number, products: ProductDto[]): Promise<{ tons: ShiftTons[]; shifts: Map<string, number> }> {
   const perPack = new Map(products.map((p) => [p.id, tonsPerPack(p)]));
+  const unapproved = await unapprovedProductionFilter();
   const [made, reported] = await Promise.all([
     Entry.aggregate<{ _id: { brigade: number; shift: 'day' | 'night'; item: unknown }; qty: number }>([
-      { $match: { year, month, kind: 'product_out', brigade: { $in: [...BRIGADE_NUMBERS] } } },
+      { $match: { year, month, kind: 'product_out', brigade: { $in: [...BRIGADE_NUMBERS] }, ...unapproved } },
       { $group: { _id: { brigade: '$brigade', shift: '$shift', item: '$item' }, qty: { $sum: '$qty' } } },
     ]),
     Entry.aggregate<{ _id: { brigade: number; shift: 'day' | 'night' }; shifts: number }>([

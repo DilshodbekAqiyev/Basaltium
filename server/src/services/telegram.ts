@@ -57,6 +57,29 @@ export async function sendMessage(chatId: string, text: string): Promise<boolean
   return reply.ok;
 }
 
+export interface InlineButton {
+  text: string;
+  /** Sent back to the webhook when pressed; Telegram allows at most 64 bytes. */
+  data: string;
+}
+
+/** A message with buttons under it (one row); returns the message id, or null when it was not delivered. */
+export async function sendMessageWithButtons(chatId: string, text: string, buttons: InlineButton[]): Promise<number | null> {
+  const reply = await callApi<{ message_id?: number }>('sendMessage', {
+    chat_id: chatId,
+    text: text.slice(0, MAX_MESSAGE_LENGTH),
+    disable_web_page_preview: true,
+    reply_markup: { inline_keyboard: [buttons.map((b) => ({ text: b.text, callback_data: b.data }))] },
+  });
+  return reply.ok ? (reply.result?.message_id ?? 0) : null;
+}
+
+/** Replaces the text of an earlier message and takes its buttons away, so a decided question cannot be answered twice. */
+export async function editMessageText(chatId: string, messageId: number, text: string): Promise<boolean> {
+  const reply = await callApi('editMessageText', { chat_id: chatId, message_id: messageId, text: text.slice(0, MAX_MESSAGE_LENGTH), reply_markup: { inline_keyboard: [] } });
+  return reply.ok;
+}
+
 /** Uploads a file (multipart, so it cannot go through callApi); a larger timeout than text because the file can be megabytes. */
 export async function sendDocument(chatId: string, filename: string, data: Buffer, caption: string): Promise<boolean> {
   const token = config.telegram.botToken;
@@ -195,6 +218,10 @@ async function linkWorker(chat: string, token: string): Promise<void> {
 
 const CALLBACK_YES = 'y_';
 const CALLBACK_NO = 'n_';
+/** The warehouse manager's buttons under a shift report: approve and reject (see services/shiftApproval.ts). */
+export const APPROVE_PREFIX = 'sa_';
+export const REJECT_PREFIX = 'sr_';
+const isApprovalCallback = (data: string): boolean => data.startsWith(APPROVE_PREFIX) || data.startsWith(REJECT_PREFIX);
 const LOGIN_FILTER = (token: string) => ({ hash: digest(token), kind: 'login' as const, userId: null, expiresAt: { $gt: new Date() } });
 
 /**
@@ -242,7 +269,7 @@ interface Chat {
 
 interface Update {
   message?: { text?: unknown; chat?: Chat };
-  callback_query?: { id?: unknown; data?: unknown; message?: { chat?: Chat } };
+  callback_query?: { id?: unknown; data?: unknown; message?: { chat?: Chat; message_id?: unknown } };
 }
 
 const privateChatId = (chat: Chat | undefined): string | null =>
@@ -254,7 +281,14 @@ export async function handleUpdate(update: unknown): Promise<void> {
   if (callback) {
     const chat = privateChatId(callback.message?.chat);
     if (typeof callback.id === 'string') await callApi('answerCallbackQuery', { callback_query_id: callback.id });
-    if (chat && typeof callback.data === 'string') await answerLogin(chat, callback.data);
+    if (!chat || typeof callback.data !== 'string') return;
+    if (isApprovalCallback(callback.data)) {
+      // Loaded here, not at the top: the approval service itself sends through this module.
+      const { answerApproval } = await import('./shiftApproval.js');
+      const messageId = typeof callback.message?.message_id === 'number' ? callback.message.message_id : null;
+      return answerApproval(chat, messageId, callback.data);
+    }
+    await answerLogin(chat, callback.data);
     return;
   }
   const chat = privateChatId(message?.chat);

@@ -12,6 +12,8 @@ import { User } from '../models/User.js';
 import { audit } from '../services/audit.js';
 import { runBackup } from '../services/backup.js';
 import { sendDailySummary } from '../services/dailySummary.js';
+import { sendScheduledReports } from '../services/periodReports.js';
+import { sendPendingApprovals } from '../services/shiftApproval.js';
 import {
   botUsername,
   handleUpdate,
@@ -62,7 +64,9 @@ function requireCron(req: Request): void {
 /** Called by Vercel Cron after each shift ends. */
 telegramPublicRouter.get('/cron', async (req, res) => {
   requireCron(req);
-  ok(res, await remindUnmarkedAttendance());
+  // The brigadiers are reminded of the tabel, and the warehouse manager is asked to approve what the shift produced.
+  const [reminder, approvals] = await Promise.all([remindUnmarkedAttendance(), sendPendingApprovals()]);
+  ok(res, { ...reminder, approvals });
 });
 
 /** Called by Vercel Cron once a day: the encrypted database backup goes to the superadmin's Telegram. */
@@ -74,7 +78,9 @@ telegramPublicRouter.get('/backup', async (req, res) => {
 /** Called by Vercel Cron every morning: the summary of the day before goes to the administrators. */
 telegramPublicRouter.get('/summary', async (req, res) => {
   requireCron(req);
-  ok(res, await sendDailySummary());
+  // The text summary first, then the Excel workbooks (the month's one only on the first day of a month).
+  const summary = await sendDailySummary();
+  ok(res, { ...summary, reports: await sendScheduledReports() });
 });
 
 export const telegramRouter = Router();
@@ -82,8 +88,9 @@ export const telegramRouter = Router();
 /** The superadmin's own test: sends yesterday's summary right now, even if it was already sent. */
 telegramRouter.post('/summary', requirePerm('telegramAdmin', 'update'), async (req, res) => {
   const result = await sendDailySummary(new Date(), true);
+  const reports = await sendScheduledReports(new Date(), true);
   await audit(currentUser(req), 'test', 'summary', { date: result.date });
-  ok(res, result);
+  ok(res, { ...result, reports });
 });
 
 telegramRouter.get('/status', async (req, res) => {

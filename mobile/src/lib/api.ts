@@ -151,7 +151,7 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
   }
 
   // The sign-in answers with the session token for this phone; signing out forgets it.
-  if (path === '/auth/login') {
+  if (path === '/auth/login' || path === '/auth/biometric/login') {
     const token = (payload.data as { token?: unknown } | null)?.token;
     if (typeof token === 'string') await saveToken(token);
   } else if (path === '/auth/logout') {

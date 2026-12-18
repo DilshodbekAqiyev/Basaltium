@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLogin } from '@/features/auth/api';
@@ -7,6 +7,7 @@ import { AppText, Button, Field, Notice, Screen, Select } from '@/components/ui'
 import type { InputHandle } from '@/components/ui/Field';
 import { LANGUAGE_NAMES, LANGUAGES, setLanguage, useLanguage, useT } from '@/i18n/store';
 import { errorMessage } from '@/lib/api';
+import { useBiometricEnrolled, useBiometricLogin, useBiometricSupported } from '@/lib/biometric';
 import { radius, usePalette } from '@/lib/theme';
 
 export default function LoginScreen() {
@@ -19,6 +20,18 @@ export default function LoginScreen() {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const passwordRef = useRef<InputHandle>(null);
+  const supported = useBiometricSupported();
+  const enrolled = useBiometricEnrolled();
+  const biometric = useBiometricLogin(t('bio.prompt'));
+  const offered = supported.data === true && enrolled.data === true;
+  const prompted = useRef(false);
+
+  // A phone that turned it on asks for the fingerprint / face once as the screen opens; the button asks again.
+  useEffect(() => {
+    if (!offered || prompted.current) return;
+    prompted.current = true;
+    biometric.mutate();
+  }, [offered, biometric]);
 
   const submit = () => {
     if (!username.trim() || !password) return;
@@ -68,6 +81,12 @@ export default function LoginScreen() {
         </View>
         {login.isError ? <Notice>{errorMessage(login.error)}</Notice> : null}
         <Button label={t('login.submit')} icon="log-in-outline" onPress={submit} loading={login.isPending} disabled={!username.trim() || !password} block />
+        {offered ? (
+          <>
+            {biometric.isError ? <Notice>{errorMessage(biometric.error)}</Notice> : null}
+            <Button kind="secondary" label={t('bio.signIn')} icon="finger-print-outline" onPress={() => biometric.mutate()} loading={biometric.isPending} block />
+          </>
+        ) : null}
       </View>
 
       <Select

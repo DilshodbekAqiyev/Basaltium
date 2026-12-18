@@ -18,6 +18,7 @@ import { buildScheduleWorkbook } from '../export/scheduleSheet.js';
 import { buildShiftSheet, buildShiftWorkbook } from '../export/shiftSheet.js';
 import { isMonthLocked } from '../services/reports.js';
 import { audit } from '../services/audit.js';
+import { onShiftReportSaved } from '../services/shiftApproval.js';
 import { brigadeNumberSchema, coreBrigadeSchema, dateSchema, qtyRecordSchema, shiftSchema, yearMonthSchema } from './schemas.js';
 
 export const shiftsRouter = Router();
@@ -215,6 +216,10 @@ shiftsRouter.put('/shift-reports', async (req, res) => {
     brigade: body.brigade,
     raw_use: body.raw_use,
     product_out: body.product_out,
+  });
+  // With shift approval on, the saved packs wait for the warehouse manager. Best effort: a Telegram hiccup never fails the save.
+  await onShiftReportSaved({ date: body.date, shift: body.shift, brigade: body.brigade }).catch((err: unknown) => {
+    process.stderr.write(`[approval] ${err instanceof Error ? err.message : String(err)}\n`);
   });
   ok(res, await buildShiftReport(user, body));
 });

@@ -3,6 +3,7 @@ import { AppLayout } from '@/components/layout/AppLayout';
 import { RequireAuth, RequirePerm, RequireCommonAccess } from './guards';
 import {
   AttendancePage,
+  ApprovalsPage,
   AuditPage,
   CatalogPage,
   DashboardPage,
@@ -70,6 +71,10 @@ export const router = createBrowserRouter([
       {
         element: <RequirePerm perm="sales" />,
         children: [{ path: 'sales', element: <SalesPage /> }],
+      },
+      {
+        element: <RequirePerm perm="shiftApproval" />,
+        children: [{ path: 'approvals', element: <ApprovalsPage /> }],
       },
       {
         element: <RequirePerm perm="spares" />,

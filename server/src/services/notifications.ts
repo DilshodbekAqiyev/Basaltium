@@ -4,7 +4,7 @@ import type { Actor } from '../lib/auth.js';
 import { Notification } from '../models/Notification.js';
 import { User } from '../models/User.js';
 import { pushToUsers } from './push.js';
-import { sendMessage } from './telegram.js';
+import { sendDocument, sendMessage } from './telegram.js';
 
 /** Reading or signing in changes nothing: these audit actions are not announced. */
 const SILENT_ACTIONS = new Set(['export', 'login', 'test', 'notify']);
@@ -31,6 +31,8 @@ const ENTITY_LABEL: Record<string, string> = {
   schedule: 'Smena jadvali',
   translation: 'Tarjima',
   'telegram-webhook': 'Telegram bot',
+  shift_approval: 'Smena hisobotini tasdiqlash',
+  features: 'Tizim funksiyalari',
 };
 
 const ACTION_LABEL: Record<string, string> = {
@@ -48,6 +50,8 @@ const ACTION_LABEL: Record<string, string> = {
   unlock: 'qayta ochildi',
   reset: 'asl holiga qaytarildi',
   password_change: "paroli o'zgartirildi",
+  approve: 'tasdiqlandi',
+  reject: 'rad etildi',
 };
 
 const SHIFT_LABEL: Record<string, string> = { day: 'kunduzgi', night: 'tungi' };
@@ -97,6 +101,9 @@ function subject(entity: string, details: Details): string {
       break;
     case 'warehouse':
       parts.push(text(details.date));
+      break;
+    case 'shift_approval':
+      parts.push(text(details.date), SHIFT_LABEL[text(details.shift)] ?? '', brigade, text(details.packs) ? `${text(details.packs)} pachka` : '');
       break;
     case 'period':
     case 'openings':
@@ -149,6 +156,13 @@ export async function deliverToAdmins(notice: AdminNotice): Promise<void> {
     Promise.all([...chats.map((chat) => sendMessage(chat, message)), pushToUsers(admins.map((a) => String(a._id)), notice.title, notice.body)]),
     wait(TELEGRAM_WAIT_MS),
   ]);
+}
+
+/** Sends a file (a daily or monthly workbook) to the Telegram of every active administrator; returns how many received it. */
+export async function deliverFileToAdmins(fileName: string, data: Buffer, caption: string): Promise<number> {
+  const admins = await User.find({ role: 'superadmin', active: true }).select('telegramChatId').lean();
+  const chats = admins.map((a) => a.telegramChatId).filter((chat): chat is string => typeof chat === 'string' && chat !== '');
+  return (await Promise.all(chats.map((chat) => sendDocument(chat, fileName, data, caption)))).filter(Boolean).length;
 }
 
 /** Notifies every other active administrator; the person who made the change already knows about it. */

@@ -18,6 +18,8 @@ import { receiptsRouter } from './routes/receipts.js';
 import { attendanceRouter } from './routes/attendance.js';
 import { telegramPublicRouter, telegramRouter } from './routes/telegram.js';
 import { notificationsRouter } from './routes/notifications.js';
+import { shiftApprovalsRouter } from './routes/shiftApprovals.js';
+import { featuresRouter } from './routes/features.js';
 
 const MUTATING = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
@@ -85,6 +87,8 @@ export function createApp(): express.Express {
   api.use('/spares', requirePerm('spares'), sparesRouter);
   api.use('/attendance', readGuard('attendance'), attendanceRouter);
   api.use('/telegram', telegramRouter);
+  api.use('/shift-approvals', shiftApprovalsRouter);
+  api.use('/features', featuresRouter);
   api.use('/periods', periodsRouter);
   api.use('/audit', auditRouter);
   api.use('/notifications', requirePerm('notifications', 'read'), notificationsRouter);

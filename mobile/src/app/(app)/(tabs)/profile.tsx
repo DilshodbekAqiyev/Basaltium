@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Alert, View } from 'react-native';
-import { AppText, Badge, Button, Card, Field, Notice, Row, Screen, Select, SectionTitle } from '@/components/ui';
+import { AppText, Badge, Button, Card, Field, Notice, Row, Screen, Select, SectionTitle, Toggle } from '@/components/ui';
+import { useBiometricEnrolled, useBiometricStatus, useBiometricSupported, useSetBiometric } from '@/lib/biometric';
 import { useChangePassword, useLogout } from '@/features/auth/api';
 import { unregisterFromPush } from '@/lib/push';
 import { useAuth } from '@/features/auth/useAuth';
@@ -10,6 +11,36 @@ import { formatDateTime } from '@/lib/dates';
 import { ROLE_LABELS } from '@/lib/labels';
 
 const MIN_PASSWORD = 6;
+
+/** Turns fingerprint / face sign-in on or off for this phone; the administrator's switch and the permission grid decide who may. */
+function BiometricCard() {
+  const t = useT();
+  const supported = useBiometricSupported();
+  const status = useBiometricStatus();
+  const enrolled = useBiometricEnrolled();
+  const set = useSetBiometric(t('bio.enablePrompt'));
+  if (!status.data || supported.data === undefined) return null;
+
+  const { enabled, allowed } = status.data;
+  const hint = !enabled ? t('bio.globalOff') : !allowed ? t('bio.notAllowed') : supported.data === false ? t('bio.unsupported') : t('bio.help');
+  const usable = allowed && supported.data === true;
+
+  return (
+    <>
+      <SectionTitle>{t('bio.title')}</SectionTitle>
+      <Card style={{ gap: 10 }}>
+        <Toggle
+          label={t('bio.title')}
+          help={hint}
+          value={usable && enrolled.data === true}
+          disabled={!usable || set.isPending}
+          onChange={(on) => set.mutate(on)}
+        />
+        {set.isError ? <Notice>{errorMessage(set.error)}</Notice> : null}
+      </Card>
+    </>
+  );
+}
 
 export default function ProfileScreen() {
   const t = useT();
@@ -70,6 +101,8 @@ export default function ProfileScreen() {
         options={LANGUAGES.map((code) => ({ value: code, label: LANGUAGE_NAMES[code] }))}
         onChange={setLanguage}
       />
+
+      <BiometricCard />
 
       <SectionTitle>{t('profile.password.title')}</SectionTitle>
       <Card style={{ gap: 14 }}>

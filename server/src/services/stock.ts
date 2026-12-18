@@ -57,17 +57,26 @@ export function stockDateOf(year: number, month: number, today: string): string 
 
 export async function finishedGoodsStock(date: string): Promise<StockSheet> {
   const { year, month, day } = parseIsoDate(date);
+  const { rows, totals } = await finishedGoodsRange(year, month, day, day);
+  return { date, rows, totals };
+}
+
+/**
+ * The stock over the days fromDay..toDay of a month: what lay there before fromDay (`opening`), what was produced and sold
+ * in the days, and what remains after toDay. One day (fromDay = toDay) is the day's own sheet.
+ */
+export async function finishedGoodsRange(year: number, month: number, fromDay: number, toDay: number): Promise<{ rows: StockRow[]; totals: StockTotals }> {
   // The stock ledger, not the monthly report: its sales are the nakladnoys, so the report's own sales never touch stock.
   const data = await new ReportLoader().month(year, month);
   const rows: StockRow[] = [];
   for (const section of data.stock.productSections) {
     for (const row of section.rows) {
       const { item } = row;
-      const before = row.days.slice(0, day - 1);
-      const today = row.days[day - 1];
+      const before = row.days.slice(0, fromDay - 1);
+      const within = row.days.slice(fromDay - 1, toDay);
       const opening = row.opening + sum(before.map(producedIn)) - sum(before.map(soldIn));
-      const produced = producedIn(today);
-      const sold = soldIn(today);
+      const produced = sum(within.map(producedIn));
+      const sold = sum(within.map(soldIn));
       const balance = opening + produced - sold;
       // A deactivated grade stays listed only while it still has stock or movement.
       if (!item.active && opening === 0 && produced === 0 && sold === 0 && balance === 0) continue;
@@ -94,5 +103,5 @@ export async function finishedGoodsStock(date: string): Promise<StockSheet> {
     m3: sum(rows.map((r) => r.m3)),
     tons: sum(rows.map((r) => r.tons)),
   };
-  return { date, rows, totals };
+  return { rows, totals };
 }

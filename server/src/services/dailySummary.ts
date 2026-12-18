@@ -6,6 +6,7 @@ import { BRIGADE_NUMBERS } from '../domain/types.js';
 import { Entry } from '../models/Entry.js';
 import { Sale } from '../models/Sale.js';
 import { ReminderLog } from '../models/Telegram.js';
+import { unapprovedProductionFilter } from './approvalFilter.js';
 import { listProducts } from './catalog.js';
 import { tonsPerPack } from './insights.js';
 import { findLowRaws, lowRawLine, type LowRaw } from './lowStock.js';
@@ -33,9 +34,10 @@ const fmt = (value: number, digits = 0): string => value.toLocaleString('en-US',
 
 /** What the core brigades made on `date`: packs and tons per brigade. */
 async function production(date: string): Promise<Pick<DailySummary, 'tons' | 'packs' | 'byBrigade'>> {
+  const unapproved = await unapprovedProductionFilter();
   const [rows, products] = await Promise.all([
     Entry.aggregate<{ _id: { brigade: number; item: unknown }; qty: number }>([
-      { $match: { date, kind: 'product_out', brigade: { $in: [...BRIGADE_NUMBERS] } } },
+      { $match: { date, kind: 'product_out', brigade: { $in: [...BRIGADE_NUMBERS] }, ...unapproved } },
       { $group: { _id: { brigade: '$brigade', item: '$item' }, qty: { $sum: '$qty' } } },
     ]),
     listProducts(),
