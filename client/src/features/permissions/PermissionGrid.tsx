@@ -17,12 +17,28 @@ interface Props {
   disabled?: boolean;
 }
 
-export function PermissionGrid({ groups, defs, value, base, baseLabel, onChange, disabled }: Props) {
+/**
+ * The permission grid: a table on wide screens, and on a phone a card per permission (name on top, labelled
+ * checkboxes under it) so the name and the box stay on screen together.
+ */
+export function PermissionGrid(props: Props) {
+  return (
+    <>
+      <div className="hidden md:block">
+        <GridTable {...props} />
+      </div>
+      <div className="md:hidden">
+        <GridCards {...props} />
+      </div>
+    </>
+  );
+}
+
+function GridTable({ groups, defs, value, base, baseLabel, onChange, disabled }: Props) {
   const t = useT();
   const { language } = useLanguage();
 
-  const setRow = (def: PermissionDef, on: boolean) =>
-    onChange({ ...value, [def.key]: on ? [...def.actions] : [] });
+  const setRow = (def: PermissionDef, on: boolean) => onChange({ ...value, [def.key]: on ? [...def.actions] : [] });
 
   return (
     <Table>
@@ -85,5 +101,50 @@ export function PermissionGrid({ groups, defs, value, base, baseLabel, onChange,
         })}
       </TableBody>
     </Table>
+  );
+}
+
+function GridCards({ groups, defs, value, base, baseLabel, onChange, disabled }: Props) {
+  const t = useT();
+  const { language } = useLanguage();
+
+  return (
+    <div>
+      {groups.map((group) => {
+        const rows = defs.filter((d) => d.group === group.id);
+        if (rows.length === 0) return null;
+        return (
+          <section key={group.id}>
+            <h3 className="bg-muted/50 px-4 py-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{permLabel(group.label, language)}</h3>
+            <ul className="divide-y">
+              {rows.map((def) => {
+                const granted = value[def.key] ?? [];
+                const differs = !sameActions(granted, base[def.key]);
+                return (
+                  <li key={def.key} className={cn('space-y-3 px-4 py-3', differs && 'border-l-4 border-amber-500 bg-amber-50 dark:bg-amber-950/20')}>
+                    <div>
+                      <p className="text-sm font-medium">{permLabel(def.label, language)}</p>
+                      {differs && <p className="text-xs text-amber-700 dark:text-amber-400">{baseLabel}</p>}
+                    </div>
+                    <div className="flex flex-wrap gap-x-5 gap-y-3">
+                      {PERM_ACTIONS.filter((a) => def.actions.includes(a)).map((action) => (
+                        <label key={action} className="flex min-h-9 items-center gap-2 text-sm">
+                          <Checkbox
+                            checked={granted.includes(action)}
+                            disabled={disabled}
+                            onCheckedChange={(on) => onChange(withAction(value, def.key, action, on === true))}
+                          />
+                          {t(`perm.action.${action}` as const)}
+                        </label>
+                      ))}
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        );
+      })}
+    </div>
   );
 }
