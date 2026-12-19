@@ -36,7 +36,13 @@ export const yearMonthSchema = z.object({
   month: z.coerce.number().int().min(1).max(12),
 });
 
-export const passwordSchema = z.string().min(6, "Parol kamida 6 belgidan iborat bo'lsin").max(128);
+/** At least 8 characters with a letter and a digit; the cap keeps bcrypt (72 bytes) and the request size sane. */
+export const passwordSchema = z
+  .string()
+  .min(8, "Parol kamida 8 belgidan iborat bo'lsin")
+  .max(128)
+  .regex(/[A-Za-zЀ-ӿ]/, "Parolda kamida bitta harf bo'lsin")
+  .regex(/[0-9]/, "Parolda kamida bitta raqam bo'lsin");
 export const usernameSchema = z
   .string()
   .trim()

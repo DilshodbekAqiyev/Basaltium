@@ -21,6 +21,7 @@
     "android": {
       "package": "uz.basaltium.app",
       "googleServicesFile": "./google-services.json",
+      "allowBackup": false,
       "adaptiveIcon": {
         "backgroundColor": "#ffffff",
         "foregroundImage": "./assets/android-icon-foreground.png",

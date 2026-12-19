@@ -1,7 +1,9 @@
 import express, { type NextFunction, type Request, type Response } from 'express';
 import cookieParser from 'cookie-parser';
+import { config } from './config.js';
 import { connectDb } from './db.js';
 import { AppError, errorHandler, ok } from './lib/http.js';
+import { csrfGuard, ipRateLimit, securityHeaders } from './lib/security.js';
 import { denySandboxedBrigadier, readGuard, requireAuth, requirePerm } from './lib/auth.js';
 import { ensureBootstrap } from './services/bootstrap.js';
 import { authRouter } from './routes/auth.js';
@@ -27,27 +29,7 @@ import { scrapRouter } from './routes/scrap.js';
 import { debtsRouter } from './routes/debts.js';
 import { checkLateShiftsSoon } from './services/lateShift.js';
 
-const MUTATING = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
-
-function securityHeaders(_req: Request, res: Response, next: NextFunction): void {
-  res.setHeader('X-Content-Type-Options', 'nosniff');
-  res.setHeader('X-Frame-Options', 'DENY');
-  res.setHeader('Referrer-Policy', 'same-origin');
-  res.setHeader('Cache-Control', 'no-store');
-  next();
-}
-
-/**
- * CSRF hardening on top of SameSite=Lax cookies: state-changing calls must declare JSON
- * (HTML forms cannot) and must not come from another site when the browser says so.
- */
-function csrfGuard(req: Request, _res: Response, next: NextFunction): void {
-  if (!MUTATING.has(req.method)) return next();
-  if (req.headers['sec-fetch-site'] === 'cross-site') throw new AppError('FORBIDDEN', "Boshqa saytdan so'rov taqiqlangan").withKey('err.crossSite');
-  const hasBody = Boolean(req.headers['transfer-encoding']) || Number(req.headers['content-length'] ?? 0) > 0;
-  if (hasBody && !req.is('application/json')) throw new AppError('VALIDATION', "So'rov JSON formatida bo'lishi kerak").withKey('err.jsonOnly');
-  next();
-}
+const RATE_WINDOW_MS = 60_000;
 
 async function withDatabase(_req: Request, _res: Response, next: NextFunction): Promise<void> {
   await connectDb();
@@ -60,6 +42,7 @@ export function createApp(): express.Express {
   app.disable('x-powered-by');
   app.set('trust proxy', 1);
   app.use(securityHeaders);
+  app.use(ipRateLimit(config.apiRatePerMinute, RATE_WINDOW_MS));
   app.use(express.json({ limit: '1mb' }));
   app.use(cookieParser());
   app.use(csrfGuard);

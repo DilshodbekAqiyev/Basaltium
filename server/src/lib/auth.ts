@@ -29,10 +29,12 @@ declare module 'express-serve-static-core' {
   }
 }
 
-const BCRYPT_ROUNDS = 10;
+const BCRYPT_ROUNDS = 12;
 
 export const hashPassword = (password: string): Promise<string> => bcrypt.hash(password, BCRYPT_ROUNDS);
 export const verifyPassword = (password: string, hash: string): Promise<boolean> => bcrypt.compare(password, hash);
+/** A hash made with fewer rounds than today's is renewed at the next successful sign-in. */
+export const needsRehash = (hash: string): boolean => bcrypt.getRounds(hash) < BCRYPT_ROUNDS;
 
 /** `tv` (token version) is compared with User.tokenVersion: bumping it revokes every older session. */
 export function signSession(userId: string, tokenVersion: number): string {
@@ -48,7 +50,7 @@ export function issueSession(res: Response, userId: string, tokenVersion: number
   res.cookie(config.cookieName, token, {
     httpOnly: true,
     secure: config.isProduction,
-    sameSite: 'lax',
+    sameSite: 'strict',
     path: '/',
     maxAge: config.jwtTtlHours * 3_600_000,
   });
@@ -56,7 +58,7 @@ export function issueSession(res: Response, userId: string, tokenVersion: number
 }
 
 export function clearSession(res: Response): void {
-  res.clearCookie(config.cookieName, { httpOnly: true, secure: config.isProduction, sameSite: 'lax', path: '/' });
+  res.clearCookie(config.cookieName, { httpOnly: true, secure: config.isProduction, sameSite: 'strict', path: '/' });
 }
 
 /** The session token: the browser's cookie, or `Authorization: Bearer` from the mobile app. */
@@ -174,7 +176,7 @@ export async function clearLoginFailures(username: string): Promise<void> {
 }
 
 /** Same cost whether or not the user exists, so response time does not reveal valid logins. */
-const DUMMY_HASH = '$2b$10$CwTycUXWue0Thq9StjUM0uJ8.9C5Q5ZbqMWvTn6x7lSmK8ZbCV1aO';
+const DUMMY_HASH = '$2b$12$jWz/LTD49frgwgghUnvf1OoAq6auVGPXZ.5W3UdFsYk5Spg7Duvoa';
 export async function burnPasswordCheck(password: string): Promise<void> {
   await bcrypt.compare(password, DUMMY_HASH);
 }

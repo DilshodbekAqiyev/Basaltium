@@ -5,6 +5,7 @@ import { Router, type Request } from 'express';
 import { z } from 'zod';
 import { config } from '../config.js';
 import { currentUser, requirePerm } from '../lib/auth.js';
+import { consumeLimit } from '../lib/security.js';
 import { can } from '../domain/permissionRegistry.js';
 import { AppError, notFound, ok, parse } from '../lib/http.js';
 import { AttendanceWorker } from '../models/Attendance.js';
@@ -31,6 +32,8 @@ import { assertCanWrite } from './attendance.js';
 import { brigadeNumberSchema, objectIdSchema } from './schemas.js';
 
 const MAX_MESSAGE_CHARS = 1_000;
+const NOTIFY_LIMIT = 30;
+const NOTIFY_WINDOW_MS = 10 * 60_000;
 
 function requireBot(): void {
   if (!telegramEnabled()) throw new AppError('VALIDATION', 'Telegram bot hali sozlanmagan').withKey('srv.tg.notConfigured');
@@ -171,6 +174,7 @@ telegramRouter.post('/notify', async (req, res) => {
   const user = currentUser(req);
   const body = parse(notifyBody, req.body);
   assertCanWrite(user, body.brigade);
+  await consumeLimit(`notify:${user.id}`, NOTIFY_LIMIT, NOTIFY_WINDOW_MS);
   const result = await notifyWorkers(body.brigade, body.text, user.fullName);
   await audit(user, 'notify', 'telegram', { brigade: body.brigade, sent: result.sent, failed: result.failed });
   ok(res, result);

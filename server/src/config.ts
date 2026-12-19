@@ -33,6 +33,8 @@ export const config = {
     return secret('JWT_SECRET', 'dev-only-secret-change-me');
   },
   jwtTtlHours: Number(process.env.JWT_TTL_HOURS ?? 12),
+  /** Calls per minute one address may make to the API on one server instance (a whole factory can share one address). */
+  apiRatePerMinute: Number(process.env.API_RATE_PER_MINUTE ?? 1500),
   cookieName: 'basaltium_session',
   /** Factory local time zone: shifts (08:00-20:00, 20:00-08:00) are computed in it. */
   timeZone: process.env.APP_TIME_ZONE ?? 'Asia/Tashkent',

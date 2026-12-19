@@ -7,13 +7,7 @@
     <meta name="theme-color" content="#16181d" />
     <meta name="description" content="Basaltium — bazalt paxta zavodi uchun smena va oylik hisobot tizimi" />
     <title>Basaltium</title>
-    <script>
-      try {
-        var t = localStorage.getItem('basaltium-theme');
-        var dark = t === 'dark' || ((!t || t === 'system') && matchMedia('(prefers-color-scheme: dark)').matches);
-        if (dark) document.documentElement.classList.add('dark');
-      } catch (e) {}
-    </script>
+    <script src="/theme-init.js"></script>
   </head>
   <body>
     <div id="root"></div>

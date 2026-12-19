@@ -6,7 +6,9 @@ import { getItem, removeItem, setItem } from './storage';
 
 const DEFAULT_API = 'https://basaltium.vercel.app/api';
 const configured = (Constants.expoConfig?.extra as { apiUrl?: string } | undefined)?.apiUrl;
-export const API_BASE: string = (process.env.EXPO_PUBLIC_API_URL ?? configured ?? DEFAULT_API).replace(/\/+$/, '');
+const requested = (process.env.EXPO_PUBLIC_API_URL ?? configured ?? DEFAULT_API).replace(/\/+$/, '');
+// A built app talks only over HTTPS: a plain http address (a mistake in a setting) falls back to the real server.
+export const API_BASE: string = __DEV__ || requested.startsWith('https://') ? requested : DEFAULT_API;
 
 const REQUEST_TIMEOUT_MS = 20_000;
 const TOKEN_KEY = 'basaltium.token';
