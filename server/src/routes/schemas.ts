@@ -36,13 +36,22 @@ export const yearMonthSchema = z.object({
   month: z.coerce.number().int().min(1).max(12),
 });
 
-/** At least 8 characters with a letter and a digit; the cap keeps bcrypt (72 bytes) and the request size sane. */
+/** Passwords that meet the letter-and-digit rule but are the first ones anybody tries. */
+const COMMON_PASSWORDS = new Set([
+  'password1', 'password12', 'password123', 'qwerty123', 'qwerty1234', 'qwerty12345', 'qwertyui1', '12345678a', 'a1234567',
+  'a12345678', 'abc12345', 'abcd1234', 'abcd12345', 'admin123', 'admin1234', 'admin12345', 'welcome1', 'welcome123', '1q2w3e4r',
+  '1qaz2wsx', 'q1w2e3r4', 'zxcvbnm1', 'iloveyou1', 'letmein123', 'basaltium1', 'basaltium123', 'parol123', 'parol1234',
+  'parol12345', 'salom123', 'salom1234', 'user1234', 'test1234', 'temp1234', 'qwe12345', 'asd12345', 'zaq12wsx',
+]);
+
+/** At least 8 characters with a letter and a digit, and not a well-known one; the cap keeps bcrypt (72 bytes) and the request size sane. */
 export const passwordSchema = z
   .string()
   .min(8, "Parol kamida 8 belgidan iborat bo'lsin")
   .max(128)
   .regex(/[A-Za-zЀ-ӿ]/, "Parolda kamida bitta harf bo'lsin")
-  .regex(/[0-9]/, "Parolda kamida bitta raqam bo'lsin");
+  .regex(/[0-9]/, "Parolda kamida bitta raqam bo'lsin")
+  .refine((value) => !COMMON_PASSWORDS.has(value.toLowerCase()), "Bu parol juda oson topiladi, boshqasini tanlang");
 export const usernameSchema = z
   .string()
   .trim()

@@ -11,11 +11,14 @@ import {
   currentUser,
   hashPassword,
   issueSession,
+  LOGIN_FAILURE_LIMIT,
   needsRehash,
   recordLoginFailure,
   requireAuth,
+  revokeCurrentSession,
   verifyPassword,
 } from '../lib/auth.js';
+import { deliverToAdmins } from '../services/notifications.js';
 import { consumeLimit } from '../lib/security.js';
 import { audit } from '../services/audit.js';
 import { pollLogin, startLogin, telegramEnabled } from '../services/telegram.js';
@@ -71,6 +74,20 @@ const PASSWORD_CHANGE_LIMIT = 10;
 
 const loginSchema = z.object({ username: z.string().trim().toLowerCase().min(1).max(60), password: z.string().min(1).max(128) });
 
+/** Tells the administrators that a login was blocked by repeated wrong passwords (someone may be guessing it). */
+async function alertLoginBlocked(username: string, ip: string): Promise<void> {
+  // The username comes from the request: show only safe characters so it cannot shape the message.
+  const shown = username.replace(/[^a-z0-9._-]/g, '?').slice(0, 40);
+  await deliverToAdmins({
+    title: 'Kirish bloklandi',
+    body: `Login "${shown}": ${LOGIN_FAILURE_LIMIT} marta noto'g'ri parol (IP ${ip.slice(0, 45)}). 15 daqiqaga bloklandi.`,
+    action: 'login_blocked',
+    entity: 'auth',
+  }).catch((err: unknown) => {
+    process.stderr.write(`[alert] ${err instanceof Error ? err.message : String(err)}\n`);
+  });
+}
+
 authRouter.post('/login', async (req, res) => {
   const { username, password } = parse(loginSchema, req.body);
   const ip = req.ip ?? 'unknown';
@@ -80,7 +97,8 @@ authRouter.post('/login', async (req, res) => {
   if (user && user.active) valid = await verifyPassword(password, user.passwordHash);
   else await burnPasswordCheck(password);
   if (!user || !valid) {
-    await recordLoginFailure(username, ip);
+    const failures = await recordLoginFailure(username, ip);
+    if (failures === LOGIN_FAILURE_LIMIT) await alertLoginBlocked(username, ip);
     throw new AppError('UNAUTHENTICATED', "Login yoki parol noto'g'ri").withKey('err.badLogin');
   }
   await clearLoginFailures(username);
@@ -179,7 +197,9 @@ authRouter.post('/biometric/login', async (req, res) => {
   ok(res, { user: await sessionUserDto(user), token });
 });
 
-authRouter.post('/logout', (_req, res) => {
+authRouter.post('/logout', async (req, res) => {
+  // The token is refused from now on, even if someone copied it before.
+  await revokeCurrentSession(req);
   clearSession(res);
   ok(res, {});
 });

@@ -42,7 +42,8 @@ export async function setItem(key: string, value: string): Promise<void> {
     }
     return;
   }
-  await withTimeout(SecureStore.setItemAsync(key, value), undefined);
+  // iOS: readable only while the phone is unlocked and never copied to another device through a backup.
+  await withTimeout(SecureStore.setItemAsync(key, value, { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY }), undefined);
 }
 
 export async function removeItem(key: string): Promise<void> {

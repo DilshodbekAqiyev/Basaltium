@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import type { NextFunction, Request, Response } from 'express';
 import jwt from 'jsonwebtoken';
 import bcrypt from 'bcryptjs';
@@ -41,6 +42,7 @@ export function signSession(userId: string, tokenVersion: number): string {
   return jwt.sign({ sub: userId, tv: tokenVersion }, config.jwtSecret, {
     expiresIn: `${config.jwtTtlHours}h`,
     algorithm: 'HS256',
+    jwtid: randomUUID(),
   });
 }
 
@@ -69,16 +71,40 @@ function sessionToken(req: Request): unknown {
   return header?.startsWith('Bearer ') ? header.slice(7).trim() : null;
 }
 
-function readSession(req: Request): { userId: string; tokenVersion: number } | null {
+interface ReadSession {
+  userId: string;
+  tokenVersion: number;
+  /** Unique id of this token; tokens made before it existed have none. */
+  jti: string | null;
+  expiresAt: Date | null;
+}
+
+function readSession(req: Request): ReadSession | null {
   const token = sessionToken(req);
   if (typeof token !== 'string' || !token) return null;
   try {
     const payload = jwt.verify(token, config.jwtSecret, { algorithms: ['HS256'] });
     if (typeof payload !== 'object' || typeof payload.sub !== 'string') return null;
-    return { userId: payload.sub, tokenVersion: typeof payload.tv === 'number' ? payload.tv : -1 };
+    return {
+      userId: payload.sub,
+      tokenVersion: typeof payload.tv === 'number' ? payload.tv : -1,
+      jti: typeof payload.jti === 'string' ? payload.jti : null,
+      expiresAt: typeof payload.exp === 'number' ? new Date(payload.exp * 1000) : null,
+    };
   } catch {
     return null;
   }
+}
+
+// A signed-out token is remembered until it would have expired anyway (same TTL collection as the login throttle).
+const revokedKey = (jti: string): string => `rv:${jti}`;
+
+/** Ends the session of this request for good: its token is refused from now on, though it has not expired yet. */
+export async function revokeCurrentSession(req: Request): Promise<void> {
+  const session = readSession(req);
+  if (!session?.jti || !session.expiresAt) return;
+  const key = revokedKey(session.jti);
+  await LoginAttempt.updateOne({ key }, { $setOnInsert: { key, count: 1, expiresAt: session.expiresAt } }, { upsert: true });
 }
 
 /**
@@ -88,6 +114,9 @@ function readSession(req: Request): { userId: string; tokenVersion: number } | n
 export async function requireAuth(req: Request, _res: Response, next: NextFunction): Promise<void> {
   const session = readSession(req);
   if (!session) throw new AppError('UNAUTHENTICATED', 'Tizimga kiring').withKey('err.signIn');
+  if (session.jti && (await LoginAttempt.exists({ key: revokedKey(session.jti) }))) {
+    throw new AppError('UNAUTHENTICATED', 'Sessiya tugagan, qayta kiring').withKey('err.sessionExpired');
+  }
   const user = await User.findById(session.userId).lean();
   if (!user || !user.active || (user.tokenVersion ?? 0) !== session.tokenVersion) {
     throw new AppError('UNAUTHENTICATED', 'Sessiya tugagan, qayta kiring').withKey('err.sessionExpired');
@@ -145,6 +174,8 @@ export function currentUser(req: Request): SessionUser {
 // 10 failures per username and 30 per IP within 15 minutes.
 const WINDOW_MS = 15 * 60_000;
 const LIMITS = { user: 10, ip: 30 } as const;
+/** Failures of one username after which it is blocked (and the administrators are told). */
+export const LOGIN_FAILURE_LIMIT = LIMITS.user;
 
 const throttleKeys = (username: string, ip: string): { key: string; limit: number }[] => [
   { key: `u:${username}`, limit: LIMITS.user },
@@ -158,7 +189,8 @@ export async function assertNotThrottled(username: string, ip: string): Promise<
   if (blocked) throw new AppError('RATE_LIMITED', "Juda ko'p urinish. 15 daqiqadan so'ng qayta urinib ko'ring").withKey('err.rateLimited');
 }
 
-export async function recordLoginFailure(username: string, ip: string): Promise<void> {
+/** Counts one failed sign-in; returns how many the username has now in the window. */
+export async function recordLoginFailure(username: string, ip: string): Promise<number> {
   const now = new Date();
   await Promise.all(
     throttleKeys(username, ip).map(({ key }) =>
@@ -169,6 +201,8 @@ export async function recordLoginFailure(username: string, ip: string): Promise<
       ).catch(() => LoginAttempt.updateOne({ key }, { $inc: { count: 1 } })),
     ),
   );
+  const row = await LoginAttempt.findOne({ key: `u:${username}`, expiresAt: { $gt: now } }).lean();
+  return row?.count ?? 0;
 }
 
 export async function clearLoginFailures(username: string): Promise<void> {

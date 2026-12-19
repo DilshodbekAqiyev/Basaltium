@@ -83,6 +83,16 @@ Android APK EAS orqali quriladi (`mobile/eas.json`, `preview` profili).
 
 Vercel Hobby rejasida faqat kuniga bir marta ishlaydigan cron'lar ruxsat etiladi, shuning uchun `vercel.json` ga tez-tez ishlaydigan cron qo'shmang (deploy xato bilan to'xtaydi). Kechikkan smena hisoboti tekshiruvi kuniga ikki cron'da va ilova ishlatilayotganda ham bajariladi.
 
+## Xavfsizlik
+
+- **Kirish:** parollar bcrypt (12 raund) bilan saqlanadi, eski xesh keyingi kirishda yangilanadi. Yangi parol kamida 8 belgi, harf va raqam bilan, keng tarqalgan parollar rad etiladi. Noto'g'ri parol 10 marta kiritilsa login 15 daqiqaga bloklanadi va adminlarga bildirishnoma boradi.
+- **Sessiya:** JWT, 12 soat; veb'da `HttpOnly` + `SameSite=Strict` cookie, mobilda Bearer token (OS xavfsiz xotirasida). Chiqishda token serverda bekor qilinadi, parol almashtirilsa barcha qurilmalar chiqib ketadi. Har so'rovda foydalanuvchi, faolligi va ruxsatlari qayta tekshiriladi.
+- **So'rovlar:** barcha ma'lumot zod sxemalari bilan tekshiriladi; boshqa saytdan kelgan o'zgartiruvchi so'rovlar (`Origin`, `Sec-Fetch-Site`) rad etiladi; faqat JSON qabul qilinadi; har IP uchun umumiy tezlik chegarasi (`API_RATE_PER_MINUTE`, standart 1500/daqiqa) va Telegram orqali kirish, parol almashtirish, xabar yuborish uchun MongoDB'da umumiy hisoblagichlar.
+- **Sarlavhalar:** API javoblarida HSTS, CSP, `nosniff`, `X-Frame-Options: DENY`, CORP/COOP, Permissions-Policy; veb-sahifada qat'iy CSP (`vercel.json`, ichki skript yo'q).
+- **Ruxsatlar:** har marshrut ruxsatlar jadvali bo'yicha serverda tekshiriladi, mobil va veb menyulari faqat ko'rsatadi.
+- **Mobil:** faqat HTTPS, Android zaxira nusxasi o'chirilgan, iOS Keychain'da `WHEN_UNLOCKED_THIS_DEVICE_ONLY`. Biometrik kirish qurilma siri bilan ishlaydi; sir serverda xesh sifatida saqlanadi va admin o'chirsa darhol ishlamay qoladi.
+- **Ma'lumotlar:** kunlik zaxira nusxa `BACKUP_PASSWORD` bilan shifrlanib Telegram'ga yuboriladi; maxfiy qiymatlar faqat muhit o'zgaruvchilarida.
+
 ## Tuzilma
 
 ```

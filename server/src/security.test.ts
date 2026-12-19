@@ -74,7 +74,34 @@ test('passwords need 8 characters with a letter and a digit', async () => {
   assert.equal((await create('abc123', 'pw-short')).status, 400);
   assert.equal((await create('abcdefgh', 'pw-nodigit')).status, 400);
   assert.equal((await create('12345678', 'pw-noletter')).status, 400);
-  assert.equal((await create('abcd1234', 'pw-good')).status, 201);
+  assert.equal((await create('abcd1234', 'pw-common')).status, 400);
+  assert.equal((await create('Admin123', 'pw-common2')).status, 400);
+  assert.equal((await create('tulip-77-river', 'pw-good')).status, 201);
+});
+
+test('signing out refuses the token from then on', async () => {
+  const login = await post('/auth/login', adminLogin);
+  const cookie = (login.headers.get('set-cookie') ?? '').split(';')[0];
+  const me = (): Promise<Response> => fetch(`${base}/auth/me`, { headers: { cookie } });
+  assert.equal((await me()).status, 200);
+  assert.equal((await post('/auth/logout', {}, { cookie })).status, 200);
+  // The copied cookie still looks valid (not expired), but the server remembers it was signed out.
+  assert.equal((await me()).status, 401);
+  // Signing in again gives a fresh, working token.
+  const again = await post('/auth/login', adminLogin);
+  const fresh = (again.headers.get('set-cookie') ?? '').split(';')[0];
+  assert.equal((await fetch(`${base}/auth/me`, { headers: { cookie: fresh } })).status, 200);
+});
+
+test('ten wrong passwords block the login and tell the administrators', async () => {
+  const { connectDb } = await import('./db.js');
+  const { Notification } = await import('./models/Notification.js');
+  await connectDb();
+  for (let i = 0; i < 10; i += 1) assert.equal((await post('/auth/login', { username: 'victim', password: `wrong-pass-${i}` })).status, 401);
+  assert.equal((await post('/auth/login', { username: 'victim', password: 'wrong-pass-x' })).status, 429);
+  const notice = await Notification.findOne({ action: 'login_blocked' }).lean();
+  assert.ok(notice, 'the administrators got a notice');
+  assert.match(notice?.body ?? '', /victim/);
 });
 
 test('an older password hash is renewed at the next sign-in', async () => {
